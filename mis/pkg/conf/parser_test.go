@@ -239,17 +239,14 @@ func TestValidateConfig(t *testing.T) {
 
 		// ── Rule 6: https.addr default ────────────────────────────────────────
 		{
-			name: "nil https block gets default addr",
+			name: "nil https block return an error",
 			setup: func(t *testing.T) *Config {
 				cfg := validConfig(t)
 				cfg.HTTPS = nil
 				return cfg
 			},
-			wantErr: false,
-			assertions: func(t *testing.T, cfg *Config) {
-				require.NotNil(t, cfg.HTTPS)
-				assert.Equal(t, ":8443", cfg.HTTPS.Addr)
-			},
+			wantErr:     true,
+			errContains: []string{"https configuration is required"},
 		},
 		{
 			name: "empty https.addr gets default value",
@@ -336,6 +333,173 @@ func TestValidateConfig(t *testing.T) {
 			},
 			wantErr:     true,
 			errContains: []string{"https.key file does not exist"},
+		},
+
+		// ── Rule: https.advertisedAddress ─────────────────────────────────────
+		{
+			name: "empty advertisedAddress is valid",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = ""
+				return cfg
+			},
+			wantErr: false,
+		},
+		{
+			name: "bare IPv4 advertisedAddress is valid",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "192.168.1.10"
+				return cfg
+			},
+			wantErr: false,
+		},
+		{
+			name: "IPv4:PORT advertisedAddress is valid",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "192.168.1.10:8443"
+				return cfg
+			},
+			wantErr: false,
+		},
+		{
+			name: "IPv4:PORT with port 1 is valid",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "10.0.0.1:1"
+				return cfg
+			},
+			wantErr: false,
+		},
+		{
+			name: "IPv4:PORT with port 65535 is valid",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "10.0.0.1:65535"
+				return cfg
+			},
+			wantErr: false,
+		},
+		{
+			name: "IPv6 advertisedAddress returns error",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "2001:db8::1"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"https.advertisedAddress", "must be an IPv4 address or IPv4:PORT"},
+		},
+		{
+			name: "bracketed IPv6 with port returns error",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "[2001:db8::1]:8443"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"must be an IPv4 address or IPv4:PORT"},
+		},
+		{
+			name: "IPv4-mapped IPv6 advertisedAddress is not accepted as IPv4 in dotted-quad IPv6 form",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "::ffff:192.168.1.10"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"must be an IPv4 address or IPv4:PORT"},
+		},
+		{
+			name: "hostname advertisedAddress returns error",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "example.org"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"must be an IPv4 address or IPv4:PORT"},
+		},
+		{
+			name: "hostname with port advertisedAddress returns error",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "localhost:8443"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"must be an IPv4 address or IPv4:PORT"},
+		},
+		{
+			name: "invalid IPv4 octet advertisedAddress returns error",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "256.1.1.1"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"must be an IPv4 address or IPv4:PORT"},
+		},
+		{
+			name: "IPv4:PORT with port 0 returns error",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "192.168.1.10:0"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"has an invalid port"},
+		},
+		{
+			name: "IPv4:PORT with port 65536 returns error",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "192.168.1.10:65536"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"has an invalid port"},
+		},
+		{
+			name: "IPv4:PORT with non-numeric port returns error",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "192.168.1.10:https"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"has an invalid port"},
+		},
+		{
+			name: "IPv4:PORT with negative port returns error",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "192.168.1.10:-1"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"has an invalid port"},
+		},
+		{
+			name: "IPv4:PORT with negative port returns error",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "192.168.1.10:-1"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"has an invalid port"},
+		},
+		{
+			name: "IPv4 with empty port after colon returns error",
+			setup: func(t *testing.T) *Config {
+				cfg := validConfig(t)
+				cfg.HTTPS.AdvertisedAddress = "192.168.1.10:"
+				return cfg
+			},
+			wantErr:     true,
+			errContains: []string{"has an invalid port"},
 		},
 		// ── Rule: defaultSVIDTTL ──────────────────────────────────────────────────
 		{

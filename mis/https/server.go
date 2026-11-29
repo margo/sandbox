@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"slices"
@@ -156,8 +157,12 @@ func (m *MisRestAPI) getDiscoveryDocument(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// request authority (Host / :authority), e.g. "10.0.0.5:8443" or "mis.example.com"
+	isValidIP := m.isAdvertisedIPRequest(r.Host)
+	logger.Debug("evaluated request authority", "authority", r.Host, "is_valid_ip", isValidIP)
+
 	logger.Debug("fetching discovery document")
-	dd := m.op.GetDiscoveryDocument()
+	dd := m.op.GetDiscoveryDocument(isValidIP)
 	if dd == nil {
 		logger.Warn("discovery document not found")
 		pd := gc.NewProblemDetail(
@@ -352,4 +357,18 @@ func (m *MisRestAPI) getTrustBundle(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		logger.Error("failed to write http response", "err", err.Error())
 	}
+}
+
+// isAdvertisedIPRequest returns true when the authority is an IP (or IP:PORT)
+// and matches the configured advertised address.
+func (m *MisRestAPI) isAdvertisedIPRequest(authority string) bool {
+	host := authority
+	if h, _, err := net.SplitHostPort(authority); err == nil {
+		host = h
+	}
+	if net.ParseIP(host) == nil {
+		// domain name used
+		return false
+	}
+	return authority == m.cnf.HTTPS.AdvertisedAddress
 }

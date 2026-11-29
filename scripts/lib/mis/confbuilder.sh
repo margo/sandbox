@@ -13,6 +13,7 @@ DEFAULT_LOG_LEVEL="info"
 DEFAULT_CA_CERT="./ca.crt"
 DEFAULT_CA_KEY="./ca.key"
 DEFAULT_HTTPS_ADDR=":8443"
+DEFAULT_ADVERTISED_ADDR="127.0.0.1:8443"
 DEFAULT_HTTPS_CA="./https-ca.crt"
 DEFAULT_HTTPS_CERT="./https-server.crt"
 DEFAULT_HTTPS_KEY="./https-server.key"
@@ -52,6 +53,35 @@ prompt_int() {
   done
 }
 
+prompt_advertised() {
+  local var_name="$1"
+  local prompt_text="$2"
+  local default="$3"
+  local example="$4"
+
+  local octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+  local ip_re="^${octet}\.${octet}\.${octet}\.${octet}$"
+
+  while true; do
+    prompt "${var_name}" "${prompt_text}" "${default}" "${example}"
+    local value
+    value=$(eval echo "\$${var_name}")
+
+    local host="${value%%:*}"
+    local port=""
+    if [[ "${value}" == *:* ]]; then
+      port="${value#*:}"
+    fi
+
+    if [[ "${host}" =~ ${ip_re} ]] && \
+       { [[ -z "${port}" ]] || { [[ "${port}" =~ ^[0-9]+$ ]] && (( 10#${port} >= 1 && 10#${port} <= 65535 )); }; }; then
+      break
+    else
+      echo "  ⚠️  Invalid value: must be IPv4 or IPv4:PORT (port 1-65535)."
+    fi
+  done
+}
+
 write_config() {
   cat > "${OUTPUT_FILE}" <<EOF
 {
@@ -67,6 +97,7 @@ write_config() {
     "key": "${CA_KEY}"
   },
   "https": {
+    "advertisedAddress": "${ADVERTISED_ADDR}",
     "addr": "${HTTPS_ADDR}",
     "ca": "${HTTPS_CA}",
     "cert": "${HTTPS_CERT}",
@@ -104,6 +135,7 @@ case "${MODE}" in
     CA_CERT="${DEFAULT_CA_CERT}"
     CA_KEY="${DEFAULT_CA_KEY}"
     HTTPS_ADDR="${DEFAULT_HTTPS_ADDR}"
+    ADVERTISED_ADDR="${DEFAULT_ADVERTISED_ADDR}"
     HTTPS_CA="${DEFAULT_HTTPS_CA}"
     HTTPS_CERT="${DEFAULT_HTTPS_CERT}"
     HTTPS_KEY="${DEFAULT_HTTPS_KEY}"
@@ -153,6 +185,11 @@ case "${MODE}" in
       "HTTPS Listen Address" \
       "${DEFAULT_HTTPS_ADDR}" \
       ":8443, :443, 0.0.0.0:8443"
+    
+    prompt_advertised ADVERTISED_ADDR \
+      "Advertised Address (IPv4 or IPv4:PORT)" \
+      "${DEFAULT_ADVERTISED_ADDR}" \
+      "10.139.2.60, 10.139.2.60:9443, 192.168.1.10:8443"
 
     prompt HTTPS_CA \
       "HTTPS CA Certificate path" \

@@ -1,7 +1,5 @@
 # Margo Identity Service (MIS) — Scripts Documentation
 
-Here's the updated `confbuilder.sh` section of the README:
-
 ## 1. `confbuilder.sh` — Configuration Builder
 
 ### Purpose
@@ -36,6 +34,7 @@ Generates a `configuration.json` file for the Margo Identity Service. Supports t
 | `ca.cert`         | `./ca.crt`                           | Path to the Minter CA certificate                |
 | `ca.key`          | `./ca.key`                           | Path to the Minter CA private key                |
 | `https.addr`      | `:8443`                              | HTTPS listen address                             |
+| `https.advertisedAddress` | `127.0.0.1:8443`             | Advertised address (IPv4 or IPv4:PORT)           |
 | `https.ca`        | `./https-ca.crt`                     | Path to the HTTPS CA certificate                 |
 | `https.cert`      | `./https-server.crt`                 | Path to the HTTPS server certificate             |
 | `https.key`       | `./https-server.key`                 | Path to the HTTPS server private key             |
@@ -58,6 +57,7 @@ A `configuration.json` file in the current working directory:
     "key": "./ca.key"
   },
   "https": {
+    "advertisedAddress": "127.0.0.1:8443",
     "addr": ":8443",
     "ca": "./https-ca.crt",
     "cert": "./https-server.crt",

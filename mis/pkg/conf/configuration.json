@@ -11,6 +11,7 @@
     "key": "./certs/ca.key"
   },
   "https": {
+    "advertisedAddress": "10.139.2.60:9443",
     "addr": ":9443",
     "ca": "./certs/https-ca.crt",
     "cert": "./certs/https-server.crt",

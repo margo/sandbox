@@ -213,22 +213,24 @@ invoke_pki_gen() {
 # ----------------------------
 # MIS Installation 
 # ----------------------------
+
 install_mis() {
   setup_mis_deployment
-  update_config "${MIS_TRUSTDOMAIN}" "${MIS_IPADDRESS}:${EXPOSED_MIS_PORT}" "${MIS_TRUSTBUNDLEURI}" "$deploy_dir/configuration.json"
+  update_config "${MIS_TRUSTDOMAIN}" "${MIS_IPADDRESS}" "${EXPOSED_MIS_PORT}" "${MIS_TRUSTBUNDLEURI}" "$deploy_dir/configuration.json"
   start_mis_deployment
 }
 
 update_config() {
     local trust_domain="$1"
-    local advertised_address="$2"
-    local trust_bundle_uri="$3"
-    local config_path="$4"
+    local advertised_ip="$2"
+    local port="$3"
+    local trust_bundle_uri="$4"
+    local config_path="$5"
 
     # Validate inputs
-    if [[ -z "$trust_domain" || -z "$advertised_address" || -z "$trust_bundle_uri" || -z "$config_path" ]]; then
+    if [[ -z "$trust_domain" || -z "$advertised_ip" || -z "$port" || -z "$trust_bundle_uri" || -z "$config_path" ]]; then
         echo "Error: Missing arguments."
-        echo "Usage: update_config <trust_domain> <ip:port> <trust_bundle_uri> <config_path>"
+        echo "Usage: update_config <trust_domain> <ip> <port> <trust_bundle_uri> <config_path>"
         return 1
     fi
 
@@ -239,15 +241,20 @@ update_config() {
         return 1
     fi
 
-    # Validate advertised address in IPv4:port format (e.g., 10.139.2.60:9443)
-    local ip_port_regex='^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9]):[0-9]{1,5}$'
-    if [[ ! "$advertised_address" =~ $ip_port_regex ]]; then
-        echo "Error: Invalid advertised address '$advertised_address'. Expected format: IPAddress:Port (e.g., 10.139.2.60:9443)"
+    # Validate advertised IPv4 address (e.g., 10.139.2.60)
+    local ip_regex='^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$'
+    if [[ ! "$advertised_ip" =~ $ip_regex ]]; then
+        echo "Error: Invalid IP address '$advertised_ip'. Expected format: IPv4 (e.g., 10.139.2.60)"
         return 1
     fi
 
-    local port="${advertised_address##*:}"
-    if (( port < 1 || port > 65535 )); then
+    # Validate port (numeric, 1-65535)
+    local port_regex='^[0-9]{1,5}$'
+    if [[ ! "$port" =~ $port_regex ]]; then
+        echo "Error: Invalid port '$port'. Expected a numeric value."
+        return 1
+    fi
+    if (( 10#$port < 1 || 10#$port > 65535 )); then
         echo "Error: Port '$port' is out of range (1-65535)."
         return 1
     fi
@@ -269,13 +276,15 @@ update_config() {
     tmp_file=$(mktemp)
 
     if jq --arg trust_domain "$trust_domain" \
-          --arg advertised "$advertised_address" \
+          --arg advertised "$advertised_ip" \
+          --arg addr ":${port}" \
           --arg trust_bundle_uri "$trust_bundle_uri" \
-          '.trustDomain = $trust_domain | .https.advertisedAddress = $advertised | .trustBundleURI = $trust_bundle_uri' \
+          '.trustDomain = $trust_domain | .https.advertisedAddress = $advertised | .https.addr = $addr | .trustBundleURI = $trust_bundle_uri' \
           "$config_path" > "$tmp_file"; then
         mv "$tmp_file" "$config_path"
         echo "Configuration updated successfully:"
-        echo "  https.advertisedAddress => ${advertised_address}"
+        echo "  https.advertisedAddress => ${advertised_ip}"
+        echo "  https.addr              => :${port}"
         echo "  trustDomain             => ${trust_domain}"
         echo "  trustBundleURI          => ${trust_bundle_uri}"
     else

@@ -283,7 +283,7 @@ update_config() {
           "$config_path" > "$tmp_file"; then
         mv "$tmp_file" "$config_path"
         echo "Configuration updated successfully:"
-        echo "  https.advertisedAddress => ${advertised_ip}"
+        echo "  https.advertisedAddress => ${advertised_ip}:${port}"
         echo "  https.addr              => :${port}"
         echo "  trustDomain             => ${trust_domain}"
         echo "  trustBundleURI          => ${trust_bundle_uri}"

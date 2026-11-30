@@ -9,7 +9,7 @@ import (
 
 func (o *Operation) GetDiscoveryDocument(isValidIP bool) *generatedCode.DiscoveryDocument {
 
-	finalHost := fmt.Sprintf("https://mis.%s", o.trustDomain)
+	finalHost := fmt.Sprintf("https://mis.%s", o.trustDomain+o.addr)
 	if isValidIP {
 		finalHost = fmt.Sprintf("https://%s", o.advertisedAddress)
 	}

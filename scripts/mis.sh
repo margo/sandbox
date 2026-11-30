@@ -149,7 +149,7 @@ cleanup_basic_utilities() {
   rm -f /tmp/go.tar.gz /tmp/resp.json /tmp/headers.txt get-docker.sh 2>/dev/null && echo "✅ Removed temporary files"
 
   # Clear exported variables
-  unset EXPOSED_MIS_HOST EXPOSED_MIS_PORT
+  # unset EXPOSED_MIS_HOST EXPOSED_MIS_PORT
 
   # Note: Not removing curl as it might be needed by system
   echo "⚠️ Basic utilities (curl) left installed as they may be system dependencies"

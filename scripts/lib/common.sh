@@ -125,12 +125,13 @@ validate_spiffe_json() {
 # e.g., mis.margo.org, mis.example.com
 # ----------------------------
 validate_mis_host() {
-  local host="${EXPOSED_MIS_HOST:-}"
+  local host="${1:-}"
 
   # Check if variable is set and non-empty
   if [[ -z "$host" ]]; then
     echo "[ERROR] EXPOSED_MIS_HOST is not set or empty in mis.env"
     echo "[ERROR] Expected format: mis.<trustdomain>  (e.g., mis.margo.org)"
+    echo "Usage: validate_mis_host <exposed-mis-host>" >&2
     exit 1
   fi
 

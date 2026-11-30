@@ -4,8 +4,6 @@ set -e
 # Get script directory
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-
-
 # Load environment
 load_mis_env() {
   local env_file="$SCRIPT_DIR/mis.env"
@@ -20,9 +18,11 @@ load_mis_env() {
 }
 load_mis_env || true
 
-GITHUB_USER="${GITHUB_USER:-}"
-GITHUB_TOKEN="${GITHUB_TOKEN:-}"
 SANDBOX_REPO_BRANCH="${SANDBOX_REPO_BRANCH:-main}"
+# Set MIS_IPADDRESS: use exported value if present, otherwise first IP from hostname -I
+MIS_IPADDRESS="${MIS_IPADDRESS:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
+EXPOSED_MIS_HOST="mis.${MIS_TRUSTDOMAIN:-margo.org}"
+MIS_TRUSTBUNDLEURI="${MIS_TRUSTBUNDLEURI}:-./well-known/spiffe/bundle.json"
 
 # ----------------------------
 # GHCR Image References
@@ -202,9 +202,9 @@ invoke_pki_gen() {
 
   if [[ ! -x "$script_path" ]]; then
       echo "Warning: Script is not executable. Attempting to run with bash..."
-      bash "$script_path" --automated --dns ${EXPOSED_MIS_HOST}
+      bash "$script_path" --automated --dns ${EXPOSED_MIS_HOST} --ip-address ${MIS_IPADDRESS}
   else
-      "$script_path" --automated --dns ${EXPOSED_MIS_HOST}
+      "$script_path" --automated --dns ${EXPOSED_MIS_HOST} --ip-address ${MIS_IPADDRESS}
   fi
 }
 
@@ -213,20 +213,22 @@ invoke_pki_gen() {
 # MIS Installation 
 # ----------------------------
 install_mis() {
-    setup_mis_deployment
-  update_config "$EXPOSED_MIS_HOST" "$EXPOSED_MIS_PORT" "$deploy_dir/configuration.json"
+  setup_mis_deployment
+  update_config "$EXPOSED_MIS_HOST" "$EXPOSED_MIS_PORT" "$MIS_IPADDRESS" "$MIS_TRUSTBUNDLEURI" "$deploy_dir/configuration.json"
   start_mis_deployment
 }
 
 update_config() {
     local host="$1"
     local port="$2"
-    local config_path="$3"
+    local ip_address="$3"
+    local trust_bundle_uri="$4"
+    local config_path="$5"
 
     # Validate inputs
-    if [[ -z "$host" || -z "$port" || -z "$config_path" ]]; then
+    if [[ -z "$host" || -z "$port" || -z "$config_path" || -z "$ip_address" || -z "$trust_bundle_uri" ]]; then
         echo "Error: Missing arguments."
-        echo "Usage: update_config <host> <port> <config_path>"
+        echo "Usage: update_config <host> <port> <config_path> <ip_address> <trust_bundle_uri>"
         return 1
     fi
 
@@ -246,19 +248,26 @@ update_config() {
     local trust_domain
     trust_domain=$(echo "$host" | cut -d'.' -f2-)
 
+    # Build advertised address in "ip:port" format (e.g., 10.139.2.60:9443)
+    local advertised_address="${ip_address}:${port}"
+
     # Update the config file using jq
     local tmp_file
     tmp_file=$(mktemp)
 
     jq --arg port ":${port}" \
        --arg trust_domain "$trust_domain" \
-       '.https.addr = $port | .trustDomain = $trust_domain' \
+       --arg advertised "$advertised_address" \
+       --arg trust_bundle_uri "$trust_bundle_uri" \
+       '.https.addr = $port | .trustDomain = $trust_domain | .https.advertisedAddress = $advertised | .trustBundleURI = $trust_bundle_uri' \
        "$config_path" > "$tmp_file" && mv "$tmp_file" "$config_path"
 
     if [[ $? -eq 0 ]]; then
         echo "Configuration updated successfully:"
-        echo "  https.addr   => :${port}"
-        echo "  trustDomain  => ${trust_domain}"
+        echo "  https.addr              => :${port}"
+        echo "  https.advertisedAddress => ${advertised_address}"
+        echo "  trustDomain             => ${trust_domain}"
+        echo "  trustBundleURI          => ${trust_bundle_uri}"
     else
         echo "Error: Failed to update configuration."
         rm -f "$tmp_file"
@@ -311,6 +320,37 @@ start_mis_deployment() {
     fi
 
     echo "[INFO] Margo Identity Service started successfully."
+    print_principal_setup_notice
+}
+
+# ----------------------------
+# Principal Setup Notice
+# ----------------------------
+print_principal_setup_notice() {
+  local disc_domain="https://${EXPOSED_MIS_HOST}:${EXPOSED_MIS_PORT}/.well-known/margo"
+  local disc_ip="https://${MIS_IPADDRESS}:${EXPOSED_MIS_PORT}/.well-known/margo"
+  local bundle_domain="https://${EXPOSED_MIS_HOST}:${EXPOSED_MIS_PORT}/${MIS_TRUSTBUNDLEURI}"
+  local bundle_ip="https://${MIS_IPADDRESS}:${EXPOSED_MIS_PORT}/${MIS_TRUSTBUNDLEURI}"
+
+  echo ""
+  echo "╔══════════════════════════════════════════════════════════════════════════╗"
+  echo "║                    📋  PRINCIPAL SETUP NOTICE                            ║"
+  echo "╠══════════════════════════════════════════════════════════════════════════╣"
+  echo "║  An operator can set up a principal using any of the following methods:  ║"
+  echo "║                                                                          ║"
+  echo "║  1. Discovery Document URL                                               ║"
+  echo "║     (domain) : ${disc_domain}"
+  echo "║     (IP)     : ${disc_ip}"
+  echo "║                                                                          ║"
+  echo "║  2. Trust Bundle URI                                                     ║"
+  echo "║     (domain) : ${bundle_domain}"
+  echo "║     (IP)     : ${bundle_ip}"
+  echo "║                                                                          ║"
+  echo "║  TLS verification:                                                       ║"
+  echo "║   • Domain URLs : use '${certs_dir}/https-ca.crt'                        ║"
+  echo "║   • IP URLs     : use '${certs_dir}/https-ca-trust-pin.txt' (SPKI pin)   ║"
+  echo "╚══════════════════════════════════════════════════════════════════════════╝"
+  echo ""
 }
 
 setup_mis_image() {
@@ -551,7 +591,7 @@ uninstall_mis(){
 show_menu() {
   clear
   load_mis_env || true
-  validate_mis_host 
+  validate_mis_host $EXPOSED_MIS_HOST 
   echo "Choose an option:"
   echo "1) PreRequisites: Setup"
   echo "2) PreRequisites: Cleanup"
@@ -591,7 +631,7 @@ if [[ -z "$1" ]]; then
   main_loop
 else
   load_mis_env || true
-  validate_mis_host 
+  validate_mis_host $EXPOSED_MIS_HOST
   case "$1" in
     install) install_prerequisites ;;
     uninstall) uninstall_prerequisites ;;

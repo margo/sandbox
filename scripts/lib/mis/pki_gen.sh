@@ -22,6 +22,7 @@ DEFAULT_O="Capgemini"
 DEFAULT_OU="Margo Sandbox Team"
 DEFAULT_EMAIL="admin@capgemini.com"
 DEFAULT_DNS_SAN="mis.margo.org"
+DEFAULT_IP_SAN="127.0.0.1"
 DEFAULT_MINTER_CA_CN="margo.org"
 
 # Output file names
@@ -33,7 +34,6 @@ SERVER_KEY="$OUTPUT_DIR/https-server.key"
 SERVER_CRT="$OUTPUT_DIR/https-server.crt"
 SERVER_CSR="$OUTPUT_DIR/https-server.csr"
 SERVER_EXT="$OUTPUT_DIR/https-server_ext.cnf"
-
 # Trust pin output (miaf-credential-provisioning-and-acquisition §4/§5: SPKI SHA-256 of HTTPS CA, RFC 7469 §2.4)
 TRUST_PIN_FILE="$OUTPUT_DIR/https-ca-trust-pin.txt"
 
@@ -86,6 +86,7 @@ collect_interactive_inputs() {
     prompt CA_VALIDITY  "CA validity in days (10yr=3650)"  "$CA_DAYS"
     prompt SRV_VALIDITY "Server cert validity in days"     "$CERT_DAYS"
     prompt DNS_SAN      "Server DNS SAN"                   "$DEFAULT_DNS_SAN"
+    prompt IP_SAN       "Server IP SAN (optional)"         "$DEFAULT_IP_SAN"
     prompt MINTER_CA_CN "Minter CA Common Name (CN)"       "$DEFAULT_MINTER_CA_CN"
 
     echo ""
@@ -104,10 +105,20 @@ collect_automated_inputs() {
     CA_VALIDITY="$CA_DAYS"
     SRV_VALIDITY="$CERT_DAYS"
     DNS_SAN="${dns_override:-$DEFAULT_DNS_SAN}"
+    IP_SAN="${ip_override:-$DEFAULT_IP_SAN}"
     MINTER_CA_CN="${minter_cn_override:-$DEFAULT_MINTER_CA_CN}"
 }
 
 # --- Certificate generation ---------------------------------------------------
+validate_ip_address() {
+    local ip="$1"
+    if [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || \
+       [[ "$ip" == *:* && "$ip" =~ ^[0-9A-Fa-f:.]+$ ]]; then
+        return 0
+    fi
+    die "Invalid IP address for --ip-address: $ip"
+}
+
 build_subject() {
     # $1 = CN override (optional)
     local cn="${1:-$CN}"
@@ -153,6 +164,10 @@ generate_minter_ca() {
 }
 
 generate_server_cert() {
+    if [[ -n "$IP_SAN" ]]; then
+        validate_ip_address "$IP_SAN"
+    fi
+
     log "--- Generating Server key (RSA-${KEY_SIZE}) ---"
     openssl genrsa -out "$SERVER_KEY" "$KEY_SIZE"
     chmod 600 "$SERVER_KEY"
@@ -166,6 +181,10 @@ generate_server_cert() {
     log "Server CSR written to: $SERVER_CSR"
 
     log "--- Writing SAN extension config ---"
+    local san_entries="DNS.1 = ${DNS_SAN}"
+    if [[ -n "$IP_SAN" ]]; then
+        san_entries+=$'\n'"IP.1  = ${IP_SAN}"
+    fi
     cat > "$SERVER_EXT" <<EOF
 [req]
 distinguished_name = req_distinguished_name
@@ -187,7 +206,7 @@ extendedKeyUsage     = serverAuth
 subjectAltName       = @alt_names
 
 [alt_names]
-DNS.1 = ${DNS_SAN}
+${san_entries}
 EOF
 
     log "--- Signing Server certificate with HTTPS CA (${SRV_VALIDITY} days) ---"
@@ -324,7 +343,7 @@ print_summary() {
 # --- Usage --------------------------------------------------------------------
 usage() {
     cat <<EOF
-Usage: $(basename "$0") [--interactive | --automated] [--dns <DNS_SAN>] [--minter-cn <CN>]
+Usage: $(basename "$0") [--interactive | --automated] [--dns <DNS_SAN>] [--ip-address <IP_SAN>] [--minter-cn <CN>]
 
 Modes:
   --interactive   Prompt for all certificate fields interactively.
@@ -333,6 +352,8 @@ Modes:
 Options:
   --dns <value>         Override the server DNS SAN (automated mode).
                         Default: $DEFAULT_DNS_SAN
+  --ip-address <value>  Set the server IP SAN (automated mode, optional).
+                        Default: none
   --minter-cn <value>   Override the SVID minting CA Common Name (automated mode).
                         Default: $DEFAULT_MINTER_CA_CN
 
@@ -354,6 +375,7 @@ EOF
 main() {
     local mode=""
     local dns_override=""
+    local ip_override=""
     local minter_cn_override=""
 
     # Parse arguments
@@ -365,6 +387,11 @@ main() {
                 shift
                 [[ -z "${1:-}" ]] && die "--dns requires a value."
                 dns_override="$1"
+                ;;
+            --ip-address)
+                shift
+                [[ -z "${1:-}" ]] && die "--ip-address requires a value."
+                ip_override="$1"
                 ;;
             --minter-cn)
                 shift

@@ -276,8 +276,9 @@ update_config() {
     tmp_file=$(mktemp)
 
     if jq --arg trust_domain "$trust_domain" \
-          --arg advertised "$advertised_ip" \
+          --arg advertised "${advertised_ip}:${port}" \
           --arg addr ":${port}" \
+          --arg port "${port}" \
           --arg trust_bundle_uri "$trust_bundle_uri" \
           '.trustDomain = $trust_domain | .https.advertisedAddress = $advertised | .https.addr = $addr | .trustBundleURI = $trust_bundle_uri' \
           "$config_path" > "$tmp_file"; then

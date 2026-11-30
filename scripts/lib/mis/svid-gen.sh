@@ -11,8 +11,10 @@ CONTAINER_NAME="margo-identity-service"
 MIS_CLI="./mis-cli"
 _FALLBACK_TRUST_DOMAIN="margo.org"
 
-# Derive default trust domain from EXPOSED_MIS_HOST (format: mis.<TrustDomain>)
-if [[ -n "${EXPOSED_MIS_HOST:-}" && "${EXPOSED_MIS_HOST}" =~ ^mis\.(.+)$ ]]; then
+# Derive default trust domain (priority: MIS_TRUSTDOMAIN > EXPOSED_MIS_HOST (format: mis.<TrustDomain>) > fallback)
+if [[ -n "${MIS_TRUSTDOMAIN:-}" ]]; then
+  DEFAULT_TRUST_DOMAIN="${MIS_TRUSTDOMAIN}"
+elif [[ -n "${EXPOSED_MIS_HOST:-}" && "${EXPOSED_MIS_HOST}" =~ ^mis\.(.+)$ ]]; then
   DEFAULT_TRUST_DOMAIN="${BASH_REMATCH[1]}"
 else
   DEFAULT_TRUST_DOMAIN="${_FALLBACK_TRUST_DOMAIN}"

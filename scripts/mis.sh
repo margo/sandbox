@@ -22,7 +22,8 @@ SANDBOX_REPO_BRANCH="${SANDBOX_REPO_BRANCH:-main}"
 # Set MIS_IPADDRESS: use exported value if present, otherwise first IP from hostname -I
 MIS_IPADDRESS="${MIS_IPADDRESS:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
 EXPOSED_MIS_HOST="mis.${MIS_TRUSTDOMAIN:-margo.org}"
-MIS_TRUSTBUNDLEURI="${MIS_TRUSTBUNDLEURI}:-./well-known/spiffe/bundle.json"
+MIS_TRUSTBUNDLEURI="${MIS_TRUSTBUNDLEURI}"
+EXPOSED_MIS_PORT="${EXPOSED_MIS_PORT:-9443}"
 
 # ----------------------------
 # GHCR Image References
@@ -214,21 +215,40 @@ invoke_pki_gen() {
 # ----------------------------
 install_mis() {
   setup_mis_deployment
-  update_config "$EXPOSED_MIS_HOST" "$EXPOSED_MIS_PORT" "$MIS_IPADDRESS" "$MIS_TRUSTBUNDLEURI" "$deploy_dir/configuration.json"
+  update_config "${MIS_TRUSTDOMAIN}" "${MIS_IPADDRESS}:${EXPOSED_MIS_PORT}" "${MIS_TRUSTBUNDLEURI}" "$deploy_dir/configuration.json"
   start_mis_deployment
 }
 
 update_config() {
-    local host="$1"
-    local port="$2"
-    local ip_address="$3"
-    local trust_bundle_uri="$4"
-    local config_path="$5"
+    local trust_domain="$1"
+    local advertised_address="$2"
+    local trust_bundle_uri="$3"
+    local config_path="$4"
 
     # Validate inputs
-    if [[ -z "$host" || -z "$port" || -z "$config_path" || -z "$ip_address" || -z "$trust_bundle_uri" ]]; then
+    if [[ -z "$trust_domain" || -z "$advertised_address" || -z "$trust_bundle_uri" || -z "$config_path" ]]; then
         echo "Error: Missing arguments."
-        echo "Usage: update_config <host> <port> <config_path> <ip_address> <trust_bundle_uri>"
+        echo "Usage: update_config <trust_domain> <ip:port> <trust_bundle_uri> <config_path>"
+        return 1
+    fi
+
+    # Validate trust domain (e.g., margo.org, lab.example.com)
+    local domain_regex='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$'
+    if [[ ! "$trust_domain" =~ $domain_regex ]]; then
+        echo "Error: Invalid trust domain '$trust_domain'. Expected format: example.com"
+        return 1
+    fi
+
+    # Validate advertised address in IPv4:port format (e.g., 10.139.2.60:9443)
+    local ip_port_regex='^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9]):[0-9]{1,5}$'
+    if [[ ! "$advertised_address" =~ $ip_port_regex ]]; then
+        echo "Error: Invalid advertised address '$advertised_address'. Expected format: IPAddress:Port (e.g., 10.139.2.60:9443)"
+        return 1
+    fi
+
+    local port="${advertised_address##*:}"
+    if (( port < 1 || port > 65535 )); then
+        echo "Error: Port '$port' is out of range (1-65535)."
         return 1
     fi
 
@@ -244,27 +264,17 @@ update_config() {
         return 1
     fi
 
-    # Extract trust domain by stripping the first subdomain (e.g., mis.margo.org -> margo.org)
-    local trust_domain
-    trust_domain=$(echo "$host" | cut -d'.' -f2-)
-
-    # Build advertised address in "ip:port" format (e.g., 10.139.2.60:9443)
-    local advertised_address="${ip_address}:${port}"
-
     # Update the config file using jq
     local tmp_file
     tmp_file=$(mktemp)
 
-    jq --arg port ":${port}" \
-       --arg trust_domain "$trust_domain" \
-       --arg advertised "$advertised_address" \
-       --arg trust_bundle_uri "$trust_bundle_uri" \
-       '.https.addr = $port | .trustDomain = $trust_domain | .https.advertisedAddress = $advertised | .trustBundleURI = $trust_bundle_uri' \
-       "$config_path" > "$tmp_file" && mv "$tmp_file" "$config_path"
-
-    if [[ $? -eq 0 ]]; then
+    if jq --arg trust_domain "$trust_domain" \
+          --arg advertised "$advertised_address" \
+          --arg trust_bundle_uri "$trust_bundle_uri" \
+          '.trustDomain = $trust_domain | .https.advertisedAddress = $advertised | .trustBundleURI = $trust_bundle_uri' \
+          "$config_path" > "$tmp_file"; then
+        mv "$tmp_file" "$config_path"
         echo "Configuration updated successfully:"
-        echo "  https.addr              => :${port}"
         echo "  https.advertisedAddress => ${advertised_address}"
         echo "  trustDomain             => ${trust_domain}"
         echo "  trustBundleURI          => ${trust_bundle_uri}"
@@ -274,7 +284,6 @@ update_config() {
         return 1
     fi
 }
-
 
 start_mis_deployment() {
 

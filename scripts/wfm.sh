@@ -145,7 +145,6 @@ install_prerequisites() {
   clone_symphony_repo
   clone_dev_repo
   create_symphony_api_dirs    
-  update_mis_binding "${HOME}/symphony/api/symphony-api-margo.json" "$EXPOSED_MIS_HOST" "$EXPOSED_MIS_PORT"
               
 
   setup_harbor
@@ -161,28 +160,6 @@ install_prerequisites() {
   echo "✅ Setup completed!"
   echo "-----------------------------------------------------------------------"
 
-  echo ""
-  echo "======================================================================="
-  echo "⚠️  MANUAL STEPS REQUIRED BEFORE STARTING SYMPHONY"
-  echo "======================================================================="
-  echo ""
-  echo "  Complete the following steps before proceeding to Symphony setup:"
-  echo ""
-  echo "  1  Place your WFM SVID & Key in:"
-  echo "       📁 ${HOME}/symphony/api/certificates/"
-  echo "       (copy files as-is, no renaming needed)"
-  echo ""
-  echo "  2  Place the MIS HTTPS CA certificate in:"
-  echo "       📄 ${HOME}/symphony/api/mis/https-ca.crt"
-  echo ""
-  echo "  3  Register SPIFFE IDs of all WFM Clients that will interact"
-  echo "       with this WFM instance."
-  echo "       → Use menu option 7) Manage SPIFFE ID allowlist"
-  echo ""
-  echo "  Once all steps above are complete, proceed to:"
-  echo "  ▶️   Menu option 3) Symphony: Start"
-  echo ""
-  echo "======================================================================="
 }
 
 install_basic_utilities() {
@@ -219,7 +196,7 @@ enable_tls_in_symphony_api() {
 
 
 observability_stack_install(){
-echo "Observability stack installation started"
+  echo "Observability stack installation started"
 
   create_observability_namespace
   install_jaeger
@@ -419,61 +396,18 @@ cleanup_docker_resources() {
     echo "Docker cleanup completed."
 }
 
-# ── Sync caPath presence into symphony-api-margo.json ────────────────────────
-# If https-ca.crt is absent, removes bindings[].config.miaf.mis.caPath from
-# the JSON config. No-op for bindings where config.miaf or caPath is absent.
-sync_ca_path() {
-  local ca_cert="${HOME}/symphony/api/certificates/https-ca.crt"
-  local json_file="${HOME}/symphony/api/symphony-api-margo.json"
-
-  if [[ ! -f "${json_file}" ]]; then
-    echo "[ERROR] JSON config file not found: ${json_file}"
-    return 1
-  fi
-
-  # If CA cert is present — nothing to do
-  if [[ -f "${ca_cert}" && -s "${ca_cert}" ]]; then
-    echo "[INFO] https-ca.crt is present. caPath retained in config."
-    return 0
-  fi
-
-  echo "[INFO] https-ca.crt absent. Removing caPath from bindings where present..."
-
-  local match_count
-  match_count=$(jq '[.bindings[] | select(.config.miaf.mis.caPath != null)] | length' "${json_file}" 2>/dev/null)
-
-  if [[ -z "${match_count}" || "${match_count}" -eq 0 ]]; then
-    echo "[INFO] No bindings with '.config.miaf.mis.caPath' found. Nothing to remove."
-    return 0
-  fi
-
-  local tmp
-  tmp=$(mktemp)
-
-  jq '.bindings |= map(
-    if (.config.miaf != null and .config.miaf.mis != null and .config.miaf.mis.caPath != null)
-    then del(.config.miaf.mis.caPath)
-    else .
-    end
-  )' "${json_file}" > "${tmp}" \
-    || { rm -f "${tmp}"; echo "[ERROR] jq failed to remove caPath from '${json_file}'"; return 1; }
-
-  mv "${tmp}" "${json_file}" \
-    || { rm -f "${tmp}"; echo "[ERROR] Failed to overwrite '${json_file}'"; return 1; }
-
-  echo "[INFO] ✅ Removed caPath from ${match_count} binding(s)."
-}
 
 
-# ── Validate required certificate files ──────────────────────────────────────
+# ── Validate required certificate & static trust bundle files ──────────────────────────────────────
 validate_certificate_files() {
   local cert_dir="${HOME}/symphony/api/certificates"
-  local required_files=("trust-bundle.json" "payload-cert.pem" "payload-key.pem")
+  local mis_dir="${HOME}/symphony/api/mis"
+  local required_files=("${mis_dir}/trust-bundle.json" "${cert_dir}/payload-cert.pem" "${cert_dir}/payload-key.pem")
   local missing=()
   local empty=()
 
   for file in "${required_files[@]}"; do
-    local filepath="${cert_dir}/${file}"
+    local filepath="${file}"
     if [[ ! -f "${filepath}" ]]; then
       missing+=("${file}")
     elif [[ ! -s "${filepath}" ]]; then
@@ -486,7 +420,6 @@ validate_certificate_files() {
     echo "======================================================================="
     echo "❌ Certificate Validation Failed"
     echo "======================================================================="
-    echo "  Expected location: ${cert_dir}"
     echo ""
     for f in "${missing[@]}"; do
       echo "  🔴 Missing : ${f}"
@@ -495,9 +428,8 @@ validate_certificate_files() {
       echo "  🟡 Empty   : ${f}"
     done
     echo ""
-    echo "  Ensure all three files are present and non-empty before starting Symphony installation."
-    echo "  → Use menu option 8) Generate Private Key & CSR to generate payload-key.pem"
-    echo "  → Obtain payload-cert.pem (SVID) and trust-bundle.json from your MIS."
+    echo "  Ensure all the files are present and non-empty before starting Symphony installation."
+    echo "  → To know where do above files originate from, please refer to setup guide."
     echo "======================================================================="
     return 1
   fi
@@ -578,6 +510,125 @@ sync_trust_pins() {
   echo "[INFO] ✅ Synced ${pin_count} trust pin(s) into '.bindings[].config.miaf.mis.trustPins'."
 }
 
+# ── Extract host (without scheme, port, path, credentials) from a URL ────────
+extract_host_from_url() {
+  local url="$1"
+  local hostport="${url#*://}"
+  hostport="${hostport%%/*}"
+  hostport="${hostport##*@}"
+  if [[ "${hostport}" == \[* ]]; then
+    # IPv6 literal in brackets, e.g. [::1]:8443
+    hostport="${hostport#[}"
+    echo "${hostport%%]*}"
+  else
+    echo "${hostport%%:*}"
+  fi
+}
+
+# ── Returns 0 if host is an IPv4 or IPv6 address ─────────────────────────────
+is_ip_address() {
+  local host="$1"
+  [[ "${host}" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] && return 0
+  [[ "${host}" == *:* ]] && return 0
+  return 1
+}
+
+# ── Validate MIS_DISCOVERY_URL / MIS_TRUSTBUNDLE_URI prerequisites ───────────
+validate_mis_endpoints() {
+  local ca_file="${HOME}/symphony/api/mis/https-ca.crt"
+  local pin_file="${HOME}/symphony/api/mis/https-ca-trust-pin.txt"
+  local need_ca="false"
+  local need_pin="false"
+  local errors=()
+
+  for var in MIS_DISCOVERY_URL MIS_TRUSTBUNDLE_URI; do
+    local url="${!var:-}"
+    [[ -z "${url}" ]] && continue
+
+    local host
+    host="$(extract_host_from_url "${url}")"
+    if is_ip_address "${host}"; then
+      need_pin="true"
+      echo "[INFO] ${var} uses IP address (${host}): trust pin required."
+    else
+      need_ca="true"
+      echo "[INFO] ${var} uses domain name (${host}): CA certificate required."
+    fi
+  done
+
+  if [[ "${need_ca}" == "false" && "${need_pin}" == "false" ]]; then
+    echo "[INFO] MIS_DISCOVERY_URL / MIS_TRUSTBUNDLE_URI not set. Skipping MIS endpoint checks."
+    return 0
+  fi
+
+  if [[ "${need_ca}" == "true" && ! -s "${ca_file}" ]]; then
+    errors+=("Missing or empty CA certificate (required for domain name): ${ca_file}")
+  fi
+  if [[ "${need_pin}" == "true" && ! -s "${pin_file}" ]]; then
+    errors+=("Missing or empty trust pin file (required for IP address): ${pin_file}")
+  fi
+
+  if [[ ${#errors[@]} -gt 0 ]]; then
+    echo ""
+    echo "======================================================================="
+    echo "❌ MIS Endpoint Validation Failed"
+    echo "======================================================================="
+    for e in "${errors[@]}"; do
+      echo "  🔴 ${e}"
+    done
+    echo "======================================================================="
+    return 1
+  fi
+
+  echo "✅ MIS endpoint files validated successfully."
+  return 0
+}
+
+# ── Update MIS endpoints in symphony-api-margo.json (only bindings with config.miaf) ─
+update_mis_endpoints_json() {
+  local json_file="${HOME}/symphony/api/symphony-api-margo.json"
+  local disc="${MIS_DISCOVERY_URL:-}"
+  local trust="${MIS_TRUSTBUNDLE_URI:-}"
+
+  if [[ ! -f "${json_file}" ]]; then
+    echo "[ERROR] JSON config file not found: ${json_file}"
+    return 1
+  fi
+
+  local tmp
+  tmp=$(mktemp)
+  jq --arg disc "${disc}" --arg trust "${trust}" '
+    .bindings |= map(
+      if .config.miaf != null then
+        (if $disc != ""
+         then .config.miaf.mis.discoveryDocumentURL = $disc
+         else del(.config.miaf.mis.discoveryDocumentURL)
+         end)
+        | (if $trust != ""
+           then .config.miaf.mis.trustBundle.uri = $trust
+           else del(.config.miaf.mis.trustBundle.uri)
+           end)
+      else
+        .
+      end
+    )' "${json_file}" > "${tmp}" \
+    || { rm -f "${tmp}"; echo "[ERROR] jq failed to update MIS endpoints in '${json_file}'"; return 1; }
+
+  mv "${tmp}" "${json_file}" \
+    || { rm -f "${tmp}"; echo "[ERROR] Failed to overwrite '${json_file}'"; return 1; }
+
+  if [[ -n "${disc}" ]]; then
+    echo "[INFO] ✅ Set discoveryDocumentURL in '.bindings[].config.miaf.mis'."
+  else
+    echo "[INFO] discoveryDocumentURL removed from '.bindings[].config.miaf.mis' (MIS_DISCOVERY_URL not set)."
+  fi
+  if [[ -n "${trust}" ]]; then
+    echo "[INFO] ✅ Set trustBundle.uri in '.bindings[].config.miaf.mis.trustBundle'."
+  else
+    echo "[INFO] trustBundle.uri removed from '.bindings[].config.miaf.mis.trustBundle' (MIS_TRUSTBUNDLE_URI not set)."
+  fi
+  return 0
+}
 
 start_symphony() {
   echo "Starting Symphony API server. NBI Serving on port $EXPOSED_SYMPHONY_PORT, Margo Management Interface serving on port 8084 ..."
@@ -586,8 +637,8 @@ start_symphony() {
   validate_certificate_files || return 1
   # ────────────────────────────────────────────────────────────────────────
 
-  # ── Sync caPath into JSON config ─────────────────────────────────────────
-  sync_ca_path || return 1
+  # ── MIS endpoint validation ──────────────────────────────────────────────
+  validate_mis_endpoints || return 1
   # ────────────────────────────────────────────────────────────────────────
 
   # ── SPIFFE allowlist validation ──────────────────────────────────────────
@@ -615,6 +666,7 @@ start_symphony() {
   # Build phase
   build_maestro_cli
   enable_tls_in_symphony_api
+  update_mis_endpoints_json || return 1
   sync_trust_pins
   start_symphony_api_container
 }
@@ -623,13 +675,13 @@ stop_symphony() {
   cd $HOME/symphony/api
   echo "Stopping and removing Symphony API container..."
   export SYMPHONY_IMAGE_REF=${SYMPHONY_IMAGE_REF}
-# Stop the container if running
-if docker ps --format '{{.Names}}' | grep -q "symphony-api-container"; then
-  $WFM_COMPOSE_CMD down
-  echo "✅ Symphony API container stopped successfully."
-else
-  echo "ℹ️ Symphony API container not found, nothing to stop. Moving on..."
-fi
+  # Stop the container if running
+  if docker ps --format '{{.Names}}' | grep -q "symphony-api-container"; then
+    $WFM_COMPOSE_CMD down
+    echo "✅ Symphony API container stopped successfully."
+  else
+    echo "ℹ️ Symphony API container not found, nothing to stop. Moving on..."
+  fi
 
 
   # Prompt user to delete Redis data
@@ -648,56 +700,6 @@ fi
   else
     echo 'ℹ️ Redis data preserved'
   fi
-}
-# ── Update MIS binding in JSON config ────────────────────────────────────────
-update_mis_binding() {
-    local filepath="$1"
-    local mis_host="$2"
-    local mis_port="$3"
-
-    if [[ -z "$filepath" || -z "$mis_host" || -z "$mis_port" ]]; then
-        die "update_mis_binding requires <filepath> <mis_host> <mis_port>."
-    fi
-
-    if [[ ! -f "$filepath" ]]; then
-        die "JSON file not found: '${filepath}'"
-    fi
-
-    if ! command -v jq &>/dev/null; then
-        die "jq is not installed. Please install jq to proceed."
-    fi
-
-    local new_value="https://${mis_host}:${mis_port}"
-
-    # Check how many bindings array elements have .config.miaf.mis.endpoint defined
-    local match_count
-    match_count=$(jq '[.bindings[] | select(.config.miaf.mis.endpoint != null)] | length' "$filepath" 2>/dev/null)
-
-    if [[ -z "$match_count" || "$match_count" -eq 0 ]]; then
-        warn "No array elements found with '.bindings[].config.miaf.mis.endpoint' defined in '${filepath}' — skipping."
-        return 0
-    fi
-
-    info "Found ${match_count} array element(s) with '.bindings[].config.miaf.mis.endpoint' defined — updating..."
-
-    local tmp
-    tmp=$(mktemp)
-
-    # Update .bindings[] elements where .config.miaf.mis.endpoint is non-null
-    jq --arg val "$new_value" \
-        '.bindings |= map(
-            if .config.miaf.mis.endpoint != null
-            then .config.miaf.mis.endpoint = $val
-            else .
-            end
-        )' \
-        "$filepath" > "$tmp" \
-        || { rm -f "$tmp"; die "jq failed to update '.bindings[].config.miaf.mis.endpoint' in '${filepath}'."; }
-
-    mv "$tmp" "$filepath" \
-        || die "Failed to overwrite '${filepath}' with updated JSON."
-
-    success "Updated ${match_count} element(s): '.bindings[].config.miaf.mis.endpoint' → \"${new_value}\" in '${filepath}'."
 }
 
 generate_private_key_and_csr() {
@@ -812,7 +814,7 @@ generate_private_key_and_csr() {
   echo "  Next steps:"
   echo "    • Submit ${certs_dir}/payload-req.csr to your MIS to mint an SVID"
   echo "    • The MIS will prompt & assign the final SPIFFE ID at minting time"
-  echo "    • Place the returned SVID at: ${HOME}/symphony/api/certificates/"
+  echo "    • Place the returned SVID & Private key (check path above) at: ${HOME}/symphony/api/certificates/"
   echo "======================================================================="
 }
 

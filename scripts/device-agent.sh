@@ -657,6 +657,13 @@ generate_private_key_and_csr() {
   echo "======================================================================="
 }
 
+generate_svid_instructions() {
+  if [[ "$DEVICE_TYPE" == "k3s" ]]; then
+    show_svid_instructions "helm-client"
+  else
+    show_svid_instructions "docker-client"
+  fi
+}
 
 # ----------------------------
 # Menu Functions
@@ -674,9 +681,10 @@ show_menu() {
   echo "8) OTEL-collector-promtail-installation"
   echo "9) OTEL-collector-promtail-uninstallation"
   echo "10) cleanup-residual"
-  echo "11) Generate Private Key & CSR"
-  echo "12) Exit"
-  read -rp "Enter choice [1-12]: " choice
+  echo "11) Generate Private Key & CSR (Enrolled Mode)"
+  echo "12) Generate SVID certificate & key (Installed Mode)"
+  echo "13) Exit"
+  read -rp "Enter choice [1-13]: " choice
   case $choice in
     1) install_prerequisites;;
     2) uninstall_prerequisites;;
@@ -689,7 +697,8 @@ show_menu() {
     9) uninstall_otel_collector_promtail_wrapper ;;
     10) cleanup_residual ;;
     11) generate_private_key_and_csr ;;
-    12) echo "👋 Goodbye!"; exit 0 ;;
+    12) generate_svid_instructions ;;
+    13) echo "👋 Goodbye!"; exit 0 ;;
     *) echo "Invalid choice" ;;
   esac
 

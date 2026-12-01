@@ -845,9 +845,10 @@ show_menu() {
   echo "5) ObservabilityStack: Start"
   echo "6) ObservabilityStack: Stop"
   echo "7) Manage SPIFFE ID allowlist"
-  echo "8) Generate Private Key & CSR"
-  echo "9) Exit"
-  read -p "Enter choice [1-9]: " choice
+  echo "8) Generate Private Key & CSR (Enrolled Mode)"
+  echo "9) Generate SVID certificate & key (Installed Mode)"
+  echo "10) Exit"
+  read -p "Enter choice [1-10]: " choice
   case $choice in
     1) install_prerequisites ;;
     2) uninstall_prerequisites ;;
@@ -857,7 +858,8 @@ show_menu() {
     6) observability_stack_uninstall ;;
     7) manage_spiffe_ids ;;
     8) generate_private_key_and_csr ;;
-    9) echo "👋 Goodbye!"; exit 0 ;;
+    9) show_svid_instructions "wfm" ;;
+    10) echo "👋 Goodbye!"; exit 0 ;;
     *) echo "⚠️ Invalid choice"; sleep 2 ;;
   esac
 

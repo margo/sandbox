@@ -208,6 +208,103 @@ apply_trust_pins_if_present() {
 }
 
 # ----------------------------
+# MIS URL Validation & config.yaml Update Function
+# ----------------------------
+
+# Extracts the host (without scheme, port, path, or credentials) from a URL
+extract_host_from_url() {
+  local url="$1"
+  local hostport="${url#*://}"
+  hostport="${hostport%%/*}"
+  hostport="${hostport##*@}"
+
+  if [[ "$hostport" == \[* ]]; then
+    # IPv6 literal in brackets, e.g. [::1]:9443
+    hostport="${hostport#\[}"
+    echo "${hostport%%]*}"
+  else
+    echo "${hostport%%:*}"
+  fi
+}
+
+# Returns 0 if host is an IPv4 or IPv6 address, 1 otherwise (domain name)
+is_ip_host() {
+  local host="$1"
+  [[ "$host" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] && return 0
+  [[ "$host" == *:* ]] && return 0
+  return 1
+}
+
+validate_and_apply_mis_urls() {
+  local config_yaml="$HOME/sandbox/poc/device/agent/config/config.yaml"
+  local mis_src_dir="$HOME/certs/"
+  local https_ca_file="$mis_src_dir/https-ca.crt"
+  local trust_pin_file="$mis_src_dir/https-ca-trust-pin.txt"
+
+  local need_ca=false
+  local need_pin=false
+  local host
+
+  # ── Step 1: Classify each optional URL (domain → CA, IP → trust pin) ─────
+  if [[ -n "${MIS_DISCOVERY_URL:-}" ]]; then
+    host="$(extract_host_from_url "$MIS_DISCOVERY_URL")"
+    if is_ip_host "$host"; then need_pin=true; else need_ca=true; fi
+    echo "[INFO] MIS_DISCOVERY_URL set (host: $host)"
+  fi
+
+  if [[ -n "${MIS_TRUSTBUNDLE_URI:-}" ]]; then
+    host="$(extract_host_from_url "$MIS_TRUSTBUNDLE_URI")"
+    if is_ip_host "$host"; then need_pin=true; else need_ca=true; fi
+    echo "[INFO] MIS_TRUSTBUNDLE_URI set (host: $host)"
+  fi
+
+  # ── Step 2: Validate required files ──────────────────────────────────────
+  if [[ "$need_ca" == true ]]; then
+    if [[ ! -s "$https_ca_file" ]]; then
+      echo "[ERROR] Domain name used in MIS URL; required non-empty file not found: $https_ca_file"
+      return 1
+    fi
+    echo "[INFO] https-ca.crt validated: $https_ca_file ✓"
+  fi
+
+  if [[ "$need_pin" == true ]]; then
+    if [[ ! -s "$trust_pin_file" ]]; then
+      echo "[ERROR] IP address used in MIS URL; required non-empty file not found: $trust_pin_file"
+      return 1
+    fi
+    echo "[INFO] https-ca-trust-pin.txt validated: $trust_pin_file ✓"
+  fi
+
+  # ── Step 3: Update config.yaml (set if present, remove if unset) ─────────
+  if [[ ! -f "$config_yaml" ]]; then
+    echo "[ERROR] config.yaml not found at: $config_yaml"
+    return 1
+  fi
+
+  if [[ -n "${MIS_DISCOVERY_URL:-}" ]]; then
+    echo "[INFO] Setting miaf.mis.discoveryDocumentURL in $config_yaml"
+    DISCOVERY_URL_VAL="$MIS_DISCOVERY_URL" yq -i '.miaf.mis.discoveryDocumentURL = env(DISCOVERY_URL_VAL)' "$config_yaml" \
+      || { echo "[ERROR] yq failed to set miaf.mis.discoveryDocumentURL"; return 1; }
+  else
+    echo "[INFO] MIS_DISCOVERY_URL unset. Removing miaf.mis.discoveryDocumentURL if present..."
+    yq -i 'del(.miaf.mis.discoveryDocumentURL)' "$config_yaml" \
+      || { echo "[ERROR] yq failed to remove miaf.mis.discoveryDocumentURL"; return 1; }
+  fi
+
+  if [[ -n "${MIS_TRUSTBUNDLE_URI:-}" ]]; then
+    echo "[INFO] Setting miaf.mis.trustBundle.uri in $config_yaml"
+    TRUSTBUNDLE_URI_VAL="$MIS_TRUSTBUNDLE_URI" yq -i '.miaf.mis.trustBundle.uri = env(TRUSTBUNDLE_URI_VAL)' "$config_yaml" \
+      || { echo "[ERROR] yq failed to set miaf.mis.trustBundle.uri"; return 1; }
+  else
+    echo "[INFO] MIS_TRUSTBUNDLE_URI unset. Removing miaf.mis.trustBundle.uri if present..."
+    yq -i 'del(.miaf.mis.trustBundle.uri)' "$config_yaml" \
+      || { echo "[ERROR] yq failed to remove miaf.mis.trustBundle.uri"; return 1; }
+  fi
+
+  echo "[INFO] MIS URL configuration applied to config.yaml ✓"
+}
+
+# ----------------------------
 # Certificate Validation & Copy Function
 # ----------------------------
 validate_and_copy_certs() {
@@ -229,19 +326,19 @@ validate_and_copy_certs() {
     fi
   done
 
-  # ── https-ca.crt: optional ───────────────────────────────────────────────
-  local https_ca_crt="$certs_dir/https-ca.crt"
-  if [[ ! -f "$https_ca_crt" ]]; then
-    echo "[INFO] https-ca.crt not found. Removing miaf.x509.certPath from config.yaml if present..."
-    local config_yaml="$agent_config_dir/config.yaml"
-    if [[ -f "$config_yaml" ]]; then
-      yq -i 'del(.miaf.x509.certPath)' "$config_yaml" \
-        || { echo "[ERROR] yq failed to remove miaf.x509.certPath from '$config_yaml'"; return 1; }
-      echo "[INFO] miaf.x509.certPath removed (or was already absent)."
-    else
-      echo "[INFO] config.yaml not found at '$config_yaml', skipping key removal."
+    # ── https-ca.crt: optional ───────────────────────────────────────────────
+    local https_ca_crt="$certs_dir/https-ca.crt"
+    if [[ ! -f "$https_ca_crt" ]]; then
+      echo "[INFO] https-ca.crt not found. Removing miaf.mis.trustAnchorPath from config.yaml if present..."
+      local config_yaml="$agent_config_dir/config.yaml"
+      if [[ -f "$config_yaml" ]]; then
+        yq -i 'del(.miaf.mis.trustAnchorPath)' "$config_yaml" \
+          || { echo "[ERROR] yq failed to remove miaf.mis.trustAnchorPath from '$config_yaml'"; return 1; }
+        echo "[INFO] miaf.mis.trustAnchorPath removed (or was already absent)."
+      else
+        echo "[INFO] config.yaml not found at '$config_yaml', skipping key removal."
+      fi
     fi
-  fi
 
   # ── Step 2: Device-type-specific checks ──────────────────────────────────
   local identity_src_dir
@@ -308,9 +405,11 @@ validate_and_copy_certs() {
     return 1
   }
 
-  mkdir -p "$HOME/sandbox/helmchart/authorized"
+  # ── Step 6: Validate and apply MIS URLs to config.yaml ───────────────────
+  validate_and_apply_mis_urls || return 1
 
-  # ── Step 6: Apply trust pins if present ───────────────────────────────────
+
+  # ── Step 7: Apply trust pins if present ───────────────────────────────────
   local trust_pin_file="$certs_dir/https-ca-trust-pin.txt"
   local config_yaml="$agent_config_dir/config.yaml"
   apply_trust_pins_if_present "$trust_pin_file" "$config_yaml" || return 1
@@ -612,7 +711,6 @@ if [[ -z "$1" ]]; then
     echo "[ERROR] Failed to load device agent environment"
     exit 1
   fi
-  validate_mis_host 
   main_loop
 
 elif [[ "$1" == "docker" || "$1" == "k3s" ]] && [[ -z "$2" ]]; then
@@ -621,7 +719,6 @@ elif [[ "$1" == "docker" || "$1" == "k3s" ]] && [[ -z "$2" ]]; then
     echo "[ERROR] Failed to load device agent environment"
     exit 1
   fi
-  validate_mis_host 
   main_loop
 
 elif [[ "$1" == "docker" || "$1" == "k3s" ]] && [[ -n "$2" ]]; then
@@ -630,7 +727,6 @@ elif [[ "$1" == "docker" || "$1" == "k3s" ]] && [[ -n "$2" ]]; then
     echo "[ERROR] Failed to load device agent environment"
     exit 1
   fi
-  validate_mis_host
   case "$2" in
     install) install_prerequisites ;;
     uninstall) uninstall_prerequisites ;;

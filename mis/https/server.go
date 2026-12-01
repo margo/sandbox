@@ -225,6 +225,7 @@ func (m *MisRestAPI) getDiscoveryDocument(w http.ResponseWriter, r *http.Request
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
+	// #nosec G705 -- jr is discovery document prepared by the appication, incorrect XSS flag
 	_, err = w.Write(rawResp)
 	if err != nil {
 		logger.Error("failed to write http response", "err", err.Error())

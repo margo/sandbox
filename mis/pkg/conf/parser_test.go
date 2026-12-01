@@ -388,8 +388,11 @@ func TestValidateConfig(t *testing.T) {
 				cfg.HTTPS.AdvertisedAddress = "2001:db8::1"
 				return cfg
 			},
-			wantErr:     true,
-			errContains: []string{"https.advertisedAddress", "must be an IPv4 address or IPv4:PORT"},
+			wantErr: true,
+			errContains: []string{
+				"https.advertisedAddress",
+				"must be an IPv4 address or IPv4:PORT",
+			},
 		},
 		{
 			name: "bracketed IPv6 with port returns error",

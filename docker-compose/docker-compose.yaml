@@ -19,7 +19,7 @@ services:
       # If required, user should change this manually for changing a particular mount
       - ./config:/config
       - ./data:/var/lib/margo/device-agent/data #should be changed to whatever is set as dataDir in config.yaml for device agent
-      - /data/composeFiles:/data/composeFiles  # host compose files
+      - ./data/composeFiles:/data/composeFiles  # host compose files
     restart: unless-stopped
     entrypoint: ["./device-agent"]
     command: ["-config", "config/config.yaml"]

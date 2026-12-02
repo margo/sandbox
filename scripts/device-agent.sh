@@ -321,7 +321,7 @@ validate_and_copy_certs() {
 
   for cert_file in "$certs_dir/harbor.crt" "$certs_dir/trust-bundle.json"; do
     if [[ ! -f "$cert_file" ]]; then
-      echo "[ERROR] Required certificate file not found: $cert_file"
+      echo "[ERROR] Required certificate file/ trustbundle  not found: $cert_file"
       return 1
     fi
   done

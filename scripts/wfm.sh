@@ -440,7 +440,7 @@ validate_certificate_files() {
 
 # ── Sync trust pins from file into symphony-api-margo.json ───────────────────
 sync_trust_pins() {
-  local trust_pin_file="${HOME}/symphony/api/certificates/https-ca-trust-pin.txt"
+  local trust_pin_file="${HOME}/symphony/api/mis/https-ca-trust-pin.txt"
   local json_file="${HOME}/symphony/api/symphony-api-margo.json"
 
   # If file doesn't exist or is empty — strip any pre-existing trustPins from JSON

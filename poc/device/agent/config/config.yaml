@@ -2,7 +2,7 @@ logging:
   # Log level (e.g., DEBUG, INFO, WARN, ERROR, FATAL)
   level: DEBUG
 database:
-  dataDir: "/var/lib/margo/device-agent/data" # directory where databse data is stored.
+  dataDir: "/opt/margo/device-agent/data" # directory where databse data is stored.
 
 miaf:
   x509:

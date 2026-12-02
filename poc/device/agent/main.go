@@ -48,6 +48,8 @@ type Agent struct {
 	afWatcher      AuthFileWatcherIfc
 }
 
+var applicationDir = "opt/margo/applications" // default application directory
+
 // DeviceId pattern as defined in Margo Spec
 var validDeviceIdPattern = regexp.MustCompile(`^[A-Za-z0-9._~-]+(\/[A-Za-z0-9._~-]+)*$`)
 
@@ -104,7 +106,7 @@ func NewAgent(configPath string) (*Agent, error) {
 						SocketPath: runtime.Docker.Url,
 					},
 				},
-				"data/composeFiles",
+				applicationDir,
 			)
 			if err != nil {
 				return nil, err

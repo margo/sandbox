@@ -421,7 +421,9 @@ validate_and_copy_certs() {
 # ----------------------------
 install_basic_utilities() {
   sudo apt update -y
-  sudo apt install -y curl git dos2unix build-essential gcc libc6-dev yq
+  sudo apt install -y curl git dos2unix build-essential gcc libc6-dev
+  sudo wget https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64 -O /usr/local/bin/yq
+  sudo chmod +x /usr/local/bin/yq
   echo "Installation complete: curl, git, and build tools installed."
 
   # Only install Helm for k3s device type

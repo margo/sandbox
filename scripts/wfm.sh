@@ -145,7 +145,6 @@ install_prerequisites() {
   clone_symphony_repo
   clone_dev_repo
   create_symphony_api_dirs    
-  update_mis_binding "${HOME}/symphony/api/symphony-api-margo.json" "$EXPOSED_MIS_HOST" "$EXPOSED_MIS_PORT"
               
 
   setup_harbor
@@ -161,28 +160,6 @@ install_prerequisites() {
   echo "✅ Setup completed!"
   echo "-----------------------------------------------------------------------"
 
-  echo ""
-  echo "======================================================================="
-  echo "⚠️  MANUAL STEPS REQUIRED BEFORE STARTING SYMPHONY"
-  echo "======================================================================="
-  echo ""
-  echo "  Complete the following steps before proceeding to Symphony setup:"
-  echo ""
-  echo "  1  Place your WFM SVID & Key in:"
-  echo "       📁 ${HOME}/symphony/api/certificates/"
-  echo "       (copy files as-is, no renaming needed)"
-  echo ""
-  echo "  2  Place the MIS HTTPS CA certificate in:"
-  echo "       📄 ${HOME}/symphony/api/mis/https-ca.crt"
-  echo ""
-  echo "  3  Register SPIFFE IDs of all WFM Clients that will interact"
-  echo "       with this WFM instance."
-  echo "       → Use menu option 7) Manage SPIFFE ID allowlist"
-  echo ""
-  echo "  Once all steps above are complete, proceed to:"
-  echo "  ▶️   Menu option 3) Symphony: Start"
-  echo ""
-  echo "======================================================================="
 }
 
 install_basic_utilities() {
@@ -219,7 +196,7 @@ enable_tls_in_symphony_api() {
 
 
 observability_stack_install(){
-echo "Observability stack installation started"
+  echo "Observability stack installation started"
 
   create_observability_namespace
   install_jaeger
@@ -418,12 +395,252 @@ cleanup_docker_resources() {
 
     echo "Docker cleanup completed."
 }
- 
 
+
+
+# ── Validate required certificate & static trust bundle files ──────────────────────────────────────
+validate_certificate_files() {
+  local cert_dir="${HOME}/symphony/api/certificates"
+  local mis_dir="${HOME}/symphony/api/mis"
+  local required_files=("${mis_dir}/trust-bundle.json" "${cert_dir}/payload-cert.pem" "${cert_dir}/payload-key.pem")
+  local missing=()
+  local empty=()
+
+  for file in "${required_files[@]}"; do
+    local filepath="${file}"
+    if [[ ! -f "${filepath}" ]]; then
+      missing+=("${file}")
+    elif [[ ! -s "${filepath}" ]]; then
+      empty+=("${file}")
+    fi
+  done
+
+  if [[ ${#missing[@]} -gt 0 || ${#empty[@]} -gt 0 ]]; then
+    echo ""
+    echo "======================================================================="
+    echo "❌ Certificate Validation Failed"
+    echo "======================================================================="
+    echo ""
+    for f in "${missing[@]}"; do
+      echo "  🔴 Missing : ${f}"
+    done
+    for f in "${empty[@]}"; do
+      echo "  🟡 Empty   : ${f}"
+    done
+    echo ""
+    echo "  Ensure all the files are present and non-empty before starting Symphony installation."
+    echo "  → To know where do above files originate from, please refer to setup guide."
+    echo "======================================================================="
+    return 1
+  fi
+
+  echo "✅ Certificate files validated successfully."
+  return 0
+}
+
+# ── Sync trust pins from file into symphony-api-margo.json ───────────────────
+sync_trust_pins() {
+  local trust_pin_file="${HOME}/symphony/api/mis/https-ca-trust-pin.txt"
+  local json_file="${HOME}/symphony/api/symphony-api-margo.json"
+
+  # If file doesn't exist or is empty — strip any pre-existing trustPins from JSON
+  if [[ ! -f "${trust_pin_file}" ]] || [[ ! -s "${trust_pin_file}" ]]; then
+    if [[ -f "${json_file}" ]]; then
+      echo "[INFO] Trust pin file absent or empty. Removing trustPins from '${json_file}' if present..."
+      local tmp
+      tmp=$(mktemp)
+      jq 'del(.bindings[].config.miaf.mis.trustPins)' "${json_file}" > "${tmp}" \
+        || { rm -f "${tmp}"; echo "[ERROR] jq failed to remove trustPins from '${json_file}'"; return 1; }
+      mv "${tmp}" "${json_file}" \
+        || { rm -f "${tmp}"; echo "[ERROR] Failed to overwrite '${json_file}'"; return 1; }
+      echo "[INFO] trustPins key removed (or was already absent)."
+    fi
+    return 0
+  fi
+
+  echo "[INFO] Trust pin file found. Syncing trust pins into symphony-api-margo.json..."
+
+  if [[ ! -f "${json_file}" ]]; then
+    echo "[ERROR] JSON config file not found: ${json_file}"
+    return 1
+  fi
+
+  # Read non-empty lines into a JSON array — safe for sha256/...= format
+  local trust_pins_json
+  trust_pins_json=$(grep -v '^\s*$' "${trust_pin_file}" | jq -R . | jq -s .)
+
+  if [[ -z "${trust_pins_json}" || "${trust_pins_json}" == "[]" ]]; then
+    echo "[INFO] No valid trust pins found after parsing. Removing trustPins key if present..."
+    local tmp
+    tmp=$(mktemp)
+    jq 'del(.bindings[].config.miaf.mis.trustPins)' "${json_file}" > "${tmp}" \
+      || { rm -f "${tmp}"; echo "[ERROR] jq failed to remove trustPins from '${json_file}'"; return 1; }
+    mv "${tmp}" "${json_file}" \
+      || { rm -f "${tmp}"; echo "[ERROR] Failed to overwrite '${json_file}'"; return 1; }
+    echo "[INFO] trustPins key removed (or was already absent)."
+    return 0
+  fi
+
+  local match_count
+  match_count=$(jq '[.bindings[] | select(.config.miaf != null)] | length' "${json_file}" 2>/dev/null)
+
+  if [[ -z "${match_count}" || "${match_count}" -eq 0 ]]; then
+    echo "[WARN] No bindings with '.config.miaf' found in '${json_file}'. Trust pins NOT applied."
+    return 0
+  fi
+
+  local tmp
+  tmp=$(mktemp)
+
+  jq --argjson pins "${trust_pins_json}" \
+    '.bindings |= map(
+      if .config.miaf != null
+      then .config.miaf.mis.trustPins = $pins
+      else .
+      end
+    )' \
+    "${json_file}" > "${tmp}" \
+    || { rm -f "${tmp}"; echo "[ERROR] jq failed to update trustPins in '${json_file}'"; return 1; }
+
+  mv "${tmp}" "${json_file}" \
+    || { rm -f "${tmp}"; echo "[ERROR] Failed to overwrite '${json_file}'"; return 1; }
+
+  local pin_count
+  pin_count=$(echo "${trust_pins_json}" | jq 'length')
+  echo "[INFO] ✅ Synced ${pin_count} trust pin(s) into '.bindings[].config.miaf.mis.trustPins'."
+}
+
+# ── Extract host (without scheme, port, path, credentials) from a URL ────────
+extract_host_from_url() {
+  local url="$1"
+  local hostport="${url#*://}"
+  hostport="${hostport%%/*}"
+  hostport="${hostport##*@}"
+  if [[ "${hostport}" == \[* ]]; then
+    # IPv6 literal in brackets, e.g. [::1]:8443
+    hostport="${hostport#[}"
+    echo "${hostport%%]*}"
+  else
+    echo "${hostport%%:*}"
+  fi
+}
+
+# ── Returns 0 if host is an IPv4 or IPv6 address ─────────────────────────────
+is_ip_address() {
+  local host="$1"
+  [[ "${host}" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] && return 0
+  [[ "${host}" == *:* ]] && return 0
+  return 1
+}
+
+# ── Validate MIS_DISCOVERY_URL / MIS_TRUSTBUNDLE_URI prerequisites ───────────
+validate_mis_endpoints() {
+  local ca_file="${HOME}/symphony/api/mis/https-ca.crt"
+  local pin_file="${HOME}/symphony/api/mis/https-ca-trust-pin.txt"
+  local need_ca="false"
+  local need_pin="false"
+  local errors=()
+
+  for var in MIS_DISCOVERY_URL MIS_TRUSTBUNDLE_URI; do
+    local url="${!var:-}"
+    [[ -z "${url}" ]] && continue
+
+    local host
+    host="$(extract_host_from_url "${url}")"
+    if is_ip_address "${host}"; then
+      need_pin="true"
+      echo "[INFO] ${var} uses IP address (${host}): trust pin required."
+    else
+      need_ca="true"
+      echo "[INFO] ${var} uses domain name (${host}): CA certificate required."
+    fi
+  done
+
+  if [[ "${need_ca}" == "false" && "${need_pin}" == "false" ]]; then
+    echo "[INFO] MIS_DISCOVERY_URL / MIS_TRUSTBUNDLE_URI not set. Skipping MIS endpoint checks."
+    return 0
+  fi
+
+  if [[ "${need_ca}" == "true" && ! -s "${ca_file}" ]]; then
+    errors+=("Missing or empty CA certificate (required for domain name): ${ca_file}")
+  fi
+  if [[ "${need_pin}" == "true" && ! -s "${pin_file}" ]]; then
+    errors+=("Missing or empty trust pin file (required for IP address): ${pin_file}")
+  fi
+
+  if [[ ${#errors[@]} -gt 0 ]]; then
+    echo ""
+    echo "======================================================================="
+    echo "❌ MIS Endpoint Validation Failed"
+    echo "======================================================================="
+    for e in "${errors[@]}"; do
+      echo "  🔴 ${e}"
+    done
+    echo "======================================================================="
+    return 1
+  fi
+
+  echo "✅ MIS endpoint files validated successfully."
+  return 0
+}
+
+# ── Update MIS endpoints in symphony-api-margo.json (only bindings with config.miaf) ─
+update_mis_endpoints_json() {
+  local json_file="${HOME}/symphony/api/symphony-api-margo.json"
+  local disc="${MIS_DISCOVERY_URL:-}"
+  local trust="${MIS_TRUSTBUNDLE_URI:-}"
+
+  if [[ ! -f "${json_file}" ]]; then
+    echo "[ERROR] JSON config file not found: ${json_file}"
+    return 1
+  fi
+
+  local tmp
+  tmp=$(mktemp)
+  jq --arg disc "${disc}" --arg trust "${trust}" '
+    .bindings |= map(
+      if .config.miaf != null then
+        (if $disc != ""
+         then .config.miaf.mis.discoveryDocumentURL = $disc
+         else del(.config.miaf.mis.discoveryDocumentURL)
+         end)
+        | (if $trust != ""
+           then .config.miaf.mis.trustBundle.uri = $trust
+           else del(.config.miaf.mis.trustBundle.uri)
+           end)
+      else
+        .
+      end
+    )' "${json_file}" > "${tmp}" \
+    || { rm -f "${tmp}"; echo "[ERROR] jq failed to update MIS endpoints in '${json_file}'"; return 1; }
+
+  mv "${tmp}" "${json_file}" \
+    || { rm -f "${tmp}"; echo "[ERROR] Failed to overwrite '${json_file}'"; return 1; }
+
+  if [[ -n "${disc}" ]]; then
+    echo "[INFO] ✅ Set discoveryDocumentURL in '.bindings[].config.miaf.mis'."
+  else
+    echo "[INFO] discoveryDocumentURL removed from '.bindings[].config.miaf.mis' (MIS_DISCOVERY_URL not set)."
+  fi
+  if [[ -n "${trust}" ]]; then
+    echo "[INFO] ✅ Set trustBundle.uri in '.bindings[].config.miaf.mis.trustBundle'."
+  else
+    echo "[INFO] trustBundle.uri removed from '.bindings[].config.miaf.mis.trustBundle' (MIS_TRUSTBUNDLE_URI not set)."
+  fi
+  return 0
+}
 
 start_symphony() {
   echo "Starting Symphony API server. NBI Serving on port $EXPOSED_SYMPHONY_PORT, Margo Management Interface serving on port 8084 ..."
- 
+
+  # ── Certificate files validation ─────────────────────────────────────────
+  validate_certificate_files || return 1
+  # ────────────────────────────────────────────────────────────────────────
+
+  # ── MIS endpoint validation ──────────────────────────────────────────────
+  validate_mis_endpoints || return 1
+  # ────────────────────────────────────────────────────────────────────────
+
   # ── SPIFFE allowlist validation ──────────────────────────────────────────
   validate_spiffe_json "$SPIFFE_ALLOWLIST_PATH" || return 1
   # ────────────────────────────────────────────────────────────────────────
@@ -448,8 +665,9 @@ start_symphony() {
 
   # Build phase
   build_maestro_cli
-  # verify_symphony_api
   enable_tls_in_symphony_api
+  update_mis_endpoints_json || return 1
+  sync_trust_pins
   start_symphony_api_container
 }
 
@@ -457,13 +675,13 @@ stop_symphony() {
   cd $HOME/symphony/api
   echo "Stopping and removing Symphony API container..."
   export SYMPHONY_IMAGE_REF=${SYMPHONY_IMAGE_REF}
-# Stop the container if running
-if docker ps --format '{{.Names}}' | grep -q "symphony-api-container"; then
-  $WFM_COMPOSE_CMD down
-  echo "✅ Symphony API container stopped successfully."
-else
-  echo "ℹ️ Symphony API container not found, nothing to stop. Moving on..."
-fi
+  # Stop the container if running
+  if docker ps --format '{{.Names}}' | grep -q "symphony-api-container"; then
+    $WFM_COMPOSE_CMD down
+    echo "✅ Symphony API container stopped successfully."
+  else
+    echo "ℹ️ Symphony API container not found, nothing to stop. Moving on..."
+  fi
 
 
   # Prompt user to delete Redis data
@@ -483,55 +701,121 @@ fi
     echo 'ℹ️ Redis data preserved'
   fi
 }
-# ── Update MIS binding in JSON config ────────────────────────────────────────
-update_mis_binding() {
-    local filepath="$1"
-    local mis_host="$2"
-    local mis_port="$3"
 
-    if [[ -z "$filepath" || -z "$mis_host" || -z "$mis_port" ]]; then
-        die "update_mis_binding requires <filepath> <mis_host> <mis_port>."
+generate_private_key_and_csr() {
+  local certs_dir="${HOME}/wfm-identity"
+  local csr_gen_script="${SCRIPT_DIR}/lib/mis/csr_gen.sh"
+
+  # Verify csr_gen.sh exists and is executable
+  if [[ ! -f "${csr_gen_script}" ]]; then
+    echo "❌ csr_gen.sh not found at: ${csr_gen_script}"
+    return 1
+  fi
+  chmod +x "${csr_gen_script}"
+
+  echo ""
+  echo "======================================================================="
+  echo "🔐 Generate Private Key & CSR for WFM"
+  echo "======================================================================="
+  echo ""
+  echo "  The SPIFFE ID is optional at this stage."
+  echo "  Per MIAF2 §3, the SPIFFE ID in the CSR is advisory —"
+  echo "  the MIS (CA) is authoritative and assigns the final identity"
+  echo "  at SVID minting time."
+  echo ""
+  echo "  If provided, the SPIFFE ID must follow this format:"
+  echo "    spiffe://<trust-domain>/margo/wfm/<wfm-id>"
+  echo "  Example:"
+  echo "    spiffe://margo.org/margo/wfm/my-wfm"
+  echo ""
+
+  # ── SPIFFE ID prompt (optional) ───────────────────────────────────────────
+  local spiffe_id=""
+  local spiffe_args=()
+
+  while true; do
+    read -p "  Enter SPIFFE ID (or press Enter to skip): " spiffe_id
+
+    # User skipped — no SPIFFE ID
+    if [[ -z "${spiffe_id// /}" ]]; then
+      echo "  ℹ️  No SPIFFE ID provided. The MIS will prompt for it at the time of identity minting.."
+      spiffe_args=()
+      break
     fi
 
-    if [[ ! -f "$filepath" ]]; then
-        die "JSON file not found: '${filepath}'"
+    # Validate scheme
+    if [[ "${spiffe_id}" != spiffe://* ]]; then
+      echo "  ⚠️  SPIFFE ID must start with 'spiffe://'. Got: '${spiffe_id}'"
+      continue
     fi
 
-    if ! command -v jq &>/dev/null; then
-        die "jq is not installed. Please install jq to proceed."
+    # Validate expected path structure: /margo/wfm/<wfm-id>
+    if [[ ! "${spiffe_id}" =~ ^spiffe://[a-z0-9._-]+/margo/wfm/[a-zA-Z0-9._-]+$ ]]; then
+      echo "  ⚠️  SPIFFE ID does not match expected format:"
+      echo "       spiffe://<trust-domain>/margo/wfm/<wfm-id>"
+      echo "       Example: spiffe://margo.org/margo/wfm/my-wfm"
+      continue
     fi
 
-    local new_value="https://${mis_host}:${mis_port}"
+    echo "  ⚠️  Note: This SPIFFE ID is advisory. The MIS may override it at minting."
+    spiffe_args=(--spiffe-id "${spiffe_id}")
+    break
+  done
 
-    # Check how many bindings array elements have .config.miaf.mis.endpoint defined
-    local match_count
-    match_count=$(jq '[.bindings[] | select(.config.miaf.mis.endpoint != null)] | length' "$filepath" 2>/dev/null)
+  # ── Check for existing key (renewal detection) ────────────────────────────
+  local key_path="${certs_dir}/payload-key.pem"
+  if [[ -f "${key_path}" ]]; then
+    echo ""
+    echo "  ℹ️  Existing key found at: ${key_path}"
+    echo "      The existing key will be reused (renewal mode)."
+    echo "      Only a fresh CSR will be generated."
+  fi
 
-    if [[ -z "$match_count" || "$match_count" -eq 0 ]]; then
-        warn "No array elements found with '.bindings[].config.miaf.mis.endpoint' defined in '${filepath}' — skipping."
-        return 0
-    fi
+  # ── Create output directory if it doesn't exist ───────────────────────────
+  if [[ ! -d "${certs_dir}" ]]; then
+    echo ""
+    echo "🔄 Creating certificates directory: ${certs_dir}"
+    mkdir -p "${certs_dir}" || {
+      echo "❌ Failed to create directory: ${certs_dir}"
+      return 1
+    }
+    echo "✅ Created directory: ${certs_dir}"
+  fi
 
-    info "Found ${match_count} array element(s) with '.bindings[].config.miaf.mis.endpoint' defined — updating..."
+  echo ""
+  echo "🔄 Generating CSR..."
+  if [[ -n "${spiffe_id}" ]]; then
+    echo "   SPIFFE ID  : ${spiffe_id} (advisory)"
+  else
+    echo "   SPIFFE ID  : not set (CA assigns at minting)"
+  fi
+  echo "   Output Dir : ${certs_dir}"
+  echo ""
 
-    local tmp
-    tmp=$(mktemp)
+  # ── Invoke csr_gen.sh ─────────────────────────────────────────────────────
+  "${csr_gen_script}" \
+    "${spiffe_args[@]}" \
+    --key-out "${certs_dir}/payload-key.pem" \
+    --csr-out "${certs_dir}/payload-req.csr"
 
-    # Update .bindings[] elements where .config.miaf.mis.endpoint is non-null
-    jq --arg val "$new_value" \
-        '.bindings |= map(
-            if .config.miaf.mis.endpoint != null
-            then .config.miaf.mis.endpoint = $val
-            else .
-            end
-        )' \
-        "$filepath" > "$tmp" \
-        || { rm -f "$tmp"; die "jq failed to update '.bindings[].config.miaf.mis.endpoint' in '${filepath}'."; }
+  local exit_code=$?
+  if [[ ${exit_code} -ne 0 ]]; then
+    echo ""
+    echo "❌ Failed to generate CSR (exit code: ${exit_code})"
+    return 1
+  fi
 
-    mv "$tmp" "$filepath" \
-        || die "Failed to overwrite '${filepath}' with updated JSON."
-
-    success "Updated ${match_count} element(s): '.bindings[].config.miaf.mis.endpoint' → \"${new_value}\" in '${filepath}'."
+  echo ""
+  echo "======================================================================="
+  echo "✅ Generation complete!"
+  echo "   🔑 Private Key : ${certs_dir}/payload-key.pem"
+  echo "   📄 CSR         : ${certs_dir}/payload-req.csr"
+  echo ""
+  echo "  Next steps:"
+  echo "    • Submit ${certs_dir}/payload-req.csr to your MIS to mint an SVID"
+  echo "    • The MIS will prompt & assign the final SPIFFE ID at minting time"
+  echo "    • Place the returned SVID & Private key (check path above) at: ${HOME}/symphony/api/certificates/"
+  echo "======================================================================="
 }
 
 create_symphony_api_dirs() {
@@ -553,7 +837,6 @@ create_symphony_api_dirs() {
 show_menu() {
   clear
   load_wfm_env || true
-  validate_mis_host 
   echo "Choose an option:"
   echo "1) PreRequisites: Setup"
   echo "2) PreRequisites: Cleanup"
@@ -562,8 +845,10 @@ show_menu() {
   echo "5) ObservabilityStack: Start"
   echo "6) ObservabilityStack: Stop"
   echo "7) Manage SPIFFE ID allowlist"
-  echo "8) Exit"
-  read -p "Enter choice [1-8]: " choice
+  echo "8) Generate Private Key & CSR (Enrolled Mode)"
+  echo "9) Generate SVID certificate & key (Installed Mode)"
+  echo "10) Exit"
+  read -p "Enter choice [1-10]: " choice
   case $choice in
     1) install_prerequisites ;;
     2) uninstall_prerequisites ;;
@@ -572,7 +857,9 @@ show_menu() {
     5) observability_stack_install ;;
     6) observability_stack_uninstall ;;
     7) manage_spiffe_ids ;;
-    8) echo "👋 Goodbye!"; exit 0 ;;
+    8) generate_private_key_and_csr ;;
+    9) show_svid_instructions "wfm" ;;
+    10) echo "👋 Goodbye!"; exit 0 ;;
     *) echo "⚠️ Invalid choice"; sleep 2 ;;
   esac
 
@@ -592,7 +879,6 @@ if [[ -z "$1" ]]; then
   main_loop
 else
   load_wfm_env || true
-  validate_mis_host 
   case "$1" in
     install) install_prerequisites ;;
     uninstall) uninstall_prerequisites ;;
@@ -601,6 +887,7 @@ else
     obs-install) observability_stack_install ;;
     obs-uninstall) observability_stack_uninstall ;;
     manage-spiffe-ids) manage_spiffe_ids ;;
+    generate-csr) generate_private_key_and_csr ;;
     *)
       echo "Usage: $0 {install|uninstall|start|stop|obs-install|obs-uninstall|manage-spiffe-ids}"
       exit 1

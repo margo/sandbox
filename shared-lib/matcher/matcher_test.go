@@ -787,7 +787,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 		exprs := []sbi.MatchExpression{
 			{
 				Key:      "margo.org/resource/memory",
-				Property: strPtr("/total"),
+				Property: strPtr("/available"),
 				Operator: sbi.MatchExpressionOperatorIn,
 				Values:   vals(16.0, 32.0),
 			},
@@ -801,7 +801,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 		exprs := []sbi.MatchExpression{
 			{
 				Key:      "margo.org/resource/memory",
-				Property: strPtr("/total"),
+				Property: strPtr("/available"),
 				Operator: sbi.MatchExpressionOperatorIn,
 				Values:   nil,
 			},
@@ -816,7 +816,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 		exprs := []sbi.MatchExpression{
 			{
 				Key:      "margo.org/resource/memory",
-				Property: strPtr("/total"),
+				Property: strPtr("/available"),
 				Operator: sbi.MatchExpressionOperatorIn,
 				Values:   vals(32.0, "stringVal"),
 			},
@@ -831,7 +831,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 		exprs := []sbi.MatchExpression{
 			{
 				Key:      "margo.org/resource/memory",
-				Property: strPtr("/total"),
+				Property: strPtr("/available"),
 				Operator: sbi.MatchExpressionOperatorIn,
 				Values:   vals("stringVal", 32.0),
 			},
@@ -846,7 +846,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 		exprs := []sbi.MatchExpression{
 			{
 				Key:      "margo.org/resource/memory",
-				Property: strPtr("/total"),
+				Property: strPtr("/available"),
 				Operator: sbi.MatchExpressionOperatorGt,
 				Values:   nil,
 			},
@@ -861,7 +861,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 		exprs := []sbi.MatchExpression{
 			{
 				Key:      "margo.org/resource/memory",
-				Property: strPtr("/total"),
+				Property: strPtr("/available"),
 				Operator: sbi.MatchExpressionOperatorGt,
 				Values:   vals(10.0, 20.0),
 			},
@@ -895,7 +895,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 		exprs := []sbi.MatchExpression{
 			{
 				Key:      "margo.org/resource/memory",
-				Property: strPtr("/total"),
+				Property: strPtr("/available"),
 				Operator: sbi.MatchExpressionOperatorContainsAll,
 				ItemSelector: &sbi.ItemSelector{
 					MatchExpressions: []sbi.ItemMatchExpression{

@@ -15,13 +15,13 @@
         {
             "key": "margo.org/resource/memory",
             "properties": {
-                "memory": 59
+                "available": 59
             }
         },
         {
             "key": "margo.org/resource/storage",
             "properties": {
-                "storage": 1862
+                "available": 1862
             }
         },
         {

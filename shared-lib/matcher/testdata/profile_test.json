@@ -26,9 +26,7 @@
     {
       "key": "margo.org/resource/memory",
       "properties": {
-        "total": 32,
-        "available": 16,
-        "unit": "Gi"
+        "available": 16
       }
     },
     {

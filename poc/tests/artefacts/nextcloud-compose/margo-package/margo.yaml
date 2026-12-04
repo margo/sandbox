@@ -43,11 +43,11 @@ deploymentProfiles:
                   operator: In
                   values: ["amd64"]
           - key: margo.org/resource/memory
-            property: /memory
+            property: /available
             operator: GtEq
             values: [1]
           - key: margo.org/resource/storage
-            property: /storage
+            property: /available
             operator: GtEq
             values: [10]
           - key: margo.org/peripherals

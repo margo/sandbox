@@ -292,7 +292,6 @@ type DeploymentStatusManifest struct {
 	AdoptedManifestVersion ManifestVersion   `json:"adoptedManifestVersion"`
 	Components             []ComponentStatus `json:"components"`
 	DeploymentId           string            `json:"deploymentId"`
-	DeviceId               *DeviceId         `json:"deviceId,omitempty"`
 	Status                 struct {
 		Error *struct {
 			Code    *string `json:"code,omitempty"`
@@ -301,6 +300,7 @@ type DeploymentStatusManifest struct {
 		} `json:"error,omitempty"`
 		State DeploymentStatusManifestStatusState `json:"state"`
 	} `json:"status"`
+	WorkloadTargetId WorkloadTargetId `json:"workloadTargetId"`
 }
 
 // DeploymentStatusManifestStatusState defines model for DeploymentStatusManifest.Status.State.
@@ -313,12 +313,6 @@ type DeviceCommunicationInterface struct {
 
 // DeviceCommunicationInterfaceType defines model for DeviceCommunicationInterface.Type.
 type DeviceCommunicationInterfaceType string
-
-// DeviceId defines model for DeviceId.
-type DeviceId = string
-
-// DeviceIdWithAsterisk defines model for DeviceId_with_asterisk.
-type DeviceIdWithAsterisk = string
 
 // DevicePeripheral defines model for DevicePeripheral.
 type DevicePeripheral struct {
@@ -354,7 +348,7 @@ type ItemSelector struct {
 // ManifestVersion Monotonically increasing unsigned 64-bit integer in the inclusive range [1, 2^64-1]. Prevents rollback attacks. The first manifest MUST use 1.
 type ManifestVersion = float32
 
-// MatchExpression An expression used to match a workload target characteristic or one of its properties.
+// MatchExpression An expression used to match a Workload Target characteristic or one of its properties.
 type MatchExpression struct {
 	// ItemSelector Selector evaluated against array elements. Required for the `ContainsAll` or `ContainsAny` operator.
 	ItemSelector *ItemSelector `json:"itemSelector,omitempty"`
@@ -375,9 +369,9 @@ type MatchExpression struct {
 // MatchExpressionOperator Operator used to evaluate the referenced value.
 type MatchExpressionOperator string
 
-// PlacementConstraints Placement constraint match expressions required for the application to be placed on a workload target.
+// PlacementConstraints Placement constraint match expressions required for the application to be placed on a Workload Target.
 type PlacementConstraints struct {
-	// MatchExpressions Match expressions evaluated against the workload target's reported characteristics.
+	// MatchExpressions Match expressions evaluated against the Workload Target's reported characteristics.
 	MatchExpressions []MatchExpression `json:"matchExpressions"`
 }
 
@@ -423,7 +417,7 @@ type ProblemDetailBackoffStrategy string
 
 // Profile defines model for Profile.
 type Profile struct {
-	// Characteristics List of characteristic entries composing the workload target's profile.
+	// Characteristics List of characteristic entries composing the Workload Target's profile.
 	Characteristics []Characteristic `json:"characteristics"`
 }
 
@@ -432,12 +426,18 @@ type UnsignedAppStateManifest struct {
 	// Bundle Describes a single archive containing all ApplicationDeployment documents. If there are zero deployments (deployments array is empty) the property MUST be present with the value null (it MUST NOT be omitted).
 	Bundle *DeploymentBundleRef `json:"bundle"`
 
-	// Deployments A list of deployment object references for the device. The reference contains some meta info and reference to the url where the deployment is available.
+	// Deployments A list of deployment object references for the client. The reference contains some meta info and reference to the url where the deployment is available.
 	Deployments []DeploymentManifestRef `json:"deployments"`
 
 	// ManifestVersion Monotonically increasing unsigned 64-bit integer in the inclusive range [1, 2^64-1]. Prevents rollback attacks. The first manifest MUST use 1.
 	ManifestVersion ManifestVersion `json:"manifestVersion"`
 }
+
+// WorkloadTargetId defines model for WorkloadTargetId.
+type WorkloadTargetId = string
+
+// WorkloadTargetIdWithAsterisk defines model for WorkloadTargetId_with_asterisk.
+type WorkloadTargetIdWithAsterisk = string
 
 // AppDeploymentManifest Application Deployment manifest
 type AppDeploymentManifest struct {
@@ -451,9 +451,6 @@ type AppDeploymentManifest struct {
 
 // AppDeploymentMetadata defines model for appDeploymentMetadata.
 type AppDeploymentMetadata struct {
-	// DeviceId Device ID of the target device for the deployment
-	DeviceId DeviceIdWithAsterisk `json:"deviceId"`
-
 	// Labels Labels for the resource
 	Labels *map[string]string `json:"labels,omitempty"`
 
@@ -462,6 +459,9 @@ type AppDeploymentMetadata struct {
 
 	// Namespace Namespace of the resource
 	Namespace string `json:"namespace"`
+
+	// WorkloadTargetId ID of the Workload Target the deployment is assigned to
+	WorkloadTargetId WorkloadTargetIdWithAsterisk `json:"workloadTargetId"`
 }
 
 // AppDeploymentParams Application Parameters
@@ -475,7 +475,7 @@ type AppDeploymentProfile struct {
 	// Key Defines the deployment technology key for this deployment profile, e.g. `margo.org/deployment/helm` or `margo.org/deployment/compose`.
 	Key string `json:"key"`
 
-	// PlacementConstraints Placement constraint match expressions, copied unchanged from the selected application description deployment profile, required for the application to be placed on a workload target.
+	// PlacementConstraints Placement constraint match expressions, copied unchanged from the selected application description deployment profile, required for the application to be placed on a Workload Target.
 	PlacementConstraints *[]PlacementConstraints `json:"placementConstraints,omitempty"`
 }
 

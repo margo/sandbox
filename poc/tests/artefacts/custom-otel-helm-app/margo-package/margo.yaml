@@ -27,7 +27,7 @@ deploymentProfiles:
           revision: {{HELM_REVISION}} # e.g., 0.1.0
           wait: true
           timeout: 5m0s
-    characteristics:
+    placementConstraints:
       - matchExpressions:
           - key: margo.org/resource/cpu
             property: /cpus
@@ -41,11 +41,11 @@ deploymentProfiles:
                   operator: In
                   values: ["amd64"]
           - key: margo.org/resource/memory
-            property: /memory
+            property: /available
             operator: GtEq
             values: [1]
           - key: margo.org/resource/storage
-            property: /storage
+            property: /available
             operator: GtEq
             values: [10]
           - key: margo.org/peripherals

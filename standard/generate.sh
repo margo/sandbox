@@ -6,9 +6,9 @@ export PATH="$PATH:$HOME/go/bin"
 #WFM_SBI_SPEC=("spec/wfm-sbi.yaml")
 
 TMP_SPEC="snapshot.spec.yaml"
-SPEC_URL="https://raw.githubusercontent.com/margo/specification/refs/heads/pre-draft/system-design/specification/margo-management-interface/workload-management-api-1.0.0-rc.3.yaml"
-curl -sSL -o "$TMP_SPEC" \
-  "$SPEC_URL"
+# SPEC_URL="https://raw.githubusercontent.com/margo/specification/refs/heads/pre-draft/system-design/specification/margo-management-interface/workload-management-api-1.0.0-rc.3.yaml"
+# curl -sSL -o "$TMP_SPEC" \
+#   "$SPEC_URL"
 WFM_SBI_SPEC="$TMP_SPEC"
 OUTPUT_DIR="./generatedCode"
 WFM_SBI_PACKAGE_NAME="github.com/margo/sandbox/standard/generatedCode/wfm"
@@ -43,7 +43,7 @@ check_prerequisites() {
 
 install_tools() {
     log_info "Installing oapi-codegen..."
-    go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
+    go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2
     log_success "oapi-codegen installed"
 }
 

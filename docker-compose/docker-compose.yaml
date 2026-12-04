@@ -18,7 +18,8 @@ services:
       # instead of mounting every single file, we are mounting complete folder to reduce redundancy.
       # If required, user should change this manually for changing a particular mount
       - ./config:/config
-      - ./data:/var/lib/margo/device-agent/data #should be changed to whatever is set as dataDir in config.yaml for device agent
+      - /opt/margo/device-agent/data:/opt/margo/device-agent/data 
+      - /opt/margo/applications:/opt/margo/applications
     restart: unless-stopped
     entrypoint: ["./device-agent"]
     command: ["-config", "config/config.yaml"]

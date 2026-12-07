@@ -26,7 +26,7 @@ import (
 //
 // The trust mode is selected per request from the URL host:
 //   - IP address host: SPKIPins are required. At least one certificate in the
-//     server's chain must match a pin (RFC 7469 §2.4, miaf2.md §5). Hostname
+//     server's chain must match a pin (RFC 7469 §2.4, miaf §5). Hostname
 //     verification is not performed because the pin establishes identity.
 //   - DNS name host: RootCAPEM is required. The server chain is validated
 //     against these anchors with full RFC 5280 path validation and RFC 9525
@@ -116,7 +116,7 @@ func buildTLSConfig(rawURL string, trust TrustConfig) (*tls.Config, error) {
 		return &tls.Config{
 			// InsecureSkipVerify disables default chain validation.
 			// All verification (pin) is enforced in VerifyConnection,
-			// which runs on both full handshakes and resumed sessions per miaf2.md §5.
+			// which runs on both full handshakes and resumed sessions per miaf §5.
 			InsecureSkipVerify: true, //nolint:gosec // pin validation done in VerifyConnection
 			VerifyConnection: func(cs tls.ConnectionState) error {
 				if len(cs.PeerCertificates) == 0 {
@@ -164,7 +164,7 @@ func decodePins(encoded []string) ([][32]byte, error) {
 }
 
 // verifyPins checks that at least one certificate in the chain matches a pin.
-// Per miaf2.md §5: pin the CA's SPKI, not the leaf's.
+// Per miaf §5: pin the CA's SPKI, not the leaf's.
 func verifyPins(rawCerts [][]byte, pins [][32]byte) error {
 	for _, raw := range rawCerts {
 		cert, err := x509.ParseCertificate(raw)

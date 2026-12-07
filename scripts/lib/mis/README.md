@@ -392,7 +392,7 @@ The generated CSR includes the following extensions:
 
 ### SPIFFE ID — Advisory
 
-Per MIAF2 §3, the SPIFFE ID embedded in the CSR is **advisory**. The issuing CA (MIS) is authoritative and may override it at SVID minting time. If omitted, no URI SAN is embedded and the MIS assigns the identity at minting.
+Per MIAF §3, the SPIFFE ID embedded in the CSR is **advisory**. The issuing CA (MIS) is authoritative and may override it at SVID minting time. If omitted, no URI SAN is embedded and the MIS assigns the identity at minting.
 
 ### Renewal Behaviour
 

@@ -7,7 +7,7 @@ import (
 )
 
 // ValidateTrustPin validates a single SPKI SHA-256 pin per RFC 7469 §2.4
-// and miaf2.md §4. A valid pin has the form:
+// and miaf §4. A valid pin has the form:
 //
 //	sha256/<base64-encoded-SHA-256-of-SPKI>
 //

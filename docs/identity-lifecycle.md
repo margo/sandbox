@@ -1,132 +1,94 @@
 # Identity Lifecycle and Operator Playbooks
 
-This document describes the identity lifecycle operations currently supported by the Margo Code First Sandbox. It maps the sandbox behavior to the [Margo Identity Lifecycle and Operator Playbooks](https://docs.margo.org/specification/identity/identity-lifecycle).
+This document describes how the Margo Code First Sandbox implements each identity lifecycle operation. It maps the sandbox behavior to the [Margo Identity Lifecycle and Operator Playbooks](https://docs.margo.org/specification/identity/identity-lifecycle) specification and quotes the specification where it defines the expected behavior.
 
-The procedures below are operator-driven. Automated enrollment, renewal, reissuance, and revocation protocols are not currently implemented by the sandbox.
+The sandbox does not implement automated enrollment, renewal, re-issuance, or revocation protocols. All lifecycle operations are operator-driven.
 
 ## Lifecycle Support Summary
 
-| Lifecycle operation | Sandbox implementation |
-|---|---|
-| Enrollment | MIS or an operator-provided channel generates an SVID certificate and private key. CSR-based issuance is supported: the operator generates the key and CSR locally; MIS signs and returns the certificate only. |
-| Renewal/reissuance | The operator generates a new certificate/key pair for the existing SPIFFE ID and replaces the device-agent identity files. The device-agent must be restarted. |
-| Device-agent revocation | Remove the device-agent SPIFFE ID from the WFM authorization list. The agent watches the authorization file and applies the updated list to subsequent requests. |
-| Trust bundle revocation | MIS supports a hard trust-bundle reset. Replace the Root CA and restart MIS. Clients refetch the updated bundle according to `spiffe_refresh_hint`. |
-| Root CA hot reload | Intentionally not supported. New identities must be generated and distributed after a Root CA replacement. |
+The specification defines five lifecycle phases. The table shows how the sandbox supports each one.
 
-## Enrollment: Initial SVID Issuance
+| Lifecycle phase or operation | Sandbox support | Notes |
+|---|---|---|
+| Enrollment | Supported (operator-driven) | Enrolled and Installed modes. See [Enrollment](#enrollment). |
+| Active | Supported | mTLS between WFM and device agents, with allowlist checks on each request. |
+| Renewal | Supported (manual) | Uses the existing SPIFFE ID. Requires a service restart. See [Renewal](#renewal). |
+| Revocation | Partially supported | Allowlist removal and trust bundle reset. No certificate-level revocation. See [Revocation](#revocation). |
+| Re-issuance | Supported (manual) | Separate from renewal. Fresh SPIFFE ID recommended. See [Re-issuance](#re-issuance). |
+| Trust bundle reset | Supported (hard reset only) | Replace the Root CA and restart MIS. Staged rotation is planned for a future release. |
+| Root CA hot reload | Not supported | New identities must be generated after a Root CA replacement. |
 
-The sandbox currently uses centrally generated identity material:
+> **Specification:** "A MIAF identity moves through five lifecycle phases: Enrollment, Active, Renewal, Revocation, and Re-issuance. The Active phase has a fully normative protocol surface. The other phases are operator-driven and follow the playbooks below."
 
-1. Use the sandbox MIS or an operator-provided provisioning channel to generate an SVID certificate and its private key for the device-agent SPIFFE ID.
-2. Copy the resulting certificate and key to the device-agent identity directory:
+### Certificate Authority
 
-   ```text
-   $HOME/sandbox/poc/agent/device/identity
-   ```
+The sandbox generates its own PKI when MIS is deployed. MIS acts as a self-contained issuing authority, and all SVIDs chain to the generated Root CA (`ca.crt` and `ca.key`). Use of an external PKI is possible, but it is not tested. Operators who want to use an external PKI do so on their own responsibility.
 
-3. Configure the device-agent to use the certificate and key, together with the required MIS HTTPS CA or trust-bundle configuration.
-4. Start the device-agent and verify that it can establish the mTLS connection to the WFM.
+### Future Work
 
-Two SVID generation flows are supported:
+The specification lists automated enrollment, renewal, revocation, and re-issuance protocols as future work. These are outside the scope of this document. See [Out of Scope](#out-of-scope).
 
-- **SPIFFE ID flow** — MIS generates both the certificate and the private key. Use this for simplicity in sandbox and PoC deployments.
-- **CSR flow** — The operator generates the private key and CSR locally. Only the CSR is submitted to MIS, which returns the signed certificate. The private key never leaves the operator's host. Use this when your security policy requires local key custody.
+## SVID Lifetime and Expiry
 
-For step-by-step instructions for both flows, see [SVID Generation Methods](./svid-generation-methods.md).
-## Renewal and Reissuance
+By default, every SVID generated by MIS is valid for **7 days (604800 seconds)**. After this period, the SVID expires and the principal can no longer authenticate.
 
-To renew an SVID before it expires, or to reissue an SVID for the same device identity:
+The validity can be overridden at generation time. When you run option 6 in `mis.sh`, the TTL prompt accepts any positive integer in seconds. Use a shorter TTL to limit exposure, or a longer TTL when manual renewal is difficult to schedule.
 
-1. Generate a new SVID certificate and private key using the existing SPIFFE ID through MIS or an operator-provided channel.
-2. Replace the device-agent identity files under:
+> **Specification:** "Manual provisioning makes short lifetimes operationally expensive, so an operator relying on it MAY use longer lifetimes than automated renewal would allow. Treat any such extension as a bridge: once automated renewal is available, an operator SHOULD reduce lifetimes to the shortest value compatible with their principals' connectivity."
 
-   ```text
-   $HOME/sandbox/poc/agent/device/identity
-   ```
+### Expiry as a Revocation Mechanism
 
-3. Restart the device-agent so it loads the new certificate and key.
-4. Verify that the device-agent reconnects successfully to the WFM.
+Expiry can serve as a revocation method only when the SVID lifetime is short. The specification notes that expiry is "viable only with shorter SVID lifetimes." Expiry also depends on the clocks of the issuing host and the verifier. When clocks cannot be trusted, do not rely on expiry alone to revoke access. Use allowlist removal or a trust bundle reset instead.
 
-The SPIFFE ID must remain consistent with the authorization configuration. Replacing the certificate and key without restarting the service does not reload the identity material.
+## Enrollment
 
-## Revoking Device-Agent Access
+Enrollment issues the first SVID for a principal. The sandbox supports two acquisition modes. Both produce an X.509-SVID, and they differ in where the private key is generated.
 
-The sandbox does not provide certificate-level SVID revocation. To withdraw a device-agent's access to a WFM, remove the device-agent SPIFFE ID from the verifier's authorization list.
+| Mode | Who generates the private key | Files produced | Use when |
+|---|---|---|---|
+| **Installed** | MIS generates the key and certificate | `payload-cert.pem`, `payload-key.pem` | The private key can leave the MIS host. |
+| **Enrolled** | The principal generates its own key and CSR | `payload-cert.pem` | The private key must stay on the principal's host, for example in an HSM. |
 
-### Device-agent deployed by the setup scripts
+> **Specification:** "In the enrolled mode, the operator accepts the CSR that the principal exports. In the installed mode, the operator generates the key pair centrally and accepts the resulting concentration of key custody."
 
-Use option 7 in `wfm.sh` to remove the device-agent SPIFFE ID from the WFM configuration.
+For the operational steps for each mode, see [Generate an X.509 SVID](./setup-guides/svid-generation.md).
 
-### Other deployments
+### Enrollment Procedure
 
-Update the JSON authorization file that contains the device-agent SPIFFE ID and remove the entry. The device-agent watches this file, validates changes, and applies a valid updated list to subsequent requests. This is the most immediate revocation mechanism currently available in the sandbox.
+1. Choose the acquisition mode for the principal.
+2. Run option 6 in `mis.sh` on the WFM VM and generate the SVID. For Enrolled mode, the principal must first create its private key and CSR.
+3. Install the certificate (and, for Installed mode, the private key) on the principal through its identity directory.
+4. Ensure each verifier that the principal will authenticate to has the trust bundle. For a WFM Client, add its SPIFFE ID to the WFM allowlist. WFM Clients do not have an allowlist.
 
-This operation withdraws authorization at the application layer. It does not invalidate the SVID itself, and an already-established long-lived connection may need to be re-established before the change is observed.
+> **Specification:** "Ensures every verifier the principal will authenticate to has the Trust Bundle and any local-policy entries needed to recognize the new SPIFFE ID."
 
-## Trust Bundle Revocation and Root CA Replacement
+### Setup Requirements
 
-Trust-bundle revocation is a broader operation than removing one device-agent from an authorization list. The current MIS implementation supports a hard reset of the trust bundle:
+- **Static trust bundle:** A static trust bundle is required. The deployment fails if it is not provided.
+- **WFM allowlist:** The WFM allowlist must contain at least one SPIFFE ID to start. An allowlist with zero entries means no communication is permitted.
 
-1. Obtain or issue the replacement Root CA through the existing PKI/operator channels.
-2. Replace the Root CA currently supplied by MIS with the updated Root CA.
-3. Restart MIS. A service interruption is expected because MIS does not hot-reload the Root CA.
-4. Generate and distribute new identities that chain to the replacement Root CA.
-5. Confirm that clients refresh and use the updated trust bundle.
+### Enrollment in the Setup Scripts
 
-The expected MIS downtime should remain within the configured `spiffe_refresh_hint` interval, which clients use to determine when to refetch trust-bundle data. During a compromise response, this operation intentionally blocks identities that still chain to the replaced trust anchor once the updated bundle has propagated.
+Enrollment for the initial WFM and WFM Client principals is covered by [Step 3: Build Everything: Generate X.509-SVIDs](./setup-guide.md#generate-x509-svids-for-wfm-and-wfm-client) in the setup guide. No additional enrollment steps are needed unless you add a new principal.
 
-Root CA hot reload is intentionally not supported. Continuing to use existing identities after a Root CA replacement would not provide the intended compromise response; new identities must be generated and supplied to the affected principals.
+## Renewal
 
-## Sandbox Operator Playbooks (Script-Based Setup)
+Renewal replaces the certificate for an existing SPIFFE ID before it expires. The SPIFFE ID does not change during renewal.
 
-The following procedures apply when the sandbox has been deployed using the setup scripts (`mis.sh`, `wfm.sh`, `device-agent.sh`) as described in the [Setting Up the Code First Sandbox](./setup-guide.md) guide. These steps provide reliable, script-assisted paths for each lifecycle operation.
+> **Specification:** "For renewal, the operator repeats steps 1-3 before the current SVID expires, replacing the prior SVID in place."
 
----
+### Renewal Procedure
 
-### Enrollment
+1. Generate a new SVID for the same SPIFFE ID using option 6 in `mis.sh`.
+   - **Installed mode:** MIS produces `payload-cert.pem` and `payload-key.pem`.
+   - **Enrolled mode:** The principal creates a CSR for the same SPIFFE ID. MIS signs it and produces `payload-cert.pem`. The principal keeps its private key.
+2. Replace the identity files for the principal, as described in the following subsections.
+3. Restart the principal so it loads the new identity material. Replacing the files without a restart does not reload them.
+4. Verify that the principal reconnects to the WFM.
 
-Enrollment is covered as part of the initial setup. Refer to [Step 3: Build Everything — Generate X.509-SVIDs](./setup-guide.md#generate-x509-svids-for-wfm-and-wfm-client) in the setup guide. No additional enrollment steps are required after initial setup unless a new principal is being added.
+Generated files are written to `./x509svid-<id>/` in the folder from which you ran `mis.sh`.
 
----
-
-### Renewal and Reissuance
-
-Renewal or reissuance replaces the certificate and key for an existing SPIFFE ID. The SPIFFE ID must remain consistent with the authorization configuration unless you intentionally intend to change it (see note below).
-
-> **Note on SPIFFE ID change:** If the SPIFFE ID changes during reissuance, the new SPIFFE ID must be added to the relevant authorization allowlist before the renewed identity will be accepted. See [Device-Agent Revocation](#device-agent-revocation-sandbox) and [WFM Revocation on Device Agent](#wfm-revocation-on-device-agent-sandbox) for allowlist management steps.
-
-#### Step 1 — Generate a New Certificate and Key Pair
-
-On the **WFM VM**, navigate to the scripts folder and run the SVID generator:
-
-```bash
-cd $HOME/workspace/sandbox/scripts
-sudo -E bash mis.sh
-```
-
-- A menu will appear.
-- Type `6` and press Enter.
-- Choose: `Option 6: Generate SVID`
-
-Follow the interactive prompts to select the generation method, principal, and SPIFFE ID (or CSR path). Depending on the chosen flow, the generator produces:
-
-| Flow | Files produced |
-|---|---|
-| SPIFFE ID flow | `payload-cert.pem` (certificate) + `payload-key.pem` (private key) |
-| CSR flow | `payload-cert.pem` (certificate only — private key is retained by the operator) |
-
-For details on both flows, see [SVID Generation Methods](./svid-generation-methods.md).
-
-These files are placed in current working directory.
-
-#### Step 2 — Place the New Files in the Correct Identity Directory
-
-After generating the new certificate and key, copy them to the appropriate identity directory for the target principal.
-
----
-
-##### Renewing/Reissuing the WFM Identity
+### Renewing the WFM Identity
 
 Copy the new files to the WFM identity directory:
 
@@ -135,32 +97,31 @@ cp $HOME/workspace/sandbox/scripts/x509svid-<wfm-id>/payload-cert.pem $HOME/symp
 cp $HOME/workspace/sandbox/scripts/x509svid-<wfm-id>/payload-key.pem $HOME/symphony/api/certificates/payload-key.pem
 ```
 
-Replace `<wfm-id>` with the WFM principal ID used during SVID generation (e.g., `wfm`).
+Replace `<wfm-id>` with the WFM principal ID used during generation (for example, `wfm1`). For Enrolled mode, omit the key copy and keep your existing private key in place.
 
-Then restart the WFM service so it loads the new identity material:
+Restart the WFM service:
 
 ```bash
 cd $HOME/workspace/sandbox/scripts
 sudo -E bash wfm.sh
 ```
 
-- Type `4` and press Enter — `Option 4: Symphony Stop` (Do not wipe off redis data)
-- Re-run and type `3` and press Enter — `Option 3: Symphony Start`
+- Type `4` and press Enter: `Option 4: Symphony Stop` (do not wipe Redis data).
+- Re-run the script, type `3`, and press Enter: `Option 3: Symphony Start`.
 
-Verify the WFM reconnects successfully by checking its logs:
+Verify that the WFM reconnects:
 
 ```bash
 sudo docker logs -f symphony-api-container
 ```
-> Note: If you change the `<wfm-id>` while SVID Generation, you need to regenerate WFM Client SVIDs as well and place them appropriately, as WFM Client identities are paired to a particular WFM. Previous identities are rendered useless in that case. 
 
----
+> **Note:** If you change the `<wfm-id>`, you must regenerate the WFM Client SVIDs as well. WFM Client identities are paired to a specific WFM, and earlier identities no longer work after the change.
 
-##### Renewing/Reissuing the Compose-Capable Device Agent Identity
+### Renewing the Compose-Capable Device Agent Identity
 
-On the **WFM VM**, generate the new SVID as described in Step 1 (select the WFM Client principal for the compose-capable device).
+On the WFM VM, generate the SVID for the compose-capable WFM Client (`<compose-client-id>`).
 
-Transfer the new files to the **Compose-Capable Device VM**:
+Transfer the files to the Compose-Capable Device VM:
 
 ```bash
 # Run from the Compose-Capable Device VM
@@ -171,31 +132,27 @@ scp username@WFM-VM-IP:~/workspace/sandbox/scripts/x509svid-<compose-client-id>/
     $HOME/sandbox/docker-compose/config/identity/payload-key.pem
 ```
 
-Replace `<compose-client-id>` with the WFM client ID used during SVID generation (e.g., `wfm-docker-client`).
-
-Then restart the device agent on the **Compose-Capable Device VM**:
+Restart the device agent on the Compose-Capable Device VM:
 
 ```bash
 cd $HOME/workspace/sandbox/scripts
 sudo -E bash device-agent.sh docker
 ```
 
-- Type `4` and press Enter — `Option 4: Device-agent-Stop`
-- Re-run and type `3` and press Enter — `Option 3: Device-agent-Start(docker-compose-device)`
+- Type `4` and press Enter: `Option 4: Device-agent-Stop`.
+- Re-run the script, type `3`, and press Enter: `Option 3: Device-agent-Start (docker-compose-device)`.
 
-Verify the device agent reconnects successfully:
+Verify the reconnection:
 
 ```bash
 sudo docker logs -f workload-fleet-management-client
 ```
 
----
+### Renewing the Helm-Capable Device Agent Identity
 
-##### Renewing/Reissuing the Helm-Capable Device Agent Identity
+On the WFM VM, generate the SVID for the helm-capable WFM Client (`<helm-client-id>`).
 
-On the **WFM VM**, generate the new SVID as described in Step 1 (select the WFM Client principal for the helm-capable device).
-
-Transfer the new files to the **Helm-Capable Device VM**:
+Transfer the files to the Helm-Capable Device VM:
 
 ```bash
 # Run from the Helm-Capable Device VM
@@ -206,121 +163,147 @@ scp username@WFM-VM-IP:~/workspace/sandbox/scripts/x509svid-<helm-client-id>/pay
     $HOME/sandbox/helmchart/config/helm-identity/payload-key.pem
 ```
 
-Replace `<helm-client-id>` with the WFM client ID used during SVID generation (e.g., `wfm-helm-client`).
-
-Then restart the device agent on the **Helm-Capable Device VM**:
+Restart the device agent on the Helm-Capable Device VM:
 
 ```bash
 cd $HOME/workspace/sandbox/scripts
 sudo -E bash device-agent.sh k3s
 ```
 
-- Type `6` and press Enter — `Option 6: Device-agent-Stop` (do not wipe off data)
-- Re-run and type `5` and press Enter — `Option 5: Device-agent-Start(k3s-device)`
+- Type `6` and press Enter: `Option 6: Device-agent-Stop` (do not wipe data).
+- Re-run the script, type `5`, and press Enter: `Option 5: Device-agent-Start (k3s-device)`.
 
-Verify the device agent reconnects successfully (replace `<pod-name>` with the actual pod name):
+Verify the reconnection (replace `<pod-name>` with the actual pod name):
 
 ```bash
 sudo kubectl logs -f <pod-name> -n default
 ```
 
----
+## Re-issuance
 
-### Device-Agent Revocation (Sandbox)
+Re-issuance gives an SVID to a replacement principal, for example after a device is replaced. Re-issuance is separate from renewal. Renewal keeps the same SPIFFE ID and the same principal. Re-issuance creates a new principal.
 
-To revoke a device agent's access to the WFM, remove its SPIFFE ID from the WFM authorization allowlist.
+> **Specification:** "Reusing the original SPIFFE ID keeps the retired principal's SVID valid under the same identity until it expires, and no allowlist removal can withdraw the old credential without also withdrawing the replacement's access. An operator SHOULD assign a fresh SPIFFE ID unless the retired principal's private key is known to be destroyed, or its SVID is close enough to expiry that the operator accepts the overlap."
 
-On the **WFM VM**:
+### Re-issuance Procedure
+
+1. Choose a fresh SPIFFE ID for the replacement principal. Reuse the original SPIFFE ID only when the retired principal's private key is known to be destroyed, or when the overlap with the old SVID is acceptable.
+2. Enroll the replacement principal with option 6 in `mis.sh`, as described in [Enrollment](#enrollment).
+3. Add the new WFM Client SPIFFE ID to the WFM allowlist. WFM Clients have no allowlist of their own. The replacement device agent's SPIFFE ID must contain the ID of the WFM it will connect to.
+4. Install the new identity on the replacement principal and start it.
+5. Remove the retired principal's SPIFFE ID from the WFM allowlist, as described in [Revocation](#revocation).
+
+## Revocation
+
+The sandbox does not provide certificate-level revocation. Revocation withdraws access in one of the following ways.
+
+> **Specification:** "Without an automated revocation protocol, a deployment withdraws an SVID's access through one of: verifier allowlist removal, Trust Bundle rotation, or expiry."
+
+| Method | Effect | Scope |
+|---|---|---|
+| Allowlist removal | Withdraws authorization at the application layer. The SVID stays valid until it expires. | One principal |
+| Trust bundle reset | Invalidates every SVID that chains to the replaced Root CA. | All principals |
+| Expiry | The SVID stops working when it expires. | One principal, after expiry |
+
+### Allowlist Removal (WFM Side)
+
+The WFM maintains an allowlist of the SPIFFE IDs of WFM Clients it accepts. Removing a SPIFFE ID stops communication with that WFM Client. Adding a SPIFFE ID enables communication.
+
+To remove a device agent's access, run on the WFM VM:
 
 ```bash
 cd $HOME/workspace/sandbox/scripts
 sudo -E bash wfm.sh
 ```
 
-- A menu will appear.
-- Type `7` and press Enter.
-- Choose: `Option 7: Manage SPIFFE ID allowlist`
+- Type `7` and press Enter: `Option 7: Manage SPIFFE ID allowlist`.
+- Follow the prompts to remove the SPIFFE ID of the WFM Client.
 
-Follow the interactive prompts to **remove** the SPIFFE ID of the WFM client (device agent) whose access should be revoked.
+> **Note:** The WFM allowlist must keep at least one entry. An empty allowlist stops all communication. To replace a client, add the new SPIFFE ID before you remove the old one.
 
-The WFM watches the authorization file and applies the updated list to subsequent requests. Already-established connections may need to be re-established before the change takes effect. Keep-alive connections are disabled in the sandbox, so each new request will be evaluated against the updated allowlist.
+The WFM watches the allowlist file and applies changes to subsequent requests. Keep-alive connections are disabled in the sandbox, so each new request is checked against the updated allowlist. An established connection may still need to be re-established before the change takes effect.
 
----
+> **Specification:** "Allowlist removal takes effect promptly only where the verifier re-evaluates its authorization policy per request... a long-lived mTLS connection can keep the affected peer authenticated until the connection is re-established."
 
-### WFM Revocation on Device Agent (Sandbox)
+### WFM Client Binding (Device-Agent Side)
 
-To revoke the WFM's authorization on the device agent side (i.e., prevent the device agent from accepting requests from the current WFM SPIFFE ID), update the device agent's local authorization policy.
+WFM Clients (device agents) do not use an allowlist. A WFM Client connects to only one WFM at a time. The WFM's SPIFFE ID is part of the WFM Client's own SPIFFE ID, in the format `spiffe://<trust-domain>/margo/wfm/<wfm-id>/client/<wfm-client-id>`. The device agent derives its WFM from its own SPIFFE ID.
 
-> **Important:** The device agent's authorization policy must not be left empty. An empty authorization policy means no communication with any WFM is permitted. Use the edit option to replace the existing WFM SPIFFE ID with the correct or updated one rather than removing it outright.
+To change which WFM a device agent connects to, generate a new SVID for a WFM Client SPIFFE ID that contains the target WFM ID, then install it as described in [Re-issuance](#re-issuance). Removing the device agent's access requires removing its SPIFFE ID from the WFM allowlist, as described in [Allowlist Removal (WFM Side)](#allowlist-removal-wfm-side).
 
-**On the Compose-Capable Device VM:**
+### Trust Bundle Reset
 
-```bash
-cd $HOME/workspace/sandbox/scripts
-sudo -E bash device-agent.sh docker
-```
+Use a trust bundle reset to invalidate every SVID that chains to a compromised Root CA. This is a broad operation. It affects all principals.
 
-- A menu will appear.
-- Type `11` and press Enter.
-- Choose: `Option 11: Manage SPIFFE ID allowlist`
+> **Specification:** "The operator removes the compromised trust anchor from the Trust Bundle, invalidating every SVID that chains to it. This is heavy-handed but effective when an entire issuance authority is compromised."
 
-Follow the interactive prompts to **edit** the WFM SPIFFE ID entry, replacing it with the updated or replacement SPIFFE ID. This effectively revokes the previous WFM's access on the device agent side.
+The sandbox supports a hard reset only. The staged rotation described in the specification (publish both anchors, wait for propagation, switch issuance, retire the old anchor) is not supported in the current MIS implementation. It is planned for a future release. See [Trust Bundle and Root CA Replacement](#trust-bundle-and-root-ca-replacement).
 
-**On the Helm-Capable Device VM:**
+## Trust Bundle and Root CA Replacement
 
-```bash
-cd $HOME/workspace/sandbox/scripts
-sudo -E bash device-agent.sh k3s
-```
+### Hard Reset Procedure
 
-- A menu will appear.
-- Type `11` and press Enter.
-- Choose: `Option 11: Manage SPIFFE ID allowlist`
+#### Step 1: Replace the Root CA Files
 
-Follow the interactive prompts to **edit** the WFM SPIFFE ID entry as described above.
-
----
-
-### Trust Bundle Revocation and Root CA Replacement (Sandbox)
-
-To perform a hard trust bundle reset in the sandbox:
-
-#### Step 1 — Replace the Root CA Files
-
-On the **WFM VM**, replace the existing SVID Root CA certificate and key with the new ones, keeping the filenames unchanged:
+On the WFM VM, replace the existing Root CA certificate and key. Keep the filenames unchanged:
 
 ```bash
 cp <path-to-new-ca.crt> $HOME/mis-deployment/certs/ca.crt
 cp <path-to-new-ca.key> $HOME/mis-deployment/certs/ca.key
 ```
 
-> **Do not rename the files.** MIS expects `ca.crt` and `ca.key` at this path. If you want to rename the files, then MIS configuration must be changed to support it.
+> **Do not rename the files.** MIS expects `ca.crt` and `ca.key` at this path. Renaming them requires a change to the MIS configuration.
 
-#### Step 2 — Restart the MIS Container
-
-Restart MIS to load the new Root CA:
+#### Step 2: Restart MIS
 
 ```bash
 sudo docker restart margo-identity-service
 ```
 
-A brief service interruption is expected. MIS does not hot-reload the Root CA. Clients will refetch the updated trust bundle according to the configured `spiffe_refresh_hint` interval.
+MIS does not hot-reload the Root CA. A brief service interruption is expected. Clients refetch the trust bundle according to the `spiffe_refresh_hint` interval. The default is 5 minutes, and the value is configurable.
 
-#### Step 3 — Generate and Distribute New Identities
+#### Step 3: Generate and Distribute New Identities
 
-After MIS restarts with the new Root CA, all existing SVIDs chain to the old (now replaced) trust anchor and will no longer be trusted. Generate new SVIDs for all principals and distribute them using the `[Renewal and Reissuance](#renewal-and-reissuance)` steps above:
+After the restart, all existing SVIDs chain to the old Root CA and are no longer trusted. Generate new SVIDs for every principal:
 
-1. Generate new SVIDs for WFM and all WFM clients (compose and helm capable devices) using `mis.sh` Option 6.
-2. Place the new `payload-cert.pem` and `payload-key.pem` in the correct identity directories for each principal.
-3. Restart each service (WFM and device agents) to load the new identity material.
-4. Verify that each principal reconnects successfully and that the updated trust bundle has propagated.
+1. Generate new SVIDs for the WFM and all WFM Clients with option 6 in `mis.sh`.
+2. Place the new identity files in the correct identity directories, as described in [Renewal](#renewal).
+3. Restart each service (WFM and device agents).
+4. Verify that each principal reconnects and that the updated trust bundle has propagated.
 
----
+### Root CA Hot Reload
+
+Root CA hot reload is not supported.
+
+> **Specification:** The specification does not require hot reload. Continuing to use existing identities after a Root CA replacement would not provide the intended compromise response. New identities must be generated and supplied to the affected principals.
+
+## Session Behavior and Propagation
+
+Revocation and allowlist changes take effect on new requests, not on established connections.
+
+> **Specification:** "In either case a long-lived mTLS connection can keep the affected peer authenticated until the connection is re-established (see session lifetime and re-validation)."
+
+The sandbox disables keep-alive connections between the device agent and the WFM. Each request opens a new connection, so the WFM allowlist is checked on every request.
 
 ## Operational Limitations
 
-- Certificate renewal and reissuance are manual and require a device-agent restart.
-- Device-agent revocation is authorization-list removal, not cryptographic certificate revocation.
-- Trust-bundle reset requires an MIS restart and replacement identities.
-- Revocation is not necessarily instantaneous for already-established mTLS sessions; session behavior depends on connection re-establishment and verifier policy evaluation.
-- Keep-alive connections between the device-agent and WFM are disabled. Each request creates a new connection, ensuring the WFM authorization allowlist is checked for every call.
+- Renewal and re-issuance are manual. Each one requires a service restart.
+- Allowlist removal is an application-layer control. It does not invalidate the certificate.
+- A trust bundle reset requires an MIS restart and new identities for all principals.
+- A trust bundle reset is not staged. Staged rotation is planned for a future release.
+- Revocation does not apply instantly to established mTLS sessions.
+- The WFM allowlist must keep at least one entry. WFM Clients do not use an allowlist, and their WFM is set by their own SPIFFE ID.
+- SVIDs default to a 7-day lifetime. Manual renewal must be scheduled before expiry.
+
+
+## Out of Scope
+
+The following items are described in the specification but are not covered by this document or implemented in the sandbox.
+
+- Automated enrollment, renewal, revocation, and re-issuance protocols (enrollment profile).
+- Device identity profile, including WFM-independent device identity.
+- Local SVID delivery over the SPIFFE Workload API.
+- Automated bootstrap mechanisms such as FDO or BRSKI.
+- External PKI as the issuing authority. It is possible but not tested.
+- Intermediate CA deployments.
+- Staged trust anchor rotation. Planned for a future release.

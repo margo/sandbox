@@ -1,0 +1,294 @@
+##### [Back To Main](../../README.md)
+
+# Setting Up the Code First Sandbox
+
+This guide is the entry point for setting up the Code First Sandbox. It covers the shared prerequisites and base configuration for all virtual machines (VMs). Component-specific steps are covered in the sections below.
+
+## Contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+  - [Operating System](#operating-system)
+  - [Virtualization](#virtualization)
+  - [Network](#network)
+  - [Virtual Machines](#virtual-machines)
+- [Step 1: Get the Setup Files](#step-1-get-the-setup-files)
+- [Step 2: Set Up the Environment](#step-2-set-up-the-environment)
+- [Step 3: Margo Identity Service (MIS)](#step-3-margo-identity-service-mis)
+  - [Choose Your MIS](#choose-your-mis)
+  - [Install the Sandbox MIS](#install-the-sandbox-mis)
+  - [Bring Your Own MIS](#bring-your-own-mis)
+- [Step 4: Workload Fleet Manager (WFM)](#step-4-workload-fleet-manager-wfm)
+  - [Choose Your WFM](#choose-your-wfm)
+  - [Install the Sandbox WFM (Symphony)](#install-the-sandbox-wfm-symphony)
+  - [Bring Your Own WFM](#bring-your-own-wfm)
+- [Step 5: Device Agent](#step-5-device-agent)
+  - [Choose Your Device Agent](#choose-your-device-agent)
+  - [Install the Sandbox Device Agent](#install-the-sandbox-device-agent)
+  - [Bring Your Own Device Agent](#bring-your-own-device-agent)
+- [Operation](#operation)
+- [Cleanup](#cleanup)
+- [Troubleshooting](#troubleshooting)
+  - [429 Too Many Requests When Pulling Images](#429-too-many-requests-when-pulling-images)
+  - [Hostname Does Not Resolve](#hostname-does-not-resolve)
+- [Reference Guides](#reference-guides)
+- [Starting Fresh](#starting-fresh)
+
+
+## Overview
+
+The sandbox runs three components across three VMs:
+
+- **Margo Identity Service (MIS)**: issues X.509-SVIDs and serves the Trust Bundle.
+- **Workload Fleet Manager (WFM)**: manages workloads and devices.
+- **Device Agent**: runs on device VMs and connects to WFM through a WFM Client.
+
+MIS and WFM run on the main VM. Each device VM runs one device type.
+
+> **Bring your own component:** Each component section can be followed on its own. If you already run your own MIS, WFM, or Device Agent, you only need the section for the component you are replacing, plus the shared steps in this guide.
+
+## Prerequisites
+
+### Operating System
+
+- Ubuntu 24.04.3 Desktop or Server (`ubuntu-24.04.3-desktop-amd64` or `ubuntu-24.04.3-live-server-amd64`)
+- To check your version, run:
+  ```bash
+  cat /etc/os-release
+  ```
+
+### Virtualization
+
+- Virtual Machine Manager 4.1.0 (tested)
+
+### Network
+
+- An internet connection on all VMs.
+- All VMs must reach each other on the same network, with static IP addresses.
+- VM hostnames must be lowercase.
+
+> **Warning:** If you deploy on corporate machines or within a corporate network, you must address any special networking requirements to allow internet access. This may include proxy configuration, certificates, or firewall rules. These are outside the scope of this documentation. This warning applies to the main VM and every device VM when running the setup scripts (`mis.sh`, `wfm.sh`, and `device-agent.sh`).
+
+### Virtual Machines
+
+You need three VMs:
+
+| VM | Role | vCPU | Memory | Storage | Hosts |
+|----|------|------|--------|---------|-------|
+| **Main VM (WFM)** | Runs WFM and MIS | 8 | 16 GB | 100 GB | WFM, MIS |
+| **Device VM 1 (Helm-capable)** | Kubernetes-based device (K3s) | 4 | 4-8 GB | 50 GB | Device Agent (K3s) |
+| **Device VM 2 (Compose-capable)** | Docker-based device | 4 | 4-8 GB | 50 GB | Device Agent (Docker) |
+
+> **Note:** MIS can run on a separate VM. The steps in this sandbox assume it runs on the main VM.
+
+> 🔴 **UPGRADE FROM PREVIOUS RELEASE IS NOT SUPPORTED:** To proceed, clean up the previous release first, then start from [Step 1: Get the Setup Files](#step-1-get-the-setup-files).
+
+## Step 1: Get the Setup Files
+
+Run these steps on **each VM**.
+
+1. **Install Git** (if not already installed):
+   ```bash
+   sudo apt-get update
+   sudo apt-get install git -y
+   ```
+
+2. **Create a workspace directory:**
+   ```bash
+   mkdir -p $HOME/workspace
+   cd $HOME/workspace
+   ```
+
+3. **Download the setup files:**
+   ```bash
+   git clone --filter=blob:none --sparse https://github.com/margo/sandbox.git
+   cd sandbox
+   git sparse-checkout init --no-cone
+   git sparse-checkout set \
+      scripts/*
+   git checkout main
+   ```
+
+## Step 2: Set Up the Environment
+
+Run these steps on **each VM** before starting any component.
+
+1. **Configure hostname resolution:**
+   This step enables domain-based resolution on each VM, without the need to set up DNS separately.
+   1. Open `/etc/hosts`. Create the file if it does not exist.
+   2. Append the following entries, replacing each placeholder with the IP address of that VM:
+      ```bash
+      <ip-address-of-the-wfm-machine> symphony.machine
+      <ip-address-of-the-harbor-machine> harbor.machine
+      <ip-address-of-the-mis-machine> mis.margo.org
+      ```
+      > **Note:** The MIS entry is `mis.<MIS_TRUSTDOMAIN>`. The default `MIS_TRUSTDOMAIN` is `margo.org`, which gives `mis.margo.org`. If you change `MIS_TRUSTDOMAIN` in `mis.env` at the time of installation, update this entry to match.
+
+      Your file should look similar to this:
+      ```bash
+      127.0.0.1 localhost
+      # The following lines are desirable for IPv6 capable hosts
+      ::1 ip6-localhost ip6-loopback
+      fe00::0 ip6-localnet
+      ff00::0 ip6-mcastprefix
+      ff02::1 ip6-allnodes
+
+      192.11.11.11 symphony.machine
+      192.11.11.11 harbor.machine
+      192.11.11.11 mis.margo.org
+      ```
+
+> **Important:** Complete Steps 1 and 2 on all three VMs before you start any component.
+
+## Step 3: Margo Identity Service (MIS)
+
+The Margo Identity Service (MIS) issues the X.509-SVIDs for WFM and WFM Client, and serves the Trust Bundle that peers validate against. You can use the sandbox MIS, or bring your own.
+
+### Choose Your MIS
+
+MIS is required. Choose one of the following options:
+
+- **Use the sandbox MIS:** Follow the [Install the Sandbox MIS](#install-the-sandbox-mis) subsection below, then follow the [Margo Identity Service (MIS) guide](./mis-setup-guide.md) (Section 1: MIS Installation). Return to this guide to set up WFM and the Device Agent.
+- **Bring your own MIS:** Follow the [Bring Your Own MIS](#bring-your-own-mis) subsection below. Skip the sandbox MIS steps.
+
+### Install the Sandbox MIS
+
+To use the sandbox MIS, follow the **Installation** section of the [Margo Identity Service (MIS) guide](./mis-setup-guide.md). That guide covers prerequisites, PKI setup, and MIS installation. When it is complete, return to this guide to continue with WFM and the Device Agent.
+
+### Bring Your Own MIS
+
+Your MIS can be any implementation, as long as it provides the following. For the full description of the MIS role, see [The MIS Role](https://docs.margo.org/specification/identity/identity-framework#the-mis-role) in the Margo specification.
+
+1. **Discovery URL** (optional): an endpoint that returns a useful Trust Domain and Trust Bundle location.
+2. **Trust Bundle URI** (optional): an endpoint that returns the Trust Domain's Trust Bundle.
+3. **Static Trust Bundle** (required): the Trust Bundle as a JWK Set in a JSON file on disk, readable by WFM and WFM Client.
+4. **Initial trust anchors** (required where WFM or WFM Client fetches material from MIS over HTTPS): the PKI material needed to connect to MIS. Provide either:
+   - the CA certificate that signs the MIS server certificate, or
+   - trust pins, if MIS is reached by IP address instead of a domain name.
+5. **SVID issuance** (required): the ability to issue SVIDs in **enrolled mode** (the principal generates its key and sends a certificate signing request), **installed mode** (the operator generates the key and SVID), or both.
+
+> **Note:** Items 1 and 2 are optional because the Trust Bundle can be supplied statically (item 3). Item 4 is needed only when a component fetches material from MIS over HTTPS.
+
+## Step 4: Workload Fleet Manager (WFM)
+
+The Workload Fleet Manager (WFM) manages workloads and devices. It runs on the main VM, needs an X.509-SVID and the MIS HTTPS CA, and authorizes the WFM Clients that connect to it. You can use the sandbox WFM (Symphony), or bring your own.
+
+### Choose Your WFM
+
+WFM is required. Choose one of the following options:
+
+- **Use the sandbox WFM:** Follow the [Install the Sandbox WFM](#install-the-sandbox-wfm-symphony) subsection below.
+- **Bring your own WFM:** Follow the [Bring Your Own WFM](#bring-your-own-wfm) subsection below. Skip the sandbox WFM steps.
+
+### Install the Sandbox WFM (Symphony)
+
+To use the sandbox WFM, follow the **Installation** section of the [Workload Fleet Manager (WFM) guide](./wfm-setup-guide.md). That guide covers prerequisites, SVID placement, WFM Client authorization, and WFM startup. When it is complete, return to this guide to continue with the Device Agent. 
+
+### Bring Your Own WFM
+
+If you are a WFM vendor and want to test your WFM with the sandbox, your WFM must:
+
+1. **Consume the MIS artifacts** from the [MIS section](#step-3-margo-identity-service-mis):
+   - **Discovery URL** (optional), or **Trust Bundle URI** (optional).
+   - **Initial trust anchors**: the HTTPS root CA, or the SPKI trust pins if MIS is reached by IP address.
+   - **A valid SVID identity**: a certificate and private key in PEM format.
+   - **A valid static trust bundle**: a JWK Set Trust Bundle is required. Acts as a static operator fallback even when MIS HTTPS Endpoints are not reachable. 
+2. **Expose the Margo Management Interface.** WFM Clients use this interface to communicate with WFM.
+
+Your WFM replaces the sandbox WFM. Use the sandbox MIS for the artifacts. Confirm that WFM Clients can reach your WFM's Margo Management Interface at the address configured in `device-agent.env`.
+
+
+## Step 5: Device Agent
+
+The Device Agent runs on the device VMs and connects to WFM through a WFM Client. You can use the sandbox Device Agent, or bring your own.
+
+### Choose Your Device Agent
+
+The Device Agent is required on each device VM. Choose one of the following options:
+
+- **Use the sandbox Device Agent:** Follow the [Install the Sandbox Device Agent](#install-the-sandbox-device-agent) subsection below.
+- **Bring your own Device Agent:** Follow the [Bring Your Own Device Agent](#bring-your-own-device-agent) subsection below. Skip the sandbox Device Agent steps.
+
+### Install the Sandbox Device Agent
+
+To use the sandbox Device Agent, follow the **Installation** section of the [Device Agent guide](./device-agent-setup-guide.md). That guide covers the security file copy, runtime prerequisites for K3s (Device VM 1) and Docker (Device VM 2), WFM authorization, and Device Agent startup. When it is complete, return to this guide to continue with Operation.
+ 
+
+### Bring Your Own Device Agent
+
+If you are a WFM Client or device vendor and want to test your device with the sandbox, your Device Agent must:
+
+1. **Consume the MIS artifacts** from the [MIS section](#step-3-margo-identity-service-mis):
+   - **Discovery URL** (optional), or **Trust Bundle URI** (optional).
+   - **Initial trust anchors**: the HTTPS root CA, or the SPKI trust pins if MIS is reached by IP address.
+   - **A valid SVID identity**: a certificate and private key in PEM format.
+   - **A valid static trust bundle**: a JWK Set Trust Bundle is required. It acts as a static operator fallback even when MIS HTTPS endpoints are not reachable.
+2. **Consume the Margo Management Interface** exposed by WFM. Configure the WFM endpoint in the Device Agent's environment settings.
+
+Your Device Agent replaces the sandbox Device Agent. Use the sandbox WFM as the management endpoint.
+
+## Operation
+
+After installation, see the [Operations Guide](../operations-guide.md) for:
+
+- EasyCLI commands to deploy and manage workloads
+- Monitoring dashboards
+- Sample applications
+
+For renewing, reissuing, or revoking SVIDs, see the [Identity Lifecycle](./identity-lifecycle.md) guide.
+
+## Cleanup
+
+Run the cleanup steps in reverse order: Device Agent, then WFM, then MIS.
+
+1. **Clean up the Device Agent** on each device VM:
+   ```bash
+   # Placeholder: replace with the exact command from device-agent.sh
+   ./device-agent.sh <cleanup-option>
+   ```
+
+2. **Clean up WFM** on the main VM:
+   ```bash
+   # Placeholder: replace with the exact command from wfm.sh
+   ./wfm.sh <cleanup-option>
+   ```
+
+3. **Clean up MIS** on the main VM (or the MIS VM):
+   ```bash
+   # Placeholder: replace with the exact command from mis.sh
+   ./mis.sh <cleanup-option>
+   ```
+
+## Troubleshooting
+
+### `429 Too Many Requests` When Pulling Images
+
+```
+ERROR: 429 Too Many Requests
+toomanyrequests: You have reached your unauthenticated pull rate limit.
+```
+
+Docker limits the number of anonymous image pulls per day. Log in with your Docker Hub account, then retry the step:
+
+```bash
+docker login -u <your-dockerhub-account-name>
+```
+
+Enter your password when prompted.
+
+### Hostname Does Not Resolve
+
+Check the entries in `/etc/hosts` on the VM that reports the error. Confirm that each hostname points to the correct VM IP address. If you changed `MIS_TRUSTDOMAIN`, `EXPOSED_SYMPHONY_HOST`, or `EXPOSED_HARBOR_HOST`, update the matching `/etc/hosts` entry.
+
+## Reference Guides
+
+- [Environment Variables Setup](../env-setup.md): variable reference for all VMs.
+- [SVID Generation Methods](./svid-generation.md): installed mode (SPIFFE ID flow) and enrolled mode (CSR flow).
+- [Identity Lifecycle](../identity-lifecycle.md): renewal, reissuance, revocation, and Root CA replacement.
+- [Operations Guide](../operations-guide.md): EasyCLI, monitoring dashboards, and sample applications.
+
+## Starting Fresh
+
+To remove the sandbox and start over, run the [Cleanup](#cleanup) steps, then start again from [Step 1](#step-1-get-the-setup-files).
+
+> **Security note:** If you are cleaning up because of a security event or identity compromise, review the [Identity Lifecycle](./identity-lifecycle.md) guide first. Trust Bundle revocation and identity reissuance may be required.

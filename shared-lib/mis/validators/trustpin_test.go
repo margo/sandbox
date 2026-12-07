@@ -18,7 +18,7 @@ func TestValidateTrustPin(t *testing.T) {
 	}{
 		// ── Valid cases ────────────────────────────────────────────────────────
 		{
-			name:      "valid pin from miaf2.md example",
+			name:      "valid pin from miaf example",
 			pin:       "sha256/6DtZYsyT+9vuAwfAKHCLpjQv2pQHCc9n7nnZsltwEU4=",
 			expectErr: false,
 		},

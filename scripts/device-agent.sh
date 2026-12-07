@@ -560,7 +560,7 @@ generate_private_key_and_csr() {
   echo "======================================================================="
   echo ""
   echo "  The SPIFFE ID is optional at this stage."
-  echo "  Per MIAF2 §3, the SPIFFE ID in the CSR is advisory —"
+  echo "  Per MIAF §3, the SPIFFE ID in the CSR is advisory —"
   echo "  the MIS (CA) is authoritative and assigns the final identity"
   echo "  at SVID minting time."
   echo ""

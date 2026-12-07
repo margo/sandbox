@@ -9,7 +9,7 @@
 #   fresh CSR is generated (key is NOT regenerated).
 #
 # SPIFFE ID:
-#   Optional. Per MIAF2 §3, the SPIFFE ID in the CSR is advisory — the issuing
+#   Optional. Per MIAF §3, the SPIFFE ID in the CSR is advisory — the issuing
 #   CA (MIS) is authoritative and may override it at SVID minting time.
 # =============================================================================
 
@@ -29,7 +29,7 @@ ORG_UNIT="Margo Sandbox"
 COMMON_NAME="mis.margo.org"
 EMAIL="operator@margo.org"
 
-# SPIFFE ID — optional per MIAF2 §3 (advisory; CA overrides at minting)
+# SPIFFE ID — optional per MIAF §3 (advisory; CA overrides at minting)
 SPIFFE_ID=""
 
 # -----------------------------------------------------------------------------
@@ -55,7 +55,7 @@ Renewal mode (automatic):
   This allows renewal of an SVID without changing the key pair.
 
 SPIFFE ID (optional):
-  Per MIAF2 §3, the SPIFFE ID embedded in the CSR is advisory. The issuing CA
+  Per MIAF §3, the SPIFFE ID embedded in the CSR is advisory. The issuing CA
   (MIS) is authoritative and may override it at SVID minting time. If omitted,
   no URI SAN is embedded in the CSR.
 
@@ -228,7 +228,7 @@ main() {
 
     # -------------------------------------------------------------------------
     # Step 2: Build SAN entries
-    # URI SAN for SPIFFE ID is optional (advisory per MIAF2 §3)
+    # URI SAN for SPIFFE ID is optional (advisory per MIAF §3)
     # -------------------------------------------------------------------------
     SAN_STRING=""
     if [[ -n "${SPIFFE_ID}" ]]; then

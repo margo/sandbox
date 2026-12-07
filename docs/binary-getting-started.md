@@ -37,8 +37,8 @@ The device-agent is lightweight and can run on low-resource systems.
 
 Approximate runtime footprint:
 
-- CPU: ~1–2 vCPU
-- Memory: ~200–500 MB
+- CPU: ~1-2 vCPU
+- Memory: ~200-500 MB
 - Disk: ~500 MB
 
 👉 Note: These values are recommended for running the device-agent in a stable environment.  

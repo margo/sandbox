@@ -46,7 +46,7 @@ Please navigate to the [Issues](https://github.com/margo/sandbox/issues) tab of 
 ### Quick Start Guide
 This section allows you to set up the 'Sandbox' environment for experimenting with the Margo specifications and APIs. This includes instructions on the prerequisites for your setup, how to set up a build environment, creating a deployment on a set of virtual machines and running scenarios between the WFM and the Workload Fleet Management Client using a simple CLI.
 
-Here is [Setup Guide](./docs/setup-guide.md) to get you started quickly.
+Here is [Setup Guide](./docs/setup-guides/setup-guide.md) to get you started quickly.
 
 Once your environment is set up, refer to the [Operations Guide](./docs/operations-guide.md) to manage workloads, deploy applications, and monitor your environment using the EasyCLI and observability dashboards.
 

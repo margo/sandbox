@@ -562,7 +562,7 @@ download_trust_bundle() {
   echo "║                                                                          ║"
   echo "║   • https-ca.crt        — HTTPS CA certificate for MIS TLS trust       ║"
   echo "║   • https-ca-trust-pin.txt — CA trust pin for certificate pinning       ║"
-  echo "║   • trust-bundle.json   — SPIFFE/SVID trust bundle (JWK Set) used      ║"
+  echo "║   • trust-bundle.json   — SPIFFE trust bundle (JWK Set) used      ║"
   echo "║                           as a fallback trust source                    ║"
   echo "║                                                                          ║"
   echo "║  Provide these to your WFM / WFM Client configuration so they can:     ║"

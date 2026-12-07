@@ -556,10 +556,6 @@ validate_mis_endpoints() {
     fi
   done
 
-  if [[ "${need_ca}" == "false" && "${need_pin}" == "false" ]]; then
-    echo "[INFO] MIS_DISCOVERY_URL / MIS_TRUSTBUNDLE_URI not set. Skipping MIS endpoint checks."
-    return 0
-  fi
 
   if [[ "${need_ca}" == "true" && ! -s "${ca_file}" ]]; then
     errors+=("Missing or empty CA certificate (required for domain name): ${ca_file}")
@@ -579,6 +575,27 @@ validate_mis_endpoints() {
     echo "======================================================================="
     return 1
   fi
+
+    # ── Remove trustAnchor when no domain-name endpoint is configured ────────
+    local json_file="${HOME}/symphony/api/symphony-api-margo.json"
+  
+    if [[ "${need_ca}" == "false" ]]; then
+      if [[ ! -f "${json_file}" ]]; then
+        echo "[ERROR] JSON config file not found: ${json_file}"
+        return 1
+      fi
+  
+      local tmp
+      tmp=$(mktemp)
+      jq 'del(.bindings[].config.miaf.mis.trustAnchor)' "${json_file}" > "${tmp}" \
+        || { rm -f "${tmp}"; echo "[ERROR] jq failed to remove 'trustAnchor' from '${json_file}'"; return 1; }
+  
+      mv "${tmp}" "${json_file}" \
+        || { rm -f "${tmp}"; echo "[ERROR] Failed to overwrite '${json_file}'"; return 1; }
+  
+      echo "[INFO] Removed 'trustAnchor' from '.bindings[].config.miaf.mis' (if present)."
+    fi
+    # ────────────────────────────────────────────────────────────────────────
 
   echo "✅ MIS endpoint files validated successfully."
   return 0
@@ -719,7 +736,7 @@ generate_private_key_and_csr() {
   echo "======================================================================="
   echo ""
   echo "  The SPIFFE ID is optional at this stage."
-  echo "  Per MIAF2 §3, the SPIFFE ID in the CSR is advisory —"
+  echo "  Per MIAF §3, the SPIFFE ID in the CSR is advisory —"
   echo "  the MIS (CA) is authoritative and assigns the final identity"
   echo "  at SVID minting time."
   echo ""

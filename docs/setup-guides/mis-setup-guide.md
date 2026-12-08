@@ -38,6 +38,7 @@ Installs the basic tools, Go, and Docker with Docker Compose.
 3. Select **1) PreRequisites: Setup**.
 
 This takes 1 to 5 minutes.
+> ⚠️ If the script says `🚨 User added to group 'docker'! You need to restart the installation from a new bash session.` then you must run: Option 1 again to complete the setup.
 
 > **End of step 1.1.** Prerequisites are installed.
 
@@ -164,8 +165,6 @@ docker logs margo-identity-service   # Show the MIS container logs.
 
 ---
 
-**Next:** Installation is complete. You can now return to the [Setting Up the Code First Sandbox](./setup-guide.md) guide to set up WFM (Symphony) and/or Device Agent. Or you can continue reading this guide for operations and cleanup if you are not following the setup guide.
-
 ## Section 2: MIS Operation
 
 Each operation below runs from the MIS menu. Open it first:
@@ -222,7 +221,7 @@ The json file content looks like this:
 
 > **End of step 2.1.** The Static Trust Bundle is saved to disk.
 
-**Next:** Return to the [WFM and Device Agent installation steps](./setup-guide.md) in the setup guide, or continue to the next operation.
+**Next:** Return to the [WFM and Device Agent installation steps](./setup-guide.md#step-4-workload-fleet-manager-wfm) in the setup guide, or continue to the next operation.
 
 ### 2.2 Generate SVID
 
@@ -244,7 +243,74 @@ For step-by-step instructions for both modes, see [Generate an X.509 SVID](./svi
 
 ### 2.3 Identity Lifecycle
 
-<!-- TODO: placeholder. This section will be written separately. -->
+Covers the operator tasks that follow installation: checking SVID expiry, renewing identities, re-issuing identities to replacement principals, revoking access, and replacing the Root CA. For the full lifecycle model and specification mapping, see [Identity Lifecycle and Operator Playbooks](../identity-lifecycle.md).
+
+#### SVID Lifetime and Expiry
+
+By default, MIS issues every SVID with a 7-day (604800 seconds) lifetime. When you run **6) Generate SVID**, you can enter a different TTL in seconds. After expiry, the principal can no longer authenticate.
+
+Check the expiry date of a certificate:
+
+```bash
+openssl x509 -in $HOME/workspace/sandbox/scripts/x509svid-<id>/payload-cert.pem -noout -enddate   # Show the expiry date of the SVID.
+```
+
+Schedule renewal before the SVID expires. Expiry depends on accurate clocks on the issuing host and the verifier. If the clocks are not reliable, use allowlist removal or a trust bundle reset instead. For details, see [SVID Lifetime and Expiry](../identity-lifecycle.md#svid-lifetime-and-expiry).
+
+#### Renewal
+
+Renewal replaces the certificate for an existing SPIFFE ID before it expires. The SPIFFE ID does not change.
+
+1. Open the MIS menu, as shown above.
+2. Select **6) Generate SVID** and use the same SPIFFE ID as the principal you are renewing.
+3. Replace the identity files on the principal. For Installed mode, replace `payload-cert.pem` and `payload-key.pem`. For Enrolled mode, replace only `payload-cert.pem`, and keep the existing private key.
+4. Restart the principal so it loads the new identity. Replacing the files alone does not reload them.
+5. Verify that the principal reconnects to WFM.
+
+Generated files are written to `./x509svid-<id>/` in the folder from which you ran `mis.sh`. For per-principal copy and restart commands, see [Renewal](../identity-lifecycle.md#renewal).
+
+> **Note:** If you renew the WFM identity, you must also regenerate the WFM Client SVIDs. WFM Client identities are bound to a specific WFM ID.
+
+#### Re-issuance
+
+Re-issuance gives an SVID to a replacement principal, for example after a device is replaced. Unlike renewal, it creates a new principal.
+
+1. Choose a fresh SPIFFE ID for the replacement. Reuse the original SPIFFE ID only if the retired principal's private key is destroyed, or if the overlap with its old SVID is acceptable.
+2. Generate the SVID with **6) Generate SVID**, as described in [2.2 Generate SVID](#22-generate-svid).
+3. For a WFM Client, make sure the SPIFFE ID contains the ID of the target WFM. For a WFM Client, add the new SPIFFE ID to the WFM allowlist.
+4. Install the new identity on the replacement principal and start it.
+5. Remove the retired principal's SPIFFE ID from the WFM allowlist, as described in [Revocation](#revocation).
+
+For the full procedure, see [Re-issuance](../identity-lifecycle.md#re-issuance).
+
+#### Revocation
+
+MIS does not provide certificate-level revocation. Access is withdrawn in one of the following ways:
+
+| Method | Effect | Scope |
+|--------|--------|-------|
+| Allowlist removal | Withdraws authorization at the application layer. The SVID stays valid until it expires. | One principal |
+| Trust bundle reset | Invalidates every SVID that chains to the replaced Root CA. | All principals |
+| Expiry | The SVID stops working when it expires. | One principal, after expiry |
+
+> **Note:** The WFM allowlist must keep at least one entry. An empty allowlist stops all communication. To replace a client, add the new SPIFFE ID before you remove the old one.
+
+For allowlist steps and propagation behavior, see [Revocation](../identity-lifecycle.md#revocation) and [Session Behavior and Propagation](../identity-lifecycle.md#session-behavior-and-propagation).
+
+#### Trust Bundle and Root CA Replacement
+
+Use a hard reset only when the Root CA is compromised. It affects all principals.
+
+1. Replace the Root CA files in `$HOME/mis-deployment/certs`. Keep the names `ca.crt` and `ca.key`.
+2. Restart MIS:
+
+   ```bash
+   sudo docker restart margo-identity-service   # Restart MIS to load the new Root CA.
+   ```
+
+3. Generate new SVIDs for WFM and every WFM Client, then distribute and restart each principal.
+
+MIS does not hot-reload the Root CA. Staged rotation is planned for a future release. For the full procedure, see [Trust Bundle and Root CA Replacement](../identity-lifecycle.md#trust-bundle-and-root-ca-replacement).
 
 > **End of step 2.3.**
 
@@ -257,7 +323,7 @@ For step-by-step instructions for both modes, see [Generate an X.509 SVID](./svi
 Stops the MIS service and removes its deployment files. The generated PKI is kept.
 
 1. Open the MIS menu, as shown above.
-2. Select **5) Margo Identity Service: Uninstall**. <!-- TODO: confirm the menu option number. -->
+2. Select **5) Margo Identity Service: Uninstall**.
 
 This removes `docker-compose.yaml` and `configuration.json`. The certificates in `$HOME/mis-deployment/certs` remain.
 
@@ -268,7 +334,7 @@ This removes `docker-compose.yaml` and `configuration.json`. The certificates in
 Removes the MIS deployment folder and the components installed by `mis.sh`.
 
 1. Open the MIS menu, as shown above.
-2. Select **8) Uninstall Prerequisites**. <!-- TODO: confirm the menu option number. -->
+2. Select **2) PreRequisites: Cleanup**.
 
 > **Warning:** This deletes `$HOME/mis-deployment`, including the PKI and the trust material. Any principal that relies on the old trust anchor must be re-provisioned with the new one. Back up `certs` first if you need it.
 

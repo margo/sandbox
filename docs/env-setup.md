@@ -26,7 +26,7 @@ export SANDBOX_REPO_BRANCH=main # Sandbox branch or tag used for deployment.
 - `MIS_TRUSTDOMAIN`: Add a `hosts` entry that maps `mis.<MIS_TRUSTDOMAIN>` to the MIS IP address. Setting this variable does not create a DNS record.
 - `MIS_IPADDRESS`: If unset, MIS uses the first address from `hostname -I`. Set it only if you know which interface MIS should use.
 
-_Once your environment is configured, return to the [MIS setup guide](./new-docs/mis-setup-guide.md#11-install-prerequisites) to continue your setup._
+_Once your environment is configured, return to the [MIS setup guide](./setup-guides/mis-setup-guide.md#11-install-prerequisites) to continue your setup._
 
 ### Workload Fleet Manager (`wfm.sh`)
 
@@ -51,7 +51,7 @@ export SANDBOX_REPO_BRANCH=main # Branch of the sandbox deployment files for Sym
 - `MIS_DISCOVERY_URL`: MIS uses this URL first to find the Trust Bundle URL. If it is unavailable, MIS uses `MIS_TRUSTBUNDLE_URI`.
 - `SYMPHONY_BRANCH` and `SANDBOX_REPO_BRANCH`: These select the repository branches used for deployment files only.
 
-_Once your environment is configured, return to the [WFM setup guide](#) to continue your setup._
+_Once your environment is configured, return to the [WFM setup guide](./setup-guides/wfm-setup-guide.md#12-install-prerequisites) to continue your setup._
 
 ### Device Agent (`device-agent.sh`)
 
@@ -72,7 +72,7 @@ export EXPOSED_HARBOR_HOST=harbor.machine # Hostname or IP at which Harbor is re
 - `WFM_HOST` and `EXPOSED_HARBOR_HOST`: Use the same values as in `wfm.env`. If you change them there, change them here too.
 - `SANDBOX_REPO_BRANCH`: Selects the sandbox deployment files used to deploy the Device Agent (Compose or Helm). Not the image tag.
 
-_Once your environment is configured, return to the [Device Agent setup guide](#) to continue your setup._
+_Once your environment is configured, return to the [Device Agent setup guide](./setup-guides/device-agent-setup-guide.md#12-prepare-the-identity-folder) to continue your setup._
 
 ## Examples: Using a Custom MIS
 

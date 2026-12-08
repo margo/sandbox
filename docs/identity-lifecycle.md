@@ -69,7 +69,7 @@ For the operational steps for each mode, see [Generate an X.509 SVID](./setup-gu
 
 ### Enrollment in the Setup Scripts
 
-Enrollment for the initial WFM and WFM Client principals is covered by [Step 3: Build Everything: Generate X.509-SVIDs](./setup-guide.md#generate-x509-svids-for-wfm-and-wfm-client) in the setup guide. No additional enrollment steps are needed unless you add a new principal.
+Enrollment for WFM is covered by [Obtain the WFM Identity](./setup-guides/wfm-setup-guide.md#13-obtain-the-wfm-identity) and WFM Client principals is covered by [Obtain the Device Agent Identity](./setup-guides/device-agent-setup-guide.md#13-obtain-the-device-agent-identity). No additional enrollment steps are needed unless you add a new principal.
 
 ## Renewal
 

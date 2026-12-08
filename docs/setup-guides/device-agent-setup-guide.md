@@ -178,7 +178,7 @@ scp <user>@<IP of main VM>:$HOME/mis-deployment/certs/https-ca-trust-pin.txt $HO
       ```
 
 
-### 1.6 Install Basic Tools
+### 1.6 Install Pre-Requisites
 
 1. Go to the scripts folder:
    ```bash
@@ -188,18 +188,18 @@ scp <user>@<IP of main VM>:$HOME/mis-deployment/certs/https-ca-trust-pin.txt $HO
    ```bash
    sudo -E bash device-agent.sh
    ```
-3. Select **1) Install Basic Tools**.
+3. Select **1) Install-prerequisites**.
 
 > ⚠️ If the script says `🚨 User added to group 'docker'! You need to restart the installation from a new bash session.`, then open a new bash session and run option 1 again.
 
-> **End of step 1.6.** Basic tools are installed.
+> **End of step 1.6.** Pre-requisites are installed.
 
 ### 1.7 Start the Device Agent
 
 From the Device Agent menu, select the option for your device type:
 
-- **3) Start Device Agent (Docker)** for a Compose-capable device
-- **5) Start Device Agent (Kubernetes)** for a Helm-capable device
+- **3) WFM-Client-Start(docker-compose-device)** for a Compose-capable device
+- **5) WFM-Client-Start(k3s-device)** for a Helm-capable device
 
 The script checks the identity files and trust material before it starts. If it reports a missing file, return to Section 1.3 or 1.4.
 
@@ -207,14 +207,14 @@ The script checks the identity files and trust material before it starts. If it 
 
 ### 1.8 Verify the Device Agent
 
-1. From the Device Agent menu, select **7) Status** to check that the Device Agent is running.
+1. From the Device Agent menu, select **7) WFM-Client-Status** to check that the Device Agent is running.
 2. Review the logs. The Device Agent should report that it connected to WFM through the WFM Client. Press `Ctrl+C` to exit the log view.
 
 > **End of step 1.8.** The Device Agent is verified.
 
 ### 1.9 Add Monitoring (Observability)
 
-From the Device Agent menu, select **8) Observability**. This option installs the OTEL Collector and Promtail on the device VM.
+From the Device Agent menu, select **8) OTEL-collector-promtail-installation**. This option installs the OTEL Collector and Promtail on the device VM.
 
 The observability stack pushes data to the following ports on the main VM:
 
@@ -226,7 +226,7 @@ The observability stack pushes data to the following ports on the main VM:
 
 > **End of step 1.9.** Monitoring is configured.
 
-> **End of Section 1.** The Device Agent installation is complete.
+> **End of Section 1.** The Device Agent installation is complete. Follow same guide to install for compose-client OR helm-client.
 >
 > Next, choose one of the following:
 > - **Continue operations:** Return to the [Setting Up the Code First Sandbox - Operations](./setup-guide.md#operation) guide to interact with the Sandbox.

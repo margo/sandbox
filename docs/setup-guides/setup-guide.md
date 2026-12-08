@@ -151,9 +151,15 @@ MIS is required. Choose one of the following options:
 - **Use the sandbox MIS:** Follow the [Install the Sandbox MIS](#install-the-sandbox-mis) subsection below, then follow the [Margo Identity Service (MIS) guide](./mis-setup-guide.md) (Section 1: MIS Installation). Return to this guide to set up WFM and the Device Agent.
 - **Bring your own MIS:** Follow the [Bring Your Own MIS](#bring-your-own-mis) subsection below. Skip the sandbox MIS steps.
 
+
 ### Install the Sandbox MIS
 
-To use the sandbox MIS, follow the **Installation** section of the [Margo Identity Service (MIS) guide](./mis-setup-guide.md). That guide covers prerequisites, PKI setup, and MIS installation. When it is complete, return to this guide to continue with WFM and the Device Agent.
+To use the sandbox MIS, complete the following two stages of the [Margo Identity Service (MIS) guide](./mis-setup-guide.md):
+
+1. **Installation (Section 1):** Covers prerequisites, PKI setup, and MIS installation.
+2. **Obtain Static Trust Bundle (Section 2.1):** Saves the Trust Bundle to disk as `$HOME/mis-deployment/certs/trust-bundle.json`. WFM as well as Device Agent needs this file for its static trust bundle.
+
+When both stages are complete, return to this guide to continue with WFM and the Device Agent Installation.
 
 ### Bring Your Own MIS
 
@@ -171,7 +177,7 @@ Your MIS can be any implementation, as long as it provides the following. For th
 
 ## Step 4: Workload Fleet Manager (WFM)
 
-The Workload Fleet Manager (WFM) manages workloads and devices. It runs on the main VM, needs an X.509-SVID and the MIS HTTPS CA, and authorizes the WFM Clients that connect to it. You can use the sandbox WFM (Symphony), or bring your own.
+The Workload Fleet Manager (WFM) manages workloads and devices. It runs on the main VM and requires an X.509-SVID issued by MIS, a connection to MIS to obtain the Trust Bundle (optional), and a static Trust Bundle for operator fallback (required). You can use the sandbox WFM (Symphony), or bring your own.
 
 ### Choose Your WFM
 
@@ -239,26 +245,25 @@ For renewing, reissuing, or revoking SVIDs, see the [Identity Lifecycle](./ident
 
 ## Cleanup
 
-Run the cleanup steps in reverse order: Device Agent, then WFM, then MIS.
+Run the cleanup steps in reverse order: Device Agent, then WFM, then MIS. Complete each step on the VM listed before you move to the next one.
 
-1. **Clean up the Device Agent** on each device VM:
-   ```bash
-   # Placeholder: replace with the exact command from device-agent.sh
-   ./device-agent.sh <cleanup-option>
-   ```
+1. **Clean up the Device Agent** on each device VM. Follow the same steps for both the Compose-capable device and the Helm-capable device:
+   1. On the device VM, follow the [Device Agent Cleanup](./device-agent-setup-guide.md#section-2-cleanup) section of the [Device Agent guide](./device-agent-setup-guide.md).
+   2. Optional: remove the device identity and trust material as described in [Remove the Device Identity and Trust Material](./device-agent-setup-guide.md#22-remove-the-device-identity-and-trust-material-manual-optional).
+
+   > **End of step 1.** The Device Agent is removed from all device VMs.
 
 2. **Clean up WFM** on the main VM:
-   ```bash
-   # Placeholder: replace with the exact command from wfm.sh
-   ./wfm.sh <cleanup-option>
-   ```
+   1. Follow the [WFM Cleanup](./wfm-setup-guide.md#section-3-cleanup) section of the [WFM guide](./wfm-setup-guide.md). Run the steps in order: stop Symphony, uninstall the observability stack, then uninstall the WFM prerequisites.
 
-3. **Clean up MIS** on the main VM (or the MIS VM):
-   ```bash
-   # Placeholder: replace with the exact command from mis.sh
-   ./mis.sh <cleanup-option>
-   ```
+   > **End of step 2.** WFM is removed from the main VM.
 
+3. **Clean up MIS** on the main VM:
+   1. Follow the [MIS Cleanup](./mis-setup-guide.md#section-3-cleanup) section of the [MIS guide](./mis-setup-guide.md). Run the steps in order: uninstall MIS, then uninstall the MIS prerequisites.
+
+   > **End of step 3.** MIS is removed from the main VM.
+
+> **End of Cleanup.** The sandbox is removed from all three VMs.
 ## Troubleshooting
 
 ### `429 Too Many Requests` When Pulling Images
@@ -291,4 +296,4 @@ Check the entries in `/etc/hosts` on the VM that reports the error. Confirm that
 
 To remove the sandbox and start over, run the [Cleanup](#cleanup) steps, then start again from [Step 1](#step-1-get-the-setup-files).
 
-> **Security note:** If you are cleaning up because of a security event or identity compromise, review the [Identity Lifecycle](./identity-lifecycle.md) guide first. Trust Bundle revocation and identity reissuance may be required.
+> **Security note:** If you are cleaning up because of a security event or identity compromise, review the [Identity Lifecycle](../identity-lifecycle.md) guide first. Trust Bundle revocation and identity reissuance may be required.

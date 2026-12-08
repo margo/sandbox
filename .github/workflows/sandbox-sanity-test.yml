@@ -10,6 +10,9 @@ on:
   pull_request:
     branches:
       - development
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   workflow_dispatch:
     inputs:
       symphony_branch_override:
@@ -24,9 +27,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
 jobs:
   sandbox-e2e-functional-test-job:
     name: sandbox-e2e-functional-test-job (${{ matrix.arch }})
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -40,16 +48,16 @@ jobs:
       CI: "true"
       TARGET_ARCH: ${{ matrix.arch }}
 
-      # Branches
+      # Branches (PRs from this repo test the PR head branch instead of development)
       SYMPHONY_BRANCH: ${{ github.event.inputs.symphony_branch_override || 'development' }}
-      SANDBOX_REPO_BRANCH: ${{ github.event.inputs.sandbox_repo_branch_override || 'development' }}
+      SANDBOX_REPO_BRANCH: ${{ github.event.inputs.sandbox_repo_branch_override || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref) || (github.event_name == 'push' && github.ref_name) || 'development' }}
 
       # Ports
       EXPOSED_HARBOR_PORT: 8443
-      # SBI (device-agent) mTLS port only. Never used by wfm-cli.sh/maestro.
-      EXPOSED_SYMPHONY_PORT: 8084
-      # NBI port: plain TLS, no client cert. wfm-cli.sh/maestro (packages, devices,
-      # deployments) MUST use this port
+      # SBI (device-agent) mTLS port only. Kept distinct from EXPOSED_SYMPHONY_PORT
+      # in wfm.env (8082 NBI) so `sudo -E` never leaks 8084 into wfm-cli.sh/maestro.
+      SYMPHONY_SBI_PORT: 8084
+      # NBI port: plain TLS, no client cert. wfm-cli.sh/maestro MUST use this port.
       SYMPHONY_NBI_PORT: 8082
       # MIS HTTPS normative server, per symphony-api-margo.json: https://mis.margo.org:9443
       EXPOSED_MIS_PORT: 9443
@@ -66,8 +74,14 @@ jobs:
       REGISTRY: "harbor.machine:8443"
 
       # --- MIAF / MIS ---
+      # Note: mis.env requires MIS_TRUSTDOMAIN + MIS_TRUSTBUNDLEURI (relative path),
+      # whereas wfm.env & device-agent.env require TRUST_DOMAIN + MIS_TRUSTBUNDLE_URI (full URL).
       EXPOSED_MIS_HOST: mis.margo.org
       TRUST_DOMAIN: margo.org
+      MIS_TRUSTDOMAIN: margo.org
+      MIS_TRUSTBUNDLEURI: .well-known/spiffe/bundle.json
+      MIS_DISCOVERY_URL: https://mis.margo.org:9443/.well-known/margo
+      MIS_TRUSTBUNDLE_URI: https://mis.margo.org:9443/.well-known/spiffe/bundle.json
       MIS_IMAGE_REF: "mis:ci-test"
       MIS_CERTS_DIR: "/home/runner/mis-deployment/certs"
       MIS_DEPLOY_DIR: "/home/runner/mis-deployment"
@@ -87,17 +101,18 @@ jobs:
 
       - name: Environment - Detect runner IP and derive SPIFFE IDs
         run: |
+          set -euo pipefail
           RUNNER_IP=$(hostname -I | awk '{print $1}')
-          echo "RUNNER_IP=$RUNNER_IP" >> $GITHUB_ENV
+          echo "RUNNER_IP=$RUNNER_IP" >> "$GITHUB_ENV"
           echo "✅ Runner IP: $RUNNER_IP"
 
           WFM_SPIFFE_ID="spiffe://${TRUST_DOMAIN}/margo/wfm/${WFM_ID}"
           HELM_CLIENT_SPIFFE_ID="${WFM_SPIFFE_ID}/client/${HELM_CLIENT_ID}"
           DOCKER_CLIENT_SPIFFE_ID="${WFM_SPIFFE_ID}/client/${DOCKER_CLIENT_ID}"
 
-          echo "WFM_SPIFFE_ID=$WFM_SPIFFE_ID"                     >> $GITHUB_ENV
-          echo "HELM_CLIENT_SPIFFE_ID=$HELM_CLIENT_SPIFFE_ID"     >> $GITHUB_ENV
-          echo "DOCKER_CLIENT_SPIFFE_ID=$DOCKER_CLIENT_SPIFFE_ID" >> $GITHUB_ENV
+          echo "WFM_SPIFFE_ID=$WFM_SPIFFE_ID"                     >> "$GITHUB_ENV"
+          echo "HELM_CLIENT_SPIFFE_ID=$HELM_CLIENT_SPIFFE_ID"     >> "$GITHUB_ENV"
+          echo "DOCKER_CLIENT_SPIFFE_ID=$DOCKER_CLIENT_SPIFFE_ID" >> "$GITHUB_ENV"
 
           echo "🪪 WFM           : $WFM_SPIFFE_ID"
           echo "🪪 Helm client   : $HELM_CLIENT_SPIFFE_ID"
@@ -105,8 +120,11 @@ jobs:
 
       - name: Parallel Setup Phase
         run: |
-          # Run all these in parallel
+          set -euo pipefail
+          pids=()
+
           (
+            set -euo pipefail
             sudo apt-get update
             sudo apt-get install -y curl jq openssl git
             sudo install -m 0755 -d /etc/apt/keyrings
@@ -114,35 +132,40 @@ jobs:
               https://download.docker.com/linux/ubuntu/gpg \
               -o /etc/apt/keyrings/docker.asc
             sudo chmod a+r /etc/apt/keyrings/docker.asc
-            echo \
-              "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
-              https://download.docker.com/linux/ubuntu \
-              $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
-              sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+            codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+            arch=$(dpkg --print-architecture)
+            printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
+              "$arch" "$codename" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
             sudo apt-get update
           ) &
+          pids+=($!)
+
           (
-            # Install K3s early (saves time in wfm.sh install)
+            set -euo pipefail
             curl -sfL https://get.k3s.io | \
               INSTALL_K3S_VERSION="v1.31.4+k3s1" sh -s - --write-kubeconfig-mode 644
           ) &
-          (
-            # Make scripts executable
-            chmod +x scripts/*.sh
-            chmod +x scripts/lib/mis/*.sh 2>/dev/null || true
-          ) &
-          wait
+          pids+=($!)
+
+          for p in "${pids[@]}"; do
+            wait "$p"
+          done
+
+          chmod +x scripts/*.sh
+          chmod +x scripts/lib/mis/*.sh 2>/dev/null || true
 
       - name: Environment - Configure /etc/hosts
         run: |
+          set -euo pipefail
           echo "🔧 Updating /etc/hosts"
           echo "${RUNNER_IP} harbor.machine"       | sudo tee -a /etc/hosts
           echo "${RUNNER_IP} symphony.machine"     | sudo tee -a /etc/hosts
           echo "${RUNNER_IP} ${EXPOSED_MIS_HOST}"  | sudo tee -a /etc/hosts
-          echo "✅ /etc/hosts updated:"
+          echo "✅ /etc/hosts updated"
 
       - name: Generate All Config Files
         run: |
+          set -euo pipefail
           cat > scripts/wfm.env <<EOF
           CI=true
           EXPOSED_HARBOR_HOST=harbor.machine
@@ -155,10 +178,10 @@ jobs:
           EXPOSED_MIS_PORT=${EXPOSED_MIS_PORT}
           TRUST_DOMAIN=${TRUST_DOMAIN}
           WFM_SPIFFE_ID=${WFM_SPIFFE_ID}
+          MIS_DISCOVERY_URL=${MIS_DISCOVERY_URL}
+          MIS_TRUSTBUNDLE_URI=${MIS_TRUSTBUNDLE_URI}
           SYMPHONY_BRANCH=${SYMPHONY_BRANCH}
           SANDBOX_REPO_BRANCH=${SANDBOX_REPO_BRANCH}
-          GITHUB_USER=${GITHUB_USER}
-          GITHUB_TOKEN=${GITHUB_TOKEN}
           APP_PACKAGE_NAME_K3S=${APP_PACKAGE_NAME_K3S}
           APP_PACKAGE_NAME_DOCKER=${APP_PACKAGE_NAME_DOCKER}
           RUNNER_IP=${RUNNER_IP}
@@ -169,17 +192,15 @@ jobs:
           CI=true
           EXPOSED_HARBOR_HOST=harbor.machine
           WFM_HOST=symphony.machine
-          # SBI (device-agent) traffic goes over the mTLS binding, port 8084. This is
-          # separate from wfm.env's EXPOSED_SYMPHONY_PORT, which is the NBI port (8082)
-          # used by wfm-cli.sh/maestro - the two must never be the same value.
-          WFM_PORT=${EXPOSED_SYMPHONY_PORT}
+          # SBI (device-agent) traffic goes over the mTLS binding (port 8084).
+          WFM_PORT=${SYMPHONY_SBI_PORT}
           EXPOSED_MIS_HOST=${EXPOSED_MIS_HOST}
           EXPOSED_MIS_PORT=${EXPOSED_MIS_PORT}
           TRUST_DOMAIN=${TRUST_DOMAIN}
           WFM_SPIFFE_ID=${WFM_SPIFFE_ID}
+          MIS_DISCOVERY_URL=${MIS_DISCOVERY_URL}
+          MIS_TRUSTBUNDLE_URI=${MIS_TRUSTBUNDLE_URI}
           SANDBOX_REPO_BRANCH=${SANDBOX_REPO_BRANCH}
-          GITHUB_USER=${GITHUB_USER}
-          GITHUB_TOKEN=${GITHUB_TOKEN}
           workload_Fleet_Management_Client_IMAGE_REF=workload-fleet-management-client:ci-test
           EOF
 
@@ -188,38 +209,49 @@ jobs:
           EXPOSED_MIS_HOST=${EXPOSED_MIS_HOST}
           EXPOSED_MIS_PORT=${EXPOSED_MIS_PORT}
           TRUST_DOMAIN=${TRUST_DOMAIN}
+          MIS_TRUSTDOMAIN=${MIS_TRUSTDOMAIN}
+          MIS_IPADDRESS=${RUNNER_IP}
+          MIS_TRUSTBUNDLEURI=${MIS_TRUSTBUNDLEURI}
           SANDBOX_REPO_BRANCH=${SANDBOX_REPO_BRANCH}
-          GITHUB_USER=${GITHUB_USER}
-          GITHUB_TOKEN=${GITHUB_TOKEN}
           RUNNER_IP=${RUNNER_IP}
           MIS_IMAGE_REF=${MIS_IMAGE_REF}
           EOF
 
-          echo "✅ All config files generated"
+          if [ -n "${GITHUB_USER}" ] && [ -n "${GITHUB_TOKEN}" ]; then
+            for f in scripts/wfm.env scripts/device-agent.env scripts/mis.env; do
+              printf 'GITHUB_USER=%s\nGITHUB_TOKEN=%s\n' "${GITHUB_USER}" "${GITHUB_TOKEN}" >> "$f"
+            done
+          fi
 
-      # ── MIS: prerequisites, root CAs, start (menu options 1, 3, 4 of the MIAF guide) ──
+          echo "✅ All config files generated (SANDBOX_REPO_BRANCH=${SANDBOX_REPO_BRANCH})"
+
+      # ── MIS: prerequisites, root CAs, start (Installed Mode flow) ──
       - name: MIS - Install prerequisites
         working-directory: scripts
         run: |
+          set -euo pipefail
           echo "Installing MIS prerequisites"
           sudo -E bash ./mis.sh install
 
       - name: Install WFM Components
         working-directory: scripts
         run: |
+          set -euo pipefail
           echo "Installing WFM / Symphony"
           sudo -E bash ./wfm.sh install
 
       - name: Fix Docker Permissions
         run: |
+          set -euo pipefail
           echo "🔧 Fixing Docker permissions..."
-          sudo chown -R $USER:$USER $HOME/.docker 2>/dev/null || true
-          mkdir -p $HOME/.docker/buildx
-          sudo chown -R $USER:$USER $HOME/.docker/buildx 2>/dev/null || true
+          sudo chown -R "$USER:$USER" "$HOME/.docker" 2>/dev/null || true
+          mkdir -p "$HOME/.docker/buildx"
+          sudo chown -R "$USER:$USER" "$HOME/.docker/buildx" 2>/dev/null || true
           echo "✅ Docker permissions fixed"
 
       - name: Build Images in Parallel
         run: |
+          set -euo pipefail
           echo "🔨 Building fresh images"
           (
             cd "$HOME/symphony"
@@ -245,9 +277,9 @@ jobs:
           ) &
           MIS_PID=$!
 
-          wait $SYMPHONY_PID || exit 1
-          wait $CLIENT_PID   || exit 1
-          wait $MIS_PID      || exit 1
+          wait "$SYMPHONY_PID"
+          wait "$CLIENT_PID"
+          wait "$MIS_PID"
           echo "✅ All images built successfully"
 
           # Import WFM-Client into K3s
@@ -256,12 +288,16 @@ jobs:
       - name: MIS - Factory bootstrap (generate Root CAs)
         working-directory: scripts
         run: |
+          set -euo pipefail
           echo "🔐 Generating HTTPS Root CA + server cert and SVID Root CA"
           sudo -E bash ./mis.sh setup-factory
 
           echo "Verifying generated PKI in ${MIS_CERTS_DIR}"
           for f in https-ca.crt https-ca.key https-server.crt https-server.key ca.crt ca.key; do
-            sudo test -f "${MIS_CERTS_DIR}/$f" || { echo "❌ Missing ${MIS_CERTS_DIR}/$f"; exit 1; }
+            sudo test -f "${MIS_CERTS_DIR}/$f" || {
+              echo "::error::Missing ${MIS_CERTS_DIR}/$f"
+              exit 1
+            }
             echo "  ✅ $f"
           done
 
@@ -269,29 +305,46 @@ jobs:
         timeout-minutes: 5
         working-directory: scripts
         run: |
+          set -euo pipefail
           echo "Starting MIS with locally built image..."
           export MIS_IMAGE_REF="${MIS_IMAGE_REF}"
           sudo -E bash ./mis.sh mis-install
 
           echo "⏳ Waiting for MIS HTTPS server on port ${EXPOSED_MIS_PORT}..."
+          DISCOVERY_READY=false
           for i in {1..40}; do
-              if curl -k -s -H "Accept: application/json" \
-                "https://${EXPOSED_MIS_HOST}:${EXPOSED_MIS_PORT}/.well-known/spiffe/bundle.json" >/dev/null 2>&1; then
-              echo "✅ MIS trust bundle endpoint is serving"
+            if curl -sSf --cacert "${MIS_CERTS_DIR}/https-ca.crt" \
+              "${MIS_DISCOVERY_URL}" >/dev/null 2>&1; then
+              echo "✅ MIS discovery endpoint is serving"
+              DISCOVERY_READY=true
               break
             fi
             echo "Waiting for MIS... ($i/40)"
             sleep 1
           done
 
+          if [ "$DISCOVERY_READY" != true ]; then
+            echo "::error::MIS discovery endpoint did not become ready in time"
+            docker logs margo-identity-service --tail=50 || true
+            exit 1
+          fi
+
+          echo "📥 Downloading MIS trust bundle..."
+          sudo -E bash ./mis.sh download-trust-bundle
+          sudo test -f "${MIS_CERTS_DIR}/trust-bundle.json" || {
+            echo "::error::Missing ${MIS_CERTS_DIR}/trust-bundle.json"
+            exit 1
+          }
+          sudo jq empty "${MIS_CERTS_DIR}/trust-bundle.json"
+
           echo "Trust bundle response:"
-          curl -k -s -H "Accept: application/json" \
-            "https://${EXPOSED_MIS_HOST}:${EXPOSED_MIS_PORT}/.well-known/spiffe/bundle.json" | head -c 500 || true
+          curl -sS --cacert "${MIS_CERTS_DIR}/https-ca.crt" -H "Accept: application/json" \
+            "${MIS_TRUSTBUNDLE_URI}" | head -c 500 || true
           echo ""
           docker ps --filter "name=margo-identity-service" \
             --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}\t{{.Image}}"
 
-      - name: MIS - Generate X.509 SVIDs (svid-gen.sh --automated)
+      - name: MIS - Generate X.509 SVIDs (svid-gen.sh --automated, Installed Mode)
         working-directory: /home/runner/sandbox/scripts/lib/mis
         run: |
           set -euo pipefail
@@ -319,18 +372,13 @@ jobs:
 
           echo "📋 Generated SVIDs:"
           for d in x509svid-wfm x509svid-wfm-helm-client x509svid-wfm-docker-client; do
-            sudo test -f "$d/payload-cert.pem" || { echo "❌ Missing $d/payload-cert.pem"; exit 1; }
-            sudo test -f "$d/payload-key.pem"  || { echo "❌ Missing $d/payload-key.pem"; exit 1; }
+            sudo test -f "$d/payload-cert.pem" || { echo "::error::Missing $d/payload-cert.pem"; exit 1; }
+            sudo test -f "$d/payload-key.pem"  || { echo "::error::Missing $d/payload-key.pem"; exit 1; }
             echo "--- $d ---"
             sudo openssl x509 -in "$d/payload-cert.pem" -noout -subject -dates -ext subjectAltName
           done
 
       # ── Symphony: SVID, MIS trust anchor, and SBI authorization list ──
-      # Paths are relative to $HOME/symphony/api, matching symphony-api-margo.json:
-      #   certProvider.cert -> ./certificates/payload-cert.pem
-      #   certProvider.key  -> ./certificates/payload-key.pem
-      #   miaf.mis.caPath   -> ./mis/https-ca.crt
-      #   miaf.authzPath    -> ./mis/authorized-clients.json
       - name: WFM - Install SVID, MIS CA and authorized-clients.json
         run: |
           set -euo pipefail
@@ -342,8 +390,9 @@ jobs:
           sudo cp "${SVID_DIR}/x509svid-wfm/payload-cert.pem" "$CERT_DIR/"
           sudo cp "${SVID_DIR}/x509svid-wfm/payload-key.pem"  "$CERT_DIR/"
 
-          echo "📥 MIS HTTPS Root CA -> $MIS_DIR"
+          echo "📥 MIS HTTPS Root CA & Trust Bundle -> $MIS_DIR"
           sudo cp "${MIS_CERTS_DIR}/https-ca.crt" "$MIS_DIR/"
+          sudo cp "${MIS_CERTS_DIR}/trust-bundle.json" "$MIS_DIR/"
 
           echo "📝 Authorizing both device client SPIFFE IDs on the SBI binding"
           AUTHZ="$MIS_DIR/authorized-clients.json"
@@ -352,14 +401,10 @@ jobs:
             --arg d "${DOCKER_CLIENT_SPIFFE_ID}" \
             '. + [$h, $d] | unique' > /tmp/authz.json
           sudo cp /tmp/authz.json "$AUTHZ"
+          rm -f /tmp/authz.json
 
-          # wfm.sh mounts the WHOLE api/ dir as one bind mount into the container
-          # (confirmed via docker inspect: api -> /configs, api/certificates -> /certificates
-          # separately). The files were just copied with sudo (root:root, key files 600),
-          # which may not be readable by whatever user the Symphony process runs as inside
-          # the container. Relax to world-readable - this is a throwaway CI sandbox, not prod.
           sudo chmod 644 "$CERT_DIR"/payload-cert.pem "$CERT_DIR"/payload-key.pem
-          sudo chmod 644 "$MIS_DIR"/https-ca.crt "$AUTHZ"
+          sudo chmod 644 "$MIS_DIR"/https-ca.crt "$MIS_DIR"/trust-bundle.json "$AUTHZ"
           sudo chmod 755 "$MIS_DIR" "$CERT_DIR"
 
           echo "📄 $AUTHZ:"
@@ -370,11 +415,12 @@ jobs:
         timeout-minutes: 5
         working-directory: scripts
         run: |
+          set -euo pipefail
           echo "Starting Symphony with locally built image..."
           export SYMPHONY_IMAGE_REF="symphony-api:ci-test"
           sudo -E bash ./wfm.sh start
 
-          echo "Symphony container status before patching:"
+          echo "Symphony container status:"
           docker ps -a --filter "name=symphony-api-container" \
             --format "table {{.Names}}\t{{.Status}}"
 
@@ -382,60 +428,75 @@ jobs:
           docker inspect symphony-api-container --format '{{ json .Mounts }}' | jq .
 
           echo "⏳ Checking the NBI port ${SYMPHONY_NBI_PORT} (plain TLS)..."
+          NBI_READY=false
           for i in {1..40}; do
             if curl -k -s \
               "https://symphony.machine:${SYMPHONY_NBI_PORT}/health" >/dev/null 2>&1; then
               echo "✅ Symphony NBI is up"
+              NBI_READY=true
               break
             fi
             echo "Waiting for Symphony API... ($i/40)"
             sleep 1
           done
+          if [ "$NBI_READY" != true ]; then
+            echo "::error::Symphony NBI port ${SYMPHONY_NBI_PORT} never became ready"
+            docker logs symphony-api-container --tail=100 2>&1 || true
+            exit 1
+          fi
 
-          echo "⏳ Checking SBI mTLS port ${EXPOSED_SYMPHONY_PORT}..."
+          echo "⏳ Checking SBI mTLS port ${SYMPHONY_SBI_PORT}..."
+          SBI_READY=false
           for i in {1..30}; do
-            # A bare TLS handshake is expected to fail without a client SVID;
-            # a refused connection means the binding never came up.
             if timeout 2 bash -c \
-              "cat < /dev/null > /dev/tcp/symphony.machine/${EXPOSED_SYMPHONY_PORT}" \
+              "cat < /dev/null > /dev/tcp/symphony.machine/${SYMPHONY_SBI_PORT}" \
               2>/dev/null; then
-              echo "✅ Port ${EXPOSED_SYMPHONY_PORT} is listening (mTLS)"
+              echo "✅ Port ${SYMPHONY_SBI_PORT} is listening (mTLS)"
+              SBI_READY=true
               break
             fi
             echo "Waiting for the SBI mTLS port... ($i/30)"
             sleep 2
-            if [ $i -eq 30 ]; then
-              echo "❌ Port ${EXPOSED_SYMPHONY_PORT} never opened"
-              echo "--- Full container log ---"
-              docker logs symphony-api-container 2>&1 || true
-              echo "--- Lines mentioning port ${EXPOSED_SYMPHONY_PORT} / miaf / mtls / mis ---"
-              docker logs symphony-api-container 2>&1 | \
-                grep -iE "${EXPOSED_SYMPHONY_PORT}|miaf|mtls|mis[^s]|trust.?bundle|authoriz" || \
-                echo "(no matching lines)"
-              exit 1
-            fi
           done
+          if [ "$SBI_READY" != true ]; then
+            echo "::error::Port ${SYMPHONY_SBI_PORT} never opened"
+            echo "--- Full container log ---"
+            docker logs symphony-api-container 2>&1 || true
+            echo "--- Lines mentioning port ${SYMPHONY_SBI_PORT} / miaf / mtls / mis ---"
+            docker logs symphony-api-container 2>&1 | \
+              grep -iE "${SYMPHONY_SBI_PORT}|miaf|mtls|mis[^s]|trust.?bundle|authoriz" || \
+              echo "(no matching lines)"
+            exit 1
+          fi
 
           docker ps --filter "name=symphony-api-container" \
             --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 
       - name: Setup ORAS authentication
         run: |
+          set -euo pipefail
+          if [ -z "${REGISTRY_PASS}" ]; then
+            echo "::error::HARBOR_PASSWORD secret is empty (fork PRs cannot access repo secrets)"
+            exit 1
+          fi
+
           echo "📦 Creating isolated Docker config for ORAS..."
-          export DOCKER_CONFIG=$(mktemp -d)
+          DOCKER_CONFIG=$(mktemp -d)
+          export DOCKER_CONFIG
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
           echo "Using DOCKER_CONFIG=$DOCKER_CONFIG"
 
-          # Trust Harbor CA certificate first
           HARBOR_CERT="${SANDBOX_DIR}/scripts/harbor/certs/harbor.crt"
           if [ -f "$HARBOR_CERT" ]; then
             sudo cp "$HARBOR_CERT" /usr/local/share/ca-certificates/harbor.crt
             sudo update-ca-certificates
             echo "✅ Harbor CA certificate trusted"
           else
-            echo "⚠️ Harbor certificate not found at $HARBOR_CERT"
+            echo "::error::Harbor certificate not found at $HARBOR_CERT"
+            exit 1
           fi
-          # Login to Harbor with HTTPS
-          echo "${REGISTRY_PASS}" | oras login harbor.machine:${EXPOSED_HARBOR_PORT} \
+
+          echo "${REGISTRY_PASS}" | oras login "harbor.machine:${EXPOSED_HARBOR_PORT}" \
             -u "${REGISTRY_USER}" \
             --password-stdin
 
@@ -445,76 +506,69 @@ jobs:
 
       - name: Copy certs (Harbor+ MIS) to $HOME/certs
         run: |
-          Harbor_CERT="${SANDBOX_DIR}/scripts/harbor/certs/harbor.crt"
+          set -euo pipefail
+          HARBOR_CERT="${SANDBOX_DIR}/scripts/harbor/certs/harbor.crt"
           mkdir -p "$HOME/certs"
-          cp "$Harbor_CERT" "$HOME/certs/"
+          cp "$HARBOR_CERT" "$HOME/certs/"
           sudo cp "${MIS_CERTS_DIR}/https-ca.crt" "$HOME/certs/"
-          sudo chown -R $USER:$USER "$HOME/certs"
-          echo "✅ Harbor CA and MIS HTTPS CA copied to $HOME/certs/"
+          sudo cp "${MIS_CERTS_DIR}/trust-bundle.json" "$HOME/certs/"
+          sudo chown -R "$USER:$USER" "$HOME/certs"
+          echo "✅ Harbor CA, MIS HTTPS CA, and trust-bundle.json copied to $HOME/certs/"
           ls -la "$HOME/certs"
 
       - name: Upload app packages in parallel
         working-directory: scripts
-        env:
-          MAESTRO_CLI_PATH: /home/runner/symphony/cli
         run: |
-          echo "📤 Uploading packages in parallel..."
-          (
-            echo "📦 Uploading ${APP_PACKAGE_NAME_K3S}..."
-            sudo -E bash ./wfm-cli.sh upload-app-non-interactive "${APP_PACKAGE_NAME_K3S}"
-            for i in {1..10}; do
-              STATUS=$(sudo -E bash ./wfm-cli.sh list-packages 2>/dev/null \
-                | grep "${APP_PACKAGE_NAME_K3S}" \
-                | grep -o "ONBOARDED" || echo "")
-              if [ "$STATUS" = "ONBOARDED" ]; then
-                echo "✅ ${APP_PACKAGE_NAME_K3S} onboarded"
-                break
+          set -euo pipefail
+
+          upload_and_wait() {
+            local pkg="$1"
+            echo "📦 Uploading ${pkg}..."
+            sudo -E bash ./wfm-cli.sh upload-app-non-interactive "${pkg}"
+            for _ in {1..10}; do
+              local status
+              status=$(sudo -E bash ./wfm-cli.sh list-packages 2>/dev/null \
+                | grep "${pkg}" \
+                | grep -o "ONBOARDED" || true)
+              if [ "$status" = "ONBOARDED" ]; then
+                echo "✅ ${pkg} onboarded"
+                return 0
               fi
               sleep 2
             done
-          ) &
+            echo "::error::${pkg} never reached ONBOARDED"
+            sudo -E bash ./wfm-cli.sh list-packages 2>&1 || true
+            return 1
+          }
+
+          echo "📤 Uploading packages in parallel..."
+          upload_and_wait "${APP_PACKAGE_NAME_K3S}" &
           K3S_PKG_PID=$!
 
-          (
-            echo "📦 Uploading ${APP_PACKAGE_NAME_DOCKER}..."
-            sudo -E bash ./wfm-cli.sh upload-app-non-interactive "${APP_PACKAGE_NAME_DOCKER}"
-            for i in {1..10}; do
-              STATUS=$(sudo -E bash ./wfm-cli.sh list-packages 2>/dev/null \
-                | grep "${APP_PACKAGE_NAME_DOCKER}" \
-                | grep -o "ONBOARDED" || echo "")
-              if [ "$STATUS" = "ONBOARDED" ]; then
-                echo "✅ ${APP_PACKAGE_NAME_DOCKER} onboarded"
-                break
-              fi
-              sleep 2
-            done
-          ) &
+          upload_and_wait "${APP_PACKAGE_NAME_DOCKER}" &
           DOCKER_PKG_PID=$!
 
-          wait $K3S_PKG_PID    || { echo "❌ ${APP_PACKAGE_NAME_K3S} upload failed"; exit 1; }
-          wait $DOCKER_PKG_PID || { echo "❌ ${APP_PACKAGE_NAME_DOCKER} upload failed"; exit 1; }
+          wait "$K3S_PKG_PID"    || { echo "::error::${APP_PACKAGE_NAME_K3S} upload failed"; exit 1; }
+          wait "$DOCKER_PKG_PID" || { echo "::error::${APP_PACKAGE_NAME_DOCKER} upload failed"; exit 1; }
           echo "✅ All packages uploaded successfully"
 
       - name: List all packages and devices
         working-directory: scripts
-        env:
-          MAESTRO_CLI_PATH: /home/runner/symphony/cli
         run: |
+          set -euo pipefail
           echo "📋 Listing app packages..."
           sudo -E bash ./wfm-cli.sh list-packages
-          echo "========================================="
-          echo "📋 SYMPHONY API CONTAINER LOGS"
-          echo "========================================="
+          echo "::group::Symphony API Container Logs"
           docker logs symphony-api-container --tail=100 2>&1 || \
             echo "Could not retrieve Symphony logs"
+          echo "::endgroup::"
 
-      # ── Device agents: SVIDs + authorized.json replace the old RSA/ECDSA cert steps ──
+      # ── Device agents: SVIDs + authorized.json ──
       - name: WFM-Client - Setup
         working-directory: scripts
         run: |
           set -euo pipefail
 
-          # copies by hand for the k3s path.
           echo "📥 Staging helm-client SVID at \$HOME/certs/helm-identity"
           sudo mkdir -p "$HOME/certs/helm-identity"
           sudo cp \
@@ -529,70 +583,48 @@ jobs:
           CONFIG_DIR="${SANDBOX_DIR}/poc/device/agent/config"
 
           echo "🔍 Verifying validate_and_copy_certs populated config/helm-identity and config/mis"
-          sudo test -f "$CONFIG_DIR/helm-identity/payload-cert.pem" || {
-            echo "❌ Missing $CONFIG_DIR/helm-identity/payload-cert.pem"
-            exit 1
-          }
-          sudo test -f "$CONFIG_DIR/helm-identity/payload-key.pem" || {
-            echo "❌ Missing $CONFIG_DIR/helm-identity/payload-key.pem"
-            exit 1
-          }
-          sudo test -f "$CONFIG_DIR/mis/https-ca.crt" || {
-            echo "❌ Missing $CONFIG_DIR/mis/https-ca.crt"
-            exit 1
-          }
+          for f in \
+            "$CONFIG_DIR/helm-identity/payload-cert.pem" \
+            "$CONFIG_DIR/helm-identity/payload-key.pem" \
+            "$CONFIG_DIR/mis/https-ca.crt" \
+            "$CONFIG_DIR/mis/trust-bundle.json"; do
+            sudo test -f "$f" || {
+              echo "::error::Missing $f"
+              exit 1
+            }
+          done
 
-          echo "📝 Authorizing the WFM SPIFFE ID in $CONFIG_DIR/authorized.json"
-          echo "📥 Preparing authorized.json hostPath directory"
+          echo "📝 Authorizing the WFM SPIFFE ID in authorized.json"
           HELM_AUTHORIZED_DIR="$HOME/sandbox/helmchart/authorized"
           DC_AUTHORIZED_DIR="$HOME/sandbox/docker-compose/config"
-          DC_AUTHORIZED_FILE="$DC_AUTHORIZED_DIR/authorized.json"
           HELM_AUTHORIZED_FILE="$HELM_AUTHORIZED_DIR/authorized.json"
-          sudo mkdir -p "$HELM_AUTHORIZED_DIR"
-          sudo mkdir -p "$DC_AUTHORIZED_DIR"
-          # Same []string schema as Symphony's authorized-clients.json (confirmed via its
-          # unmarshal error) - a bare JSON array, not an object with a wrapper key.
+          DC_AUTHORIZED_FILE="$DC_AUTHORIZED_DIR/authorized.json"
+          sudo mkdir -p "$HELM_AUTHORIZED_DIR" "$DC_AUTHORIZED_DIR"
+
           echo "[]" | jq --arg w "${WFM_SPIFFE_ID}" '. + [$w] | unique' > /tmp/dev-authz.json
           sudo cp /tmp/dev-authz.json "$HELM_AUTHORIZED_FILE"
           sudo cp /tmp/dev-authz.json "$DC_AUTHORIZED_FILE"
+          rm -f /tmp/dev-authz.json
 
-          echo "📄 $HELM_AUTHORIZED_FILE:"
-          sudo cat "$HELM_AUTHORIZED_FILE"
+          sudo chmod 644 "$HELM_AUTHORIZED_FILE" "$DC_AUTHORIZED_FILE"
 
-          echo "📄 $DC_AUTHORIZED_FILE:"
-          sudo cat "$DC_AUTHORIZED_FILE"
-
-          sudo chmod 644 "$HELM_AUTHORIZED_FILE"
-          sudo chmod 644 "$DC_AUTHORIZED_FILE"
-
-          echo "✅ authorized.json prepared:"
-          sudo ls -la "$HELM_AUTHORIZED_DIR"
-          sudo ls -la "$DC_AUTHORIZED_DIR"
-
-          echo "🔍 Verifying authorized.json contents"
-          echo "JSON validation:"
-          sudo jq empty "$HELM_AUTHORIZED_FILE" \
-            && echo "✅ authorized.json is valid JSON" \
-            || {
-              echo "❌ authorized.json is invalid JSON"
+          for authz_file in "$HELM_AUTHORIZED_FILE" "$DC_AUTHORIZED_FILE"; do
+            echo "📄 $authz_file:"
+            sudo cat "$authz_file"
+            sudo jq empty "$authz_file" || {
+              echo "::error::$authz_file is invalid JSON"
               exit 1
             }
+            sudo jq -r '.[]' "$authz_file"
+          done
 
-          sudo jq empty "$DC_AUTHORIZED_FILE" \
-            && echo "✅ authorized.json is valid JSON" \
-            || {
-              echo "❌ authorized.json is invalid JSON"
-              exit 1
-            }
-
-          echo "Authorization entries:"
-          sudo jq -r '.[]' "$HELM_AUTHORIZED_FILE"
-          sudo jq -r '.[]' "$DC_AUTHORIZED_FILE"
-          sudo ls -la "$CONFIG_DIR" "$CONFIG_DIR/helm-identity" "$CONFIG_DIR/mis"
+          sudo ls -la "$HELM_AUTHORIZED_DIR" "$DC_AUTHORIZED_DIR" \
+            "$CONFIG_DIR" "$CONFIG_DIR/helm-identity" "$CONFIG_DIR/mis"
 
       - name: WFM-Client (Helm-capable device) - Start
         working-directory: scripts
         run: |
+          set -euo pipefail
           echo "========================================="
           echo "📋 PRE-START AUTHORIZATION CHECK"
           echo "========================================="
@@ -600,33 +632,18 @@ jobs:
           AUTHORIZED_DIR="$HOME/sandbox/helmchart/authorized"
           AUTHORIZED_FILE="$AUTHORIZED_DIR/authorized.json"
 
-          echo "Directory:"
           sudo ls -ld "$AUTHORIZED_DIR"
-
-          echo ""
-          echo "File:"
           sudo ls -l "$AUTHORIZED_FILE"
-
-          echo ""
-          echo "Resolved path:"
           realpath "$AUTHORIZED_FILE"
 
-          echo ""
-          echo "JSON validation:"
-          sudo jq empty "$AUTHORIZED_FILE" \
-            && echo "✅ Valid JSON" \
-            || {
-              echo "❌ Invalid JSON"
-              exit 1
-            }
+          sudo jq empty "$AUTHORIZED_FILE" || {
+            echo "::error::Invalid JSON in $AUTHORIZED_FILE"
+            exit 1
+          }
 
-          echo ""
           echo "Authorized SPIFFE IDs:"
           sudo jq -r '.[]' "$AUTHORIZED_FILE"
-
-          echo ""
-          echo "Expected WFM SPIFFE ID:"
-          echo "$WFM_SPIFFE_ID"
+          echo "Expected WFM SPIFFE ID: $WFM_SPIFFE_ID"
 
           sudo jq -e \
             --arg id "$WFM_SPIFFE_ID" \
@@ -634,23 +651,31 @@ jobs:
             "$AUTHORIZED_FILE" >/dev/null \
             && echo "✅ WFM SPIFFE ID found" \
             || {
-              echo "❌ WFM SPIFFE ID missing"
+              echo "::error::WFM SPIFFE ID missing in $AUTHORIZED_FILE"
               exit 1
             }
+
           sudo -E bash ./device-agent.sh k3s start-k3s
 
           echo "⏳ Waiting for WFM-Client pod to be ready..."
+          POD_READY=false
           for i in {1..30}; do
             if sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get pods \
               | grep workload-fleet-management-client \
               | grep -q "Running"; then
               echo "✅ WFM-Client pod is running"
+              POD_READY=true
               sleep 3
               break
             fi
             echo "Waiting for pod... ($i/30)"
             sleep 2
           done
+          if [ "$POD_READY" != true ]; then
+            echo "::error::WFM-Client K3s pod did not reach Running state"
+            sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get pods -A || true
+            exit 1
+          fi
 
       - name: WFM-Client (Compose-capable device) - Start
         working-directory: scripts
@@ -667,30 +692,37 @@ jobs:
             "${SVID_DIR}/x509svid-wfm-docker-client/payload-key.pem" \
             "$CONFIG_DIR/compose-identity/"
           sudo cp "${MIS_CERTS_DIR}/https-ca.crt" "$CONFIG_DIR/mis/"
+          sudo cp "${MIS_CERTS_DIR}/trust-bundle.json" "$CONFIG_DIR/mis/"
           # authorized.json (WFM SPIFFE ID) was written in the K3s setup step and is shared.
 
           sudo -E bash ./device-agent.sh docker start-docker
 
           echo "⏳ Waiting for WFM-Client container to be ready..."
+          DOCKER_READY=false
           for i in {1..30}; do
             if docker ps --format "{{.Names}}" | grep -q "^workload-fleet-management-client$"; then
               echo "✅ Docker WFM-Client container is running"
               docker ps --filter "name=workload-fleet-management-client" \
                 --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}\t{{.Image}}"
+              DOCKER_READY=true
               sleep 5
               break
             fi
             echo "Waiting for Docker container... ($i/30)"
             sleep 2
           done
+          if [ "$DOCKER_READY" != true ]; then
+            echo "::error::Docker WFM-Client container did not start"
+            docker logs workload-fleet-management-client --tail=50 2>&1 || true
+            exit 1
+          fi
 
       - name: Verify DNS resolution in WFM-Client pod
         run: |
+          set -euo pipefail
           K="sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl"
           echo "🔍 Verifying DNS resolution inside WFM-Client pod..."
 
-          # 1. Wait for the pod name to appear
-          echo "Locating workload-fleet-management-client pod..."
           POD_NAME=""
           for i in {1..30}; do
             POD_NAME=$($K get pods -n default --no-headers -o custom-columns=":metadata.name" \
@@ -702,25 +734,22 @@ jobs:
           done
 
           if [ -z "$POD_NAME" ]; then
-            echo "❌ Pod was not created!"
+            echo "::error::workload-fleet-management-client pod was not created"
             $K get pods -n default
             exit 1
           fi
 
-          # 2. Wait for pod to enter Ready condition
           echo "Waiting for pod/$POD_NAME to be Ready..."
           $K wait --for=condition=Ready "pod/$POD_NAME" -n default --timeout=60s
 
           echo "Target Pod: $POD_NAME"
 
-          # 3. Define all required endpoints
           MIS_HOST="${EXPOSED_MIS_HOST:-mis.margo.org}"
           SYMPHONY_HOST="${WFM_HOST:-symphony.machine}"
           HARBOR_HOST="${EXPOSED_HARBOR_HOST:-harbor.machine}"
 
           HOSTS_TO_TEST=("$HARBOR_HOST" "$MIS_HOST" "$SYMPHONY_HOST")
 
-          # 4. Verify resolution inside the pod
           for HOST in "${HOSTS_TO_TEST[@]}"; do
             echo ""
             echo "🔎 Testing DNS resolution for: $HOST ..."
@@ -743,7 +772,7 @@ jobs:
             done
 
             if [ "$RESOLVED" != true ]; then
-              echo "❌ Failed to resolve $HOST inside pod $POD_NAME after 60 seconds!"
+              echo "::error::Failed to resolve $HOST inside pod $POD_NAME after 60 seconds"
               echo "--- CoreDNS Logs ---"
               $K logs -n kube-system deployment/coredns --tail=40 || true
               exit 1
@@ -755,184 +784,125 @@ jobs:
 
       - name: Deploy to Both Devices in Parallel
         working-directory: scripts
-        env:
-          MAESTRO_CLI_PATH: /home/runner/symphony/cli
         run: |
+          set -euo pipefail
           echo "Deploying to both devices in parallel..."
           UUID_RE='^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'
           DEVICE_ID_RE='^[A-Za-z0-9._~-]+$'
+          K="sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl"
 
-          # ---------------- Deploy to K3s ----------------
-          (
-            echo "📋 Deploying to K3s..."
-            PACKAGE_RAW=$(sudo -E bash ./wfm-cli.sh \
-              get-package-id-by-name "${APP_PACKAGE_NAME_K3S}" 2>&1) || true
-            DEVICE_RAW=$(sudo -E bash ./wfm-cli.sh \
-              get-device-id-by-deployment-type "helm" 2>&1) || true
-            PACKAGE_ID=$(echo "$PACKAGE_RAW" | tail -n1 | tr -d '\r\n[:space:]')
-            DEVICE_ID=$(echo "$DEVICE_RAW" | tail -n1 | tr -d '\r\n[:space:]')
-
-            if [[ ! "$PACKAGE_ID" =~ $UUID_RE ]] || [[ ! "$DEVICE_ID" =~ $DEVICE_ID_RE ]]; then
-              echo "❌ K3s: ID lookup returned unusable values"
-              echo "--- Package Raw --- $PACKAGE_RAW"
-              echo "--- Device Raw  --- $DEVICE_RAW"
-              exit 1
+          print_agent_logs() {
+            local label="$1"
+            local lines="$2"
+            if [ "$label" = "K3s" ]; then
+              $K logs deployment/workload-fleet-management-client-deploy --tail="$lines" || true
+            else
+              docker logs workload-fleet-management-client --tail="$lines" || true
             fi
-            echo "🪪 K3s device ID: $DEVICE_ID"
-            echo "📦 K3s package ID: $PACKAGE_ID"
+          }
 
-            DEPLOY_OUTPUT=$(sudo -E bash ./wfm-cli.sh \
-              deploy-non-interactive "$PACKAGE_ID" "$DEVICE_ID" 2>&1) || {
-              echo "❌ K3s: deploy-non-interactive failed"
-              echo "$DEPLOY_OUTPUT"
-              exit 1
+          deploy_and_wait() {
+            local label="$1"
+            local pkg_name="$2"
+            local dev_type="$3"
+
+            echo "📋 Deploying to ${label}..."
+            local package_raw device_raw package_id device_id
+            package_raw=$(sudo -E bash ./wfm-cli.sh get-package-id-by-name "${pkg_name}" 2>&1) || true
+            device_raw=$(sudo -E bash ./wfm-cli.sh get-device-id-by-deployment-type "${dev_type}" 2>&1) || true
+            package_id=$(echo "$package_raw" | tail -n1 | tr -d '\r\n[:space:]')
+            device_id=$(echo "$device_raw" | tail -n1 | tr -d '\r\n[:space:]')
+
+            if [[ ! "$package_id" =~ $UUID_RE ]] || [[ ! "$device_id" =~ $DEVICE_ID_RE ]]; then
+              echo "::error::${label}: ID lookup returned unusable values"
+              echo "--- Package Raw --- $package_raw"
+              echo "--- Device Raw  --- $device_raw"
+              return 1
+            fi
+            echo "🪪 ${label} device ID: $device_id"
+            echo "📦 ${label} package ID: $package_id"
+
+            local deploy_output deployment_id
+            deploy_output=$(sudo -E bash ./wfm-cli.sh deploy-non-interactive "$package_id" "$device_id" 2>&1) || {
+              echo "::error::${label}: deploy-non-interactive failed"
+              echo "$deploy_output"
+              return 1
             }
-            DEPLOYMENT_ID=$(echo "$DEPLOY_OUTPUT" | grep -oP 'deploymentId \K[a-f0-9-]+' | head -1)
-            if [ -z "$DEPLOYMENT_ID" ]; then
-              echo "❌ K3s: deploy-non-interactive returned no deploymentId"
-              echo "$DEPLOY_OUTPUT"
-              exit 1
+            deployment_id=$(echo "$deploy_output" | grep -oP 'deploymentId \K[a-f0-9-]+' | head -1 || true)
+            if [ -z "$deployment_id" ]; then
+              echo "::error::${label}: deploy-non-interactive returned no deploymentId"
+              echo "$deploy_output"
+              return 1
             fi
-            echo "📦 K3s Deployment ID: $DEPLOYMENT_ID"
+            echo "📦 ${label} Deployment ID: $deployment_id"
 
-            K="sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl"
-            K3S_INSTALLED=""
+            local raw_deployments="" deployment_status=""
+            for attempt in {1..90}; do
+              raw_deployments=$(sudo -E bash ./wfm-cli.sh list-deployments 2>/dev/null || echo "")
+              deployment_status=$(echo "$raw_deployments" | grep "${deployment_id:0:10}" | \
+                awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $7); print $7}' || true)
+              echo "[$attempt/90] ${label} Deployment Status: ${deployment_status:-PENDING}"
 
-            # 90 attempts x 2s = 180s (3 minutes)
-            for ATTEMPT in {1..90}; do
-              RAW_DEPLOYMENTS=$(sudo -E bash ./wfm-cli.sh list-deployments 2>/dev/null || echo "")
-              DEPLOYMENT_STATUS=$(echo "$RAW_DEPLOYMENTS" | grep "${DEPLOYMENT_ID:0:10}" | \
-                awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $7); print $7}')
-              echo "[$ATTEMPT/90] K3s Deployment Status: ${DEPLOYMENT_STATUS:-PENDING}"
-
-              if [ "$DEPLOYMENT_STATUS" = "INSTALLED" ]; then
-                echo "✅ K3s deployment completed!"
-                K3S_INSTALLED="true"
-                break
-              elif [ "$DEPLOYMENT_STATUS" = "FAILED" ]; then
-                echo "❌ K3s deployment failed"
-                echo "--- K3s Agent Logs ---"
-                $K logs deployment/workload-fleet-management-client-deploy --tail=100 || true
-                exit 1
+              if [ "$deployment_status" = "INSTALLED" ]; then
+                echo "✅ ${label} deployment completed!"
+                return 0
+              elif [ "$deployment_status" = "FAILED" ]; then
+                echo "::error::${label} deployment failed"
+                echo "--- ${label} Agent Logs ---"
+                print_agent_logs "$label" 100
+                return 1
               fi
 
-              # Print live progress every 15 attempts (every 30s)
-              if (( ATTEMPT % 15 == 0 )); then
+              if [ "$label" = "K3s" ] && (( attempt % 15 == 0 )); then
                 echo "--- [Progress Check] K3s Pod Status & Events ---"
-                $K get pods -A
-                $K logs deployment/workload-fleet-management-client-deploy --tail=20 || true
+                $K get pods -A || true
+                print_agent_logs "$label" 20
               fi
 
               sleep 2
             done
 
-            if [ -z "$K3S_INSTALLED" ]; then
-              echo "❌ K3s deployment did not reach INSTALLED within 180s"
-              echo "--- Last Raw list-deployments ---"
-              echo "$RAW_DEPLOYMENTS"
-              echo "--- Full K3s Agent Logs ---"
-              $K logs deployment/workload-fleet-management-client-deploy --tail=100 || true
+            echo "::error::${label} deployment did not reach INSTALLED within 180s"
+            echo "--- Last Raw list-deployments ---"
+            echo "$raw_deployments"
+            echo "--- Full ${label} Agent Logs ---"
+            print_agent_logs "$label" 100
+            if [ "$label" = "K3s" ]; then
               echo "--- All K8s Pods ---"
-              $K get pods -A
-              exit 1
+              $K get pods -A || true
             fi
-          ) &
+            return 1
+          }
+
+          deploy_and_wait "K3s" "${APP_PACKAGE_NAME_K3S}" "helm" &
           K3S_DEPLOY_PID=$!
 
-          # ---------------- Deploy to Docker ----------------
-          (
-            echo "📋 Deploying to Docker..."
-            PACKAGE_RAW=$(sudo -E bash ./wfm-cli.sh \
-              get-package-id-by-name "${APP_PACKAGE_NAME_DOCKER}" 2>&1) || true
-            DEVICE_RAW=$(sudo -E bash ./wfm-cli.sh \
-              get-device-id-by-deployment-type "compose" 2>&1) || true
-            PACKAGE_ID=$(echo "$PACKAGE_RAW" | tail -n1 | tr -d '\r\n[:space:]')
-            DEVICE_ID=$(echo "$DEVICE_RAW" | tail -n1 | tr -d '\r\n[:space:]')
-
-            if [[ ! "$PACKAGE_ID" =~ $UUID_RE ]] || [[ ! "$DEVICE_ID" =~ $DEVICE_ID_RE ]]; then
-              echo "❌ Docker: ID lookup returned unusable values"
-              echo "--- Package Raw --- $PACKAGE_RAW"
-              echo "--- Device Raw  --- $DEVICE_RAW"
-              exit 1
-            fi
-            echo "🪪 Docker device ID: $DEVICE_ID"
-            echo "📦 Docker package ID: $PACKAGE_ID"
-
-            DEPLOY_OUTPUT=$(sudo -E bash ./wfm-cli.sh \
-              deploy-non-interactive "$PACKAGE_ID" "$DEVICE_ID" 2>&1) || {
-              echo "❌ Docker: deploy-non-interactive failed"
-              echo "$DEPLOY_OUTPUT"
-              exit 1
-            }
-            DEPLOYMENT_ID=$(echo "$DEPLOY_OUTPUT" | grep -oP 'deploymentId \K[a-f0-9-]+' | head -1)
-            if [ -z "$DEPLOYMENT_ID" ]; then
-              echo "❌ Docker: deploy-non-interactive returned no deploymentId"
-              echo "$DEPLOY_OUTPUT"
-              exit 1
-            fi
-            echo "📦 Docker Deployment ID: $DEPLOYMENT_ID"
-
-            DOCKER_INSTALLED=""
-            for ATTEMPT in {1..90}; do
-              RAW_DEPLOYMENTS=$(sudo -E bash ./wfm-cli.sh list-deployments 2>/dev/null || echo "")
-              DEPLOYMENT_STATUS=$(echo "$RAW_DEPLOYMENTS" | grep "${DEPLOYMENT_ID:0:10}" | \
-                awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $7); print $7}')
-              echo "[$ATTEMPT/90] Docker Deployment Status: ${DEPLOYMENT_STATUS:-PENDING}"
-
-              if [ "$DEPLOYMENT_STATUS" = "INSTALLED" ]; then
-                echo "✅ Docker deployment completed!"
-                DOCKER_INSTALLED="true"
-                break
-              elif [ "$DEPLOYMENT_STATUS" = "FAILED" ]; then
-                echo "❌ Docker deployment failed"
-                docker logs workload-fleet-management-client --tail=100 || true
-                exit 1
-              fi
-              sleep 2
-            done
-
-            if [ -z "$DOCKER_INSTALLED" ]; then
-              echo "❌ Docker deployment did not reach INSTALLED within 180s"
-              docker logs workload-fleet-management-client --tail=100 || true
-              exit 1
-            fi
-          ) &
+          deploy_and_wait "Docker" "${APP_PACKAGE_NAME_DOCKER}" "compose" &
           DOCKER_DEPLOY_PID=$!
 
-          wait $K3S_DEPLOY_PID    || exit 1
-          wait $DOCKER_DEPLOY_PID || exit 1
+          wait "$K3S_DEPLOY_PID"
+          wait "$DOCKER_DEPLOY_PID"
           echo "✅ Both deployments completed successfully!"
 
       - name: Final Deployment Status
         if: always()
         working-directory: scripts
-        env:
-          MAESTRO_CLI_PATH: /home/runner/symphony/cli
         run: |
-          echo ""
-          echo "========================================="
-          echo "📋 FINAL DEPLOYMENT STATUS"
-          echo "========================================="
+          echo "::group::Final Deployment Status"
           DEPLOYMENT_OUTPUT=$(sudo -E bash ./wfm-cli.sh list-all-non-interactive 2>&1) || true
           echo "$DEPLOYMENT_OUTPUT"
+          echo "::endgroup::"
 
-          echo ""
-          echo "========================================="
-          echo "📋 MIS CONTAINER LOGS"
-          echo "========================================="
+          echo "::group::MIS Container Logs"
           docker logs margo-identity-service --tail=100 2>&1 || echo "Could not retrieve MIS logs"
+          echo "::endgroup::"
 
-          echo ""
-          echo "========================================="
-          echo "📋 SYMPHONY API CONTAINER LOGS"
-          echo "========================================="
+          echo "::group::Symphony API Container Logs"
           docker logs symphony-api-container --tail=100 2>&1 || \
             echo "Could not retrieve Symphony logs"
+          echo "::endgroup::"
 
-          echo ""
-          echo "========================================="
-          echo "📋 K3S CLIENT LOGS"
-          echo "========================================="
+          echo "::group::K3s Client Logs"
           POD_NAME=$(sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml \
             kubectl get pods -o name 2>/dev/null \
             | grep workload-fleet-management-client | head -1 \
@@ -947,11 +917,9 @@ jobs:
             sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get pods -A 2>&1 || \
               echo "Could not list pods"
           fi
+          echo "::endgroup::"
 
-          echo ""
-          echo "========================================="
-          echo "📋 DOCKER CLIENT LOGS"
-          echo "========================================="
+          echo "::group::Docker Client Logs"
           if docker ps -a --format "{{.Names}}" | grep -q "^workload-fleet-management-client$"; then
             docker logs workload-fleet-management-client --tail=100 2>&1 || \
               echo "Could not retrieve Docker client logs"
@@ -960,11 +928,9 @@ jobs:
             docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}" 2>&1 || \
               echo "Could not list containers"
           fi
+          echo "::endgroup::"
 
-          echo ""
-          echo "========================================="
-          echo "📋 CONTAINER STATUS SUMMARY"
-          echo "========================================="
+          echo "::group::Container & Pod Status Summary"
           echo "MIS Container:"
           docker ps -a --filter "name=margo-identity-service" \
             --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" 2>&1 || \
@@ -981,54 +947,39 @@ jobs:
           echo "K3s Pods:"
           sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get pods -o wide 2>&1 || \
             echo "Could not get pod status"
+          echo "::endgroup::"
 
       - name: Cleanup - Delete App Packages
         if: always()
         working-directory: scripts
-        env:
-          MAESTRO_CLI_PATH: /home/runner/symphony/cli
         run: |
-          echo ""
           echo "========================================="
           echo "🗑️ CLEANING UP APP PACKAGES"
           echo "========================================="
 
-          echo "Getting K3s package ID..."
-          K3S_PACKAGE_ID=$(sudo -E bash ./wfm-cli.sh get-package-id-by-name \
-            "${APP_PACKAGE_NAME_K3S}" 2>/dev/null | tail -n1 || echo "")
-          if [ -n "$K3S_PACKAGE_ID" ] && [ "$K3S_PACKAGE_ID" != "null" ]; then
-            echo "Deleting K3s package: $K3S_PACKAGE_ID"
-            sudo -E bash ./wfm-cli.sh delete-package-non-interactive "$K3S_PACKAGE_ID" || \
-              echo "⚠️ Failed to delete K3s package"
-          else
-            echo "ℹ️ K3s package not found or already deleted"
-          fi
-
-          echo "Getting Docker package ID..."
-          DOCKER_PACKAGE_ID=$(sudo -E bash ./wfm-cli.sh get-package-id-by-name \
-            "${APP_PACKAGE_NAME_DOCKER}" 2>/dev/null | tail -n1 || echo "")
-          if [ -n "$DOCKER_PACKAGE_ID" ] && [ "$DOCKER_PACKAGE_ID" != "null" ]; then
-            echo "Deleting Docker package: $DOCKER_PACKAGE_ID"
-            sudo -E bash ./wfm-cli.sh delete-package-non-interactive "$DOCKER_PACKAGE_ID" || \
-              echo "⚠️ Failed to delete Docker package"
-          else
-            echo "ℹ️ Docker package not found or already deleted"
-          fi
+          for pkg_name in "${APP_PACKAGE_NAME_K3S}" "${APP_PACKAGE_NAME_DOCKER}"; do
+            echo "Getting package ID for ${pkg_name}..."
+            PKG_ID=$(sudo -E bash ./wfm-cli.sh get-package-id-by-name \
+              "${pkg_name}" 2>/dev/null | tail -n1 || echo "")
+            if [ -n "$PKG_ID" ] && [ "$PKG_ID" != "null" ]; then
+              echo "Deleting package ${pkg_name}: $PKG_ID"
+              sudo -E bash ./wfm-cli.sh delete-package-non-interactive "$PKG_ID" || \
+                echo "⚠️ Failed to delete package ${pkg_name}"
+            else
+              echo "ℹ️ ${pkg_name} not found or already deleted"
+            fi
+          done
 
           echo "✅ App packages cleanup completed"
 
       - name: Cleanup - Delete Deployment Instances
         if: always()
         working-directory: scripts
-        env:
-          MAESTRO_CLI_PATH: /home/runner/symphony/cli
         run: |
-          echo ""
           echo "========================================="
           echo "🗑️ CLEANING UP DEPLOYMENT INSTANCES"
           echo "========================================="
 
-          echo "Getting deployment IDs..."
           DEPLOYMENTS=$(sudo -E bash ./wfm-cli.sh list-deployments 2>/dev/null || echo "")
 
           if [ -n "$DEPLOYMENTS" ]; then
@@ -1072,7 +1023,7 @@ jobs:
                   echo "Attempt $ATTEMPT/30: $REMAINING deployment(s) still pending removal..."
                   sleep 2
 
-                  if [ $ATTEMPT -eq 30 ]; then
+                  if [ "$ATTEMPT" -eq 30 ]; then
                     echo "⚠️ Some deployments may still be pending after 60 seconds"
                     sudo -E bash ./wfm-cli.sh list-deployments 2>/dev/null || true
                   fi

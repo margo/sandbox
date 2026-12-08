@@ -1,7 +1,7 @@
 #!/bin/bash
 # Instance/deployment management for WFM CLI
 
-list_devices() {
+list_workload_targets() {
   echo "🖥️  Listing all WorkloadTargets from WFM..."
   if check_maestro_cli; then
     ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices || echo "❌ Failed to list WorkloadTargets"
@@ -10,7 +10,7 @@ list_devices() {
   read -p "Press Enter to continue..."
 }
 
-list_devices_non_interactive() {
+list_workload_targets_non_interactive() {
   echo "🖥️  Listing all WorkloadTargets from WFM..."
   if check_maestro_cli; then
     ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices || echo "❌ Failed to list WorkloadTargets"
@@ -227,7 +227,7 @@ deploy_instance_non_interactive() {
   fi
   
   echo "📦 Package: $package_id"
-  echo "🖥️  Device: $workload_target_id"
+  echo "🖥️  WorkloadTargetId: $workload_target_id"
   
   # Get app package details and extract metadata.name
   app_packages=$(${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list app-pkg -o json 2>/dev/null)
@@ -297,7 +297,7 @@ deploy_instance_non_interactive() {
   fi
   
   echo ""
-  echo "🚀 Deploying '$package_id' to device '$workload_target_id'..."
+  echo "🚀 Deploying '$package_id' to workloadTarget '$workload_target_id'..."
   if check_maestro_cli; then
     local deploy_output
     deploy_output=$(${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" apply -f "$deploy_file" 2>&1)

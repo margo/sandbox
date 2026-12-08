@@ -2,7 +2,7 @@
 
 # Setting Up the Code First Sandbox
 
-This guide is the entry point for setting up the Code First Sandbox. It covers the shared prerequisites and base configuration for all virtual machines (VMs). Component-specific steps are covered in the sections below.
+This guide is an entry point for setting up the Code First Sandbox. It covers the shared prerequisites and base configuration for all virtual machines (VMs). Component-specific steps are covered in the sections below.
 
 ## Contents
 
@@ -37,11 +37,11 @@ This guide is the entry point for setting up the Code First Sandbox. It covers t
 
 ## Overview
 
-The sandbox runs three components across three VMs:
+The sandbox runs these components along with observability stack across three VMs:
 
-- **Margo Identity Service (MIS)**: issues X.509-SVIDs and serves the Trust Bundle.
-- **Workload Fleet Manager (WFM)**: manages workloads and devices.
-- **Device Agent**: runs on device VMs and connects to WFM through a WFM Client.
+- **Margo Identity Service (MIS)** & **Workload Fleet Manager (WFM)**: MIS issues X.509-SVIDs and serves the Trust Bundle. WFM manages workloads and devices.
+- **Compose based WFM Client**: runs on device VM 1 and connects to WFM through a WFM Client.
+- **helm based WFM Client**: runs on device VM 2 and connects to WFM through a WFM Client.
 
 MIS and WFM run on the main VM. Each device VM runs one device type.
 
@@ -75,9 +75,9 @@ You need three VMs:
 
 | VM | Role | vCPU | Memory | Storage | Hosts |
 |----|------|------|--------|---------|-------|
-| **Main VM (WFM)** | Runs WFM and MIS | 8 | 16 GB | 100 GB | WFM, MIS |
-| **Device VM 1 (Helm-capable)** | Kubernetes-based device (K3s) | 4 | 4-8 GB | 50 GB | Device Agent (K3s) |
-| **Device VM 2 (Compose-capable)** | Docker-based device | 4 | 4-8 GB | 50 GB | Device Agent (Docker) |
+| **Main VM (WFM, MIS, Observability Stack)** | Runs Workload Fleet Manager, Margo Identity Service and Observability stack | 8 | 16 GB | 100 GB | WFM, MIS |
+| **Device VM 1 (Helm-capable device with WFM Client, OTEL collector)** | 	Runs Kubernetes-based device (k3s) with WFM client and OTEL Collector | 4 | 4-8 GB | 50 GB | Device Agent (K3s) |
+| **Device VM 2 (Compose-capable device with WFM Client, OTEL collector)** | Runs Docker-based device with WFM client and OTEL Collector | 4 | 4-8 GB | 50 GB | Device Agent (Docker) |
 
 > **Note:** MIS can run on a separate VM. The steps in this sandbox assume it runs on the main VM.
 

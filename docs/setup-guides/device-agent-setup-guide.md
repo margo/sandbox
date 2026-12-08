@@ -148,37 +148,7 @@ scp <user>@<IP of main VM>:$HOME/mis-deployment/certs/https-ca-trust-pin.txt $HO
 
 > **End of step 1.4.** All required trust material is in `$HOME/certs`.
 
-### 1.5 Generate Labels for the Device (Optional)
-
-   If you want device to inherit user-defined labels, first create the required labels using the provided helper script.
-
-   Run on **device VM**:
-
-   ```bash
-   cd $HOME/workspace/sandbox/scripts
-   sudo -E bash create-device-labels.sh
-   ```
-   and follow on screen instructions to create user defined labels. Prefixing with an organization domain is RECOMMENDED for supplier-specific labels.
-
-   Alternatively, if you have labels prepared & just want to use them without using above helper script, you can:
-   - Create a labels.json file in `$HOME/workspace/sandbox/`
-   - Paste your labels as a json object in labels.json, finally file should look like this: 
-      ```json
-      {
-        "northstarida.com/hypervisor": "hyper-v",
-        "northstarida.com/wasm.runtime": [
-            "wamr"
-        ],
-        "northstarida.com/wasm.package.format": [
-            ".wasm",
-            ".aot"
-        ],
-        "northstarida.com/os": "zephyr"
-      }
-      ```
-
-
-### 1.6 Install Pre-Requisites
+### 1.5 Install Pre-Requisites
 
 1. Go to the scripts folder:
    ```bash
@@ -192,9 +162,9 @@ scp <user>@<IP of main VM>:$HOME/mis-deployment/certs/https-ca-trust-pin.txt $HO
 
 > ⚠️ If the script says `🚨 User added to group 'docker'! You need to restart the installation from a new bash session.`, then open a new bash session and run option 1 again.
 
-> **End of step 1.6.** Pre-requisites are installed.
+> **End of step 1.5.** Pre-requisites are installed.
 
-### 1.7 Start the Device Agent
+### 1.6 Start the Device Agent
 
 From the Device Agent menu, select the option for your device type:
 
@@ -203,16 +173,16 @@ From the Device Agent menu, select the option for your device type:
 
 The script checks the identity files and trust material before it starts. If it reports a missing file, return to Section 1.3 or 1.4.
 
-> **End of step 1.7.** The Device Agent is running.
+> **End of step 1.6.** The Device Agent is running.
 
-### 1.8 Verify the Device Agent
+### 1.7 Verify the Device Agent
 
 1. From the Device Agent menu, select **7) WFM-Client-Status** to check that the Device Agent is running.
 2. Review the logs. The Device Agent should report that it connected to WFM through the WFM Client. Press `Ctrl+C` to exit the log view.
 
-> **End of step 1.8.** The Device Agent is verified.
+> **End of step 1.7.** The Device Agent is verified.
 
-### 1.9 Add Monitoring (Observability)
+### 1.8 Add Monitoring (Observability)
 
 From the Device Agent menu, select **8) OTEL-collector-promtail-installation**. This option installs the OTEL Collector and Promtail on the device VM.
 
@@ -224,7 +194,7 @@ The observability stack pushes data to the following ports on the main VM:
 | Prometheus | 30909 |
 | Loki | 32100 |
 
-> **End of step 1.9.** Monitoring is configured.
+> **End of step 1.8.** Monitoring is configured.
 
 > **End of Section 1.** The Device Agent installation is complete. Follow same guide to install for compose-client OR helm-client.
 >

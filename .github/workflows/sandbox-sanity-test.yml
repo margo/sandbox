@@ -313,7 +313,7 @@ jobs:
           echo "⏳ Waiting for MIS HTTPS server on port ${EXPOSED_MIS_PORT}..."
           DISCOVERY_READY=false
           for i in {1..40}; do
-            if curl -sSf --cacert "${MIS_CERTS_DIR}/https-ca.crt" \
+            if sudo curl -sSf --cacert "${MIS_CERTS_DIR}/https-ca.crt" \
               "${MIS_DISCOVERY_URL}" >/dev/null 2>&1; then
               echo "✅ MIS discovery endpoint is serving"
               DISCOVERY_READY=true
@@ -325,6 +325,7 @@ jobs:
 
           if [ "$DISCOVERY_READY" != true ]; then
             echo "::error::MIS discovery endpoint did not become ready in time"
+            sudo curl -v --cacert "${MIS_CERTS_DIR}/https-ca.crt" "${MIS_DISCOVERY_URL}" 2>&1 || true
             docker logs margo-identity-service --tail=50 || true
             exit 1
           fi
@@ -338,7 +339,7 @@ jobs:
           sudo jq empty "${MIS_CERTS_DIR}/trust-bundle.json"
 
           echo "Trust bundle response:"
-          curl -sS --cacert "${MIS_CERTS_DIR}/https-ca.crt" -H "Accept: application/json" \
+          sudo curl -sS --cacert "${MIS_CERTS_DIR}/https-ca.crt" -H "Accept: application/json" \
             "${MIS_TRUSTBUNDLE_URI}" | head -c 500 || true
           echo ""
           docker ps --filter "name=margo-identity-service" \

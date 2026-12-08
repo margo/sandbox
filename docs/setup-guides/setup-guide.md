@@ -22,10 +22,10 @@ This guide is an entry point for setting up the Code First Sandbox. It covers th
   - [Choose Your WFM](#choose-your-wfm)
   - [Install the Sandbox WFM (Symphony)](#install-the-sandbox-wfm-symphony)
   - [Bring Your Own WFM](#bring-your-own-wfm)
-- [Step 5: Device Agent](#step-5-device-agent)
-  - [Choose Your Device Agent](#choose-your-device-agent)
-  - [Install the Sandbox Device Agent](#install-the-sandbox-device-agent)
-  - [Bring Your Own Device Agent](#bring-your-own-device-agent)
+- [Step 5: WFM Client](#step-5-wfm-client)
+  - [Choose Your WFM Client](#choose-your-wfm-client)
+  - [Install the Sandbox WFM Client](#install-the-sandbox-wfm-client)
+  - [Bring Your Own WFM Client](#bring-your-own-wfm-client)
 - [Operation](#operation)
 - [Cleanup](#cleanup)
 - [Troubleshooting](#troubleshooting)
@@ -40,12 +40,12 @@ This guide is an entry point for setting up the Code First Sandbox. It covers th
 The sandbox runs these components along with observability stack across three VMs:
 
 - **Margo Identity Service (MIS)** & **Workload Fleet Manager (WFM)**: MIS issues X.509-SVIDs and serves the Trust Bundle. WFM manages workloads and devices.
-- **Compose based WFM Client**: runs on device VM 1 and connects to WFM through a WFM Client.
-- **helm based WFM Client**: runs on device VM 2 and connects to WFM through a WFM Client.
+- **Compose based WFM Client**: runs on device VM 1 and connects to WFM.
+- **helm based WFM Client**: runs on device VM 2 and connects to WFM.
 
 MIS and WFM run on the main VM. Each device VM runs one device type.
 
-> **Bring your own component:** Each component section can be followed on its own. If you already run your own MIS, WFM, or Device Agent, you only need the section for the component you are replacing, plus the shared steps in this guide.
+> **Bring your own component:** Each component section can be followed on its own. If you already run your own MIS, WFM, or WFM Client, you only need the section for the component you are replacing, plus the shared steps in this guide.
 
 ## Prerequisites
 
@@ -76,8 +76,8 @@ You need three VMs:
 | VM | Role | vCPU | Memory | Storage | Hosts |
 |----|------|------|--------|---------|-------|
 | **Main VM (WFM, MIS, Observability Stack)** | Runs Workload Fleet Manager, Margo Identity Service and Observability stack | 8 | 16 GB | 100 GB | WFM, MIS |
-| **Device VM 1 (Helm-capable device with WFM Client, OTEL collector)** | 	Runs Kubernetes-based device (k3s) with WFM client and OTEL Collector | 4 | 4-8 GB | 50 GB | Device Agent (K3s) |
-| **Device VM 2 (Compose-capable device with WFM Client, OTEL collector)** | Runs Docker-based device with WFM client and OTEL Collector | 4 | 4-8 GB | 50 GB | Device Agent (Docker) |
+| **Device VM 1 (Helm-capable device with WFM Client, OTEL collector)** | 	Runs Kubernetes-based device (k3s) with WFM Client and OTEL Collector | 4 | 4-8 GB | 50 GB | WFM Client (K3s) |
+| **Device VM 2 (Compose-capable device with WFM Client, OTEL collector)** | Runs Docker-based device with WFM Client and OTEL Collector | 4 | 4-8 GB | 50 GB | WFM Client (Docker) |
 
 > **Note:** MIS can run on a separate VM. The steps in this sandbox assume it runs on the main VM.
 
@@ -148,7 +148,7 @@ The Margo Identity Service (MIS) issues the X.509-SVIDs for WFM and WFM Client, 
 
 MIS is required. Choose one of the following options:
 
-- **Use the sandbox MIS:** Follow the [Install the Sandbox MIS](#install-the-sandbox-mis) subsection below, then follow the [Margo Identity Service (MIS) guide](./mis-setup-guide.md) (Section 1: MIS Installation). Return to this guide to set up WFM and the Device Agent.
+- **Use the sandbox MIS:** Follow the [Install the Sandbox MIS](#install-the-sandbox-mis) subsection below, then follow the [Margo Identity Service (MIS) guide](./mis-setup-guide.md) (Section 1: MIS Installation). Return to this guide to set up WFM and the WFM Client.
 - **Bring your own MIS:** Follow the [Bring Your Own MIS](#bring-your-own-mis) subsection below. Skip the sandbox MIS steps.
 
 
@@ -157,9 +157,9 @@ MIS is required. Choose one of the following options:
 To use the sandbox MIS, complete the following two stages of the [Margo Identity Service (MIS) guide](./mis-setup-guide.md):
 
 1. **Installation (Section 1):** Covers prerequisites, PKI setup, and MIS installation.
-2. **Obtain Static Trust Bundle (Section 2.1):** Saves the Trust Bundle to disk as `$HOME/mis-deployment/certs/trust-bundle.json`. WFM as well as Device Agent needs this file for its static trust bundle.
+2. **Obtain Static Trust Bundle (Section 2.1):** Saves the Trust Bundle to disk as `$HOME/mis-deployment/certs/trust-bundle.json`. WFM as well as the WFM Client needs this file for its static trust bundle.
 
-When both stages are complete, return to this guide to continue with WFM and the Device Agent Installation.
+When both stages are complete, return to this guide to continue with WFM and the WFM Client installation.
 
 ### Bring Your Own MIS
 
@@ -188,7 +188,7 @@ WFM is required. Choose one of the following options:
 
 ### Install the Sandbox WFM (Symphony)
 
-To use the sandbox WFM, follow the **Installation** section of the [Workload Fleet Manager (WFM) guide](./wfm-setup-guide.md). That guide covers prerequisites, SVID placement, WFM Client authorization, and WFM startup. When it is complete, return to this guide to continue with the Device Agent. 
+To use the sandbox WFM, follow the **Installation** section of the [Workload Fleet Manager (WFM) guide](./wfm-setup-guide.md). That guide covers prerequisites, SVID placement, WFM Client authorization, and WFM startup. When it is complete, return to this guide to continue with the WFM Client. 
 
 ### Bring Your Own WFM
 
@@ -204,34 +204,34 @@ If you are a WFM vendor and want to test your WFM with the sandbox, your WFM mus
 Your WFM replaces the sandbox WFM. Use the sandbox MIS for the artifacts. Confirm that WFM Clients can reach your WFM's Margo Management Interface at the address configured in `device-agent.env`.
 
 
-## Step 5: Device Agent
+## Step 5: WFM Client
 
-The Device Agent runs on the device VMs and connects to WFM through a WFM Client. You can use the sandbox Device Agent, or bring your own.
+The WFM Client runs on the device VMs and connects to WFM. You can use the sandbox WFM Client, or bring your own.
 
-### Choose Your Device Agent
+### Choose Your WFM Client
 
-The Device Agent is required on each device VM. Choose one of the following options:
+The WFM Client is required on each device VM. Choose one of the following options:
 
-- **Use the sandbox Device Agent:** Follow the [Install the Sandbox Device Agent](#install-the-sandbox-device-agent) subsection below.
-- **Bring your own Device Agent:** Follow the [Bring Your Own Device Agent](#bring-your-own-device-agent) subsection below. Skip the sandbox Device Agent steps.
+- **Use the sandbox WFM Client:** Follow the [Install the Sandbox WFM Client](#install-the-sandbox-wfm-client) subsection below.
+- **Bring your own WFM Client:** Follow the [Bring Your Own WFM Client](#bring-your-own-wfm-client) subsection below. Skip the sandbox WFM Client steps.
 
-### Install the Sandbox Device Agent
+### Install the Sandbox WFM Client
 
-To use the sandbox Device Agent, follow the **Installation** section of the [Device Agent guide](./device-agent-setup-guide.md). That guide covers the security file copy, runtime prerequisites for K3s (Device VM 1) and Docker (Device VM 2), WFM authorization, and Device Agent startup. When it is complete, return to this guide to continue with Operation.
+To use the sandbox WFM Client, follow the **Installation** section of the [WFM Client guide](./device-agent-setup-guide.md). That guide covers the security file copy, runtime prerequisites for K3s (Device VM 1) and Docker (Device VM 2), WFM authorization, and WFM Client startup. When it is complete, return to this guide to continue with Operation.
  
 
-### Bring Your Own Device Agent
+### Bring Your Own WFM Client
 
-If you are a WFM Client or device vendor and want to test your device with the sandbox, your Device Agent must:
+If you are a WFM Client or device vendor and want to test your device with the sandbox, your WFM Client must:
 
 1. **Consume the MIS artifacts** from the [MIS section](#step-3-margo-identity-service-mis):
    - **Discovery URL** (optional), or **Trust Bundle URI** (optional).
    - **Initial trust anchors**: the HTTPS root CA, or the SPKI trust pins if MIS is reached by IP address.
    - **A valid SVID identity**: a certificate and private key in PEM format.
    - **A valid static trust bundle**: a JWK Set Trust Bundle is required. It acts as a static operator fallback even when MIS HTTPS endpoints are not reachable.
-2. **Consume the Margo Management Interface** exposed by WFM. Configure the WFM endpoint in the Device Agent's environment settings.
+2. **Consume the Margo Management Interface** exposed by WFM. Configure the WFM endpoint in the WFM Client's environment settings.
 
-Your Device Agent replaces the sandbox Device Agent. Use the sandbox WFM as the management endpoint.
+Your WFM Client replaces the sandbox WFM Client. Use the sandbox WFM as the management endpoint.
 
 ## Operation
 
@@ -245,13 +245,13 @@ For renewing, reissuing, or revoking SVIDs, see the [Identity Lifecycle](./ident
 
 ## Cleanup
 
-Run the cleanup steps in reverse order: Device Agent, then WFM, then MIS. Complete each step on the VM listed before you move to the next one.
+Run the cleanup steps in reverse order: WFM Client, then WFM, then MIS. Complete each step on the VM listed before you move to the next one.
 
-1. **Clean up the Device Agent** on each device VM. Follow the same steps for both the Compose-capable device and the Helm-capable device:
-   1. On the device VM, follow the [Device Agent Cleanup](./device-agent-setup-guide.md#section-2-cleanup) section of the [Device Agent guide](./device-agent-setup-guide.md).
+1. **Clean up the WFM Client** on each device VM. Follow the same steps for both the Compose-capable device and the Helm-capable device:
+   1. On the device VM, follow the [WFM Client Cleanup](./device-agent-setup-guide.md#section-2-cleanup) section of the [WFM Client guide](./device-agent-setup-guide.md).
    2. Optional: remove the device identity and trust material as described in [Remove the Device Identity and Trust Material](./device-agent-setup-guide.md#22-remove-the-device-identity-and-trust-material-manual-optional).
 
-   > **End of step 1.** The Device Agent is removed from all device VMs.
+   > **End of step 1.** The WFM Client is removed from all device VMs.
 
 2. **Clean up WFM** on the main VM:
    1. Follow the [WFM Cleanup](./wfm-setup-guide.md#section-3-cleanup) section of the [WFM guide](./wfm-setup-guide.md). Run the steps in order: stop Symphony, uninstall the observability stack, then uninstall the WFM prerequisites.

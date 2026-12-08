@@ -12,9 +12,9 @@ This is a pragmatic interim interface, not a claim that Unix sockets are the eve
 
 ## Disabling HTTP Keep-Alive Connections
 
-The MIAF model assigns each peer that verifies another peer the role of a verifier, and expects the verifier to apply its local authorization policy. In the sandbox, the WFM can apply its device-client authorization policy in server-side middleware, so it can evaluate that policy for incoming requests. The WFM client has a different constraint: it validates the WFM server's SPIFFE ID against the WFM identity it is paired with, using the peer certificate presented during TLS negotiation.
+The MIAF model assigns each peer that verifies another peer the role of a verifier, and expects the verifier to apply its local authorization policy. In the sandbox, the WFM can apply its WFM Client authorization policy in server-side middleware, so it can evaluate that policy for incoming requests. The WFM Client has a different constraint: it validates the WFM server's SPIFFE ID against the WFM identity it is paired with, using the peer certificate presented during TLS negotiation.
 
-Each WFM client is paired with one WFM at any time. The pairing is encoded in the WFM client's SPIFFE ID. Changing the paired WFM requires new SVIDs issued for the new WFM, along with updated configuration such as the WFM endpoint.
+Each WFM Client is paired with one WFM at any time. The pairing is encoded in the WFM Client's SPIFFE ID. Changing the paired WFM requires new SVIDs issued for the new WFM, along with updated configuration such as the WFM endpoint.
 
 TLS peer certificates are associated with a connection, not with each HTTP request. When an HTTP client reuses a keep-alive connection, subsequent requests do not perform a new TLS handshake and do not receive a newly presented peer certificate. That can delay when a client observes a changed server identity, particularly if the WFM endpoint or the WFM's SVID changes during the client's lifetime. Retaining a connection indefinitely is therefore not a good basis for verifying the paired WFM's current identity.
 
@@ -22,9 +22,9 @@ The sandbox disables keep-alive reuse so that each request establishes a new con
 
 ## Verifying the Paired WFM Identity During TLS Handshake
 
-For a WFM client verifying a WFM server, the sandbox performs the identity check as part of TLS peer verification. The client receives the server's certificate during the TLS handshake, so it can validate the SVID and compare the server's SPIFFE ID against the paired WFM identity before allowing the connection to be used for application requests.
+For a WFM Client verifying a WFM server, the sandbox performs the identity check as part of TLS peer verification. The client receives the server's certificate during the TLS handshake, so it can validate the SVID and compare the server's SPIFFE ID against the paired WFM identity before allowing the connection to be used for application requests.
 
-The WFM client's SPIFFE ID has the form `spiffe://<trustdomain>/margo/wfm/<wfm-id>/client/<wfm-client-id>`. The prefix `spiffe://<trustdomain>/margo/wfm/<wfm-id>` identifies the paired WFM. The server's SPIFFE ID, taken from the peer certificate, must exactly match this prefix, including the trust domain. If the match fails, the TLS handshake fails and the client sends no application traffic.
+The WFM Client's SPIFFE ID has the form `spiffe://<trustdomain>/margo/wfm/<wfm-id>/client/<wfm-client-id>`. The prefix `spiffe://<trustdomain>/margo/wfm/<wfm-id>` identifies the paired WFM. The server's SPIFFE ID, taken from the peer certificate, must exactly match this prefix, including the trust domain. If the match fails, the TLS handshake fails and the client sends no application traffic.
 
 This placement is deliberate. Server-side request middleware can inspect a verified client identity on each request, but a client making requests does not have an equivalent per-request middleware point at which a newly presented server certificate is available: the certificate is presented when the connection is established. With keep-alive reuse, later requests also have no new handshake at which to check a changed server identity. Because the paired WFM is encoded in the client's own SPIFFE ID, the check is made against the identity the client expects for that connection rather than implicitly trusting a previously established connection.
 

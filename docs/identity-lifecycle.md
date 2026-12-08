@@ -11,7 +11,7 @@ The specification defines five lifecycle phases. The table shows how the sandbox
 | Lifecycle phase or operation | Sandbox support | Notes |
 |---|---|---|
 | Enrollment | Supported (operator-driven) | Enrolled and Installed modes. See [Enrollment](#enrollment). |
-| Active | Supported | mTLS between WFM and device agents, with allowlist checks on each request. |
+| Active | Supported | mTLS between WFM and WFM Clients, with allowlist checks on each request. |
 | Renewal | Supported (manual) | Uses the existing SPIFFE ID. Requires a service restart. See [Renewal](#renewal). |
 | Revocation | Partially supported | Allowlist removal and trust bundle reset. No certificate-level revocation. See [Revocation](#revocation). |
 | Re-issuance | Supported (manual) | Separate from renewal. Fresh SPIFFE ID recommended. See [Re-issuance](#re-issuance). |
@@ -69,7 +69,7 @@ For the operational steps for each mode, see [Generate an X.509 SVID](./setup-gu
 
 ### Enrollment in the Setup Scripts
 
-Enrollment for WFM is covered by [Obtain the WFM Identity](./setup-guides/wfm-setup-guide.md#13-obtain-the-wfm-identity) and WFM Client principals is covered by [Obtain the Device Agent Identity](./setup-guides/device-agent-setup-guide.md#13-obtain-the-device-agent-identity). No additional enrollment steps are needed unless you add a new principal.
+Enrollment for WFM is covered by [Obtain the WFM Identity](./setup-guides/wfm-setup-guide.md#13-obtain-the-wfm-identity) and WFM Client principals is covered by [Obtain the WFM Client Identity](./setup-guides/device-agent-setup-guide.md#13-obtain-the-wfm-client-identity). No additional enrollment steps are needed unless you add a new principal.
 
 ## Renewal
 
@@ -117,7 +117,7 @@ sudo docker logs -f symphony-api-container
 
 > **Note:** If you change the `<wfm-id>`, you must regenerate the WFM Client SVIDs as well. WFM Client identities are paired to a specific WFM, and earlier identities no longer work after the change.
 
-### Renewing the Compose-Capable Device Agent Identity
+### Renewing the Compose-Capable WFM Client Identity
 
 On the WFM VM, generate the SVID for the compose-capable WFM Client (`<compose-client-id>`).
 
@@ -132,7 +132,7 @@ scp username@WFM-VM-IP:~/workspace/sandbox/scripts/x509svid-<compose-client-id>/
     $HOME/sandbox/docker-compose/config/identity/payload-key.pem
 ```
 
-Restart the device agent on the Compose-Capable Device VM:
+Restart the WFM Client on the Compose-Capable Device VM:
 
 ```bash
 cd $HOME/workspace/sandbox/scripts
@@ -148,7 +148,7 @@ Verify the reconnection:
 sudo docker logs -f workload-fleet-management-client
 ```
 
-### Renewing the Helm-Capable Device Agent Identity
+### Renewing the Helm-Capable WFM Client Identity
 
 On the WFM VM, generate the SVID for the helm-capable WFM Client (`<helm-client-id>`).
 
@@ -163,7 +163,7 @@ scp username@WFM-VM-IP:~/workspace/sandbox/scripts/x509svid-<helm-client-id>/pay
     $HOME/sandbox/helmchart/config/helm-identity/payload-key.pem
 ```
 
-Restart the device agent on the Helm-Capable Device VM:
+Restart the WFM Client on the Helm-Capable Device VM:
 
 ```bash
 cd $HOME/workspace/sandbox/scripts
@@ -189,7 +189,7 @@ Re-issuance gives an SVID to a replacement principal, for example after a device
 
 1. Choose a fresh SPIFFE ID for the replacement principal. Reuse the original SPIFFE ID only when the retired principal's private key is known to be destroyed, or when the overlap with the old SVID is acceptable.
 2. Enroll the replacement principal with option 6 in `mis.sh`, as described in [Enrollment](#enrollment).
-3. Add the new WFM Client SPIFFE ID to the WFM allowlist. WFM Clients have no allowlist of their own. The replacement device agent's SPIFFE ID must contain the ID of the WFM it will connect to.
+3. Add the new WFM Client SPIFFE ID to the WFM allowlist. WFM Clients have no allowlist of their own. The replacement WFM Client's SPIFFE ID must contain the ID of the WFM it will connect to.
 4. Install the new identity on the replacement principal and start it.
 5. Remove the retired principal's SPIFFE ID from the WFM allowlist, as described in [Revocation](#revocation).
 
@@ -209,7 +209,7 @@ The sandbox does not provide certificate-level revocation. Revocation withdraws 
 
 The WFM maintains an allowlist of the SPIFFE IDs of WFM Clients it accepts. Removing a SPIFFE ID stops communication with that WFM Client. Adding a SPIFFE ID enables communication.
 
-To remove a device agent's access, run on the WFM VM:
+To remove a WFM Client's access, run on the WFM VM:
 
 ```bash
 cd $HOME/workspace/sandbox/scripts
@@ -225,11 +225,11 @@ The WFM watches the allowlist file and applies changes to subsequent requests. K
 
 > **Specification:** "Allowlist removal takes effect promptly only where the verifier re-evaluates its authorization policy per request... a long-lived mTLS connection can keep the affected peer authenticated until the connection is re-established."
 
-### WFM Client Binding (Device-Agent Side)
+### WFM Client Binding
 
-WFM Clients (device agents) do not use an allowlist. A WFM Client connects to only one WFM at a time. The WFM's SPIFFE ID is part of the WFM Client's own SPIFFE ID, in the format `spiffe://<trust-domain>/margo/wfm/<wfm-id>/client/<wfm-client-id>`. The device agent derives its WFM from its own SPIFFE ID.
+WFM Clients do not use an allowlist. A WFM Client connects to only one WFM at a time. The WFM's SPIFFE ID is part of the WFM Client's own SPIFFE ID, in the format `spiffe://<trust-domain>/margo/wfm/<wfm-id>/client/<wfm-client-id>`. The WFM Client derives its WFM from its own SPIFFE ID.
 
-To change which WFM a device agent connects to, generate a new SVID for a WFM Client SPIFFE ID that contains the target WFM ID, then install it as described in [Re-issuance](#re-issuance). Removing the device agent's access requires removing its SPIFFE ID from the WFM allowlist, as described in [Allowlist Removal (WFM Side)](#allowlist-removal-wfm-side).
+To change which WFM a WFM Client connects to, generate a new SVID for a WFM Client SPIFFE ID that contains the target WFM ID, then install it as described in [Re-issuance](#re-issuance). Removing the WFM Client's access requires removing its SPIFFE ID from the WFM allowlist, as described in [Allowlist Removal (WFM Side)](#allowlist-removal-wfm-side).
 
 ### Trust Bundle Reset
 
@@ -268,7 +268,7 @@ After the restart, all existing SVIDs chain to the old Root CA and are no longer
 
 1. Generate new SVIDs for the WFM and all WFM Clients with option 6 in `mis.sh`.
 2. Place the new identity files in the correct identity directories, as described in [Renewal](#renewal).
-3. Restart each service (WFM and device agents).
+3. Restart each service (WFM and WFM Clients).
 4. Verify that each principal reconnects and that the updated trust bundle has propagated.
 
 ### Root CA Hot Reload
@@ -283,7 +283,7 @@ Revocation and allowlist changes take effect on new requests, not on established
 
 > **Specification:** "In either case a long-lived mTLS connection can keep the affected peer authenticated until the connection is re-established (see session lifetime and re-validation)."
 
-The sandbox disables keep-alive connections between the device agent and the WFM. Each request opens a new connection, so the WFM allowlist is checked on every request.
+The sandbox disables keep-alive connections between the WFM Client and the WFM. Each request opens a new connection, so the WFM allowlist is checked on every request.
 
 ## Operational Limitations
 

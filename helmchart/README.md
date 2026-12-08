@@ -37,7 +37,7 @@ The MIAF-related entries in `config/config.yaml` require:
 - `trust-bundle.json`: a static JWK set SPIFFE trust bundle for Operator fallback authentication, mounted as `/config/mis/trust-bundle.json`.
 - `config/capabilities.json`: the device capabilities file referenced by `capabilities.readFromFile` and mounted as `/config/capabilities.json`.
 
-> **Authorization:** The device agent is authorized to connect to the WFM whose ID is present in its own SPIFFE ID, which is contained in the SVID certificate.
+> **Authorization:** The WFM Client is authorized to connect to the WFM whose ID is present in its own SPIFFE ID, which is contained in the SVID certificate.
 
 The chart also requires `harbor.crt` for the Harbor CA mount at `/usr/local/share/ca-certificates/harbor.crt`. The configured MIS endpoint must be reachable from the pod.
 
@@ -98,4 +98,4 @@ helm template workload-fleet-management-client . --namespace default
 helm uninstall workload-fleet-management-client --namespace default
 ```
 
-The generated PVC is retained by the chart's resource policy. Delete it separately only when its stored device-agent state is no longer needed.
+The generated PVC is retained by the chart's resource policy. Delete it separately only when its stored WFM Client state is no longer needed.

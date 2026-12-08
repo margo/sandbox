@@ -1,8 +1,8 @@
-# 🚀 Device Agent - Binary Getting Started Guide
+# 🚀 Workload Fleet Management Client - Binary Getting Started Guide
 
 This guide explains how to setup, configure, and run the `device-agent` binary.
 
-The `device-agent` is responsible for managing and executing workloads on a device. It applies configurations and runs workloads based on the provided setup.
+The WFM Client (`device-agent` binary) is responsible for managing and executing workloads on a device. It applies configurations and runs workloads based on the provided setup.
 
 ---
 
@@ -27,13 +27,13 @@ Ensure the following before proceeding:
 
 For MIS startup instructions, see [MIS Setup Guide](./setup-guides/mis-setup-guide.md) for the sandbox deployment or [Run locally](../mis/README.md#run-locally) for the MIS binary.
 
-👉 Note: Device-agent is not strictly dependent on the observability stack, but skipping it may result in non-compliance with Margo device requirements.
+👉 Note: The WFM Client is not strictly dependent on the observability stack, but skipping it may result in non-compliance with Margo device requirements.
 
 ---
 
 ## 📌 Minimum Requirements
 
-The device-agent is lightweight and can run on low-resource systems.
+The WFM Client is lightweight and can run on low-resource systems.
 
 Approximate runtime footprint:
 
@@ -41,7 +41,7 @@ Approximate runtime footprint:
 - Memory: ~200-500 MB
 - Disk: ~500 MB
 
-👉 Note: These values are recommended for running the device-agent in a stable environment.  
+👉 Note: These values are recommended for running the WFM Client in a stable environment.  
 If other components (e.g., WFM) are running on the same machine, additional resources should be allocated accordingly.
 
 ---
@@ -50,7 +50,7 @@ If other components (e.g., WFM) are running on the same machine, additional reso
 
 ### ✅ Step 1: Obtain Device Identity (X.509 SVID)
 
-The device-agent requires an X.509 SVID issued by a MIS. Choose the path that matches your setup.
+The WFM Client requires an X.509 SVID issued by a MIS. Choose the path that matches your setup.
 
 ---
 
@@ -66,7 +66,7 @@ Once you have the files, place them as follows:
 ./config/mis/https-ca.crt            ← MIS HTTPS CA certificate
 ```
 
-> ⚠️ Ensure the MIS endpoint is reachable from the machine where the device-agent will run.
+> ⚠️ Ensure the MIS endpoint is reachable from the machine where the WFM Client will run.
 
 ---
 
@@ -81,7 +81,7 @@ If you are using the MIS deployed via the sandbox (running as a Docker container
 The script will guide you through:
 
 1. **Trust Domain** — e.g. `margo.org`
-2. **Principal** — select `2) WFM Client` for a device agent identity
+2. **Principal** — select `2) WFM Client` for a WFM Client identity
 3. **WFM ID** — identifies the Workflow Manager this device belongs to
 4. **WFM Client ID** — uniquely identifies this device within the WFM
 5. **TTL** — validity period in seconds (default: 90 days / `7776000`)
@@ -128,13 +128,13 @@ Also copy the MIS HTTPS CA certificate (generated during MIS PKI setup — see `
 cp <path-to-mis-pki>/certs/https-ca.crt ./config/mis/https-ca.crt
 ```
 
-> See `[MIS mint x509 documentation](../mis/README.md#mint-x509)` for full flag details.
+> See [MIS mint x509 documentation](../mis/README.md#mint-x509) for full flag details.
 
 ---
 
 ### ✅ Step 2: Configure `config.yaml`
 
-The `device-agent` uses a `config.yaml` file to define its runtime behavior. The `miaf` section controls identity and MIS trust settings.
+The WFM Client uses a `config.yaml` file to define its runtime behavior. The `miaf` section controls identity and MIS trust settings.
 
 #### Configuration Modes
 

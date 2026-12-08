@@ -53,7 +53,7 @@ export SANDBOX_REPO_BRANCH=main # Branch of the sandbox deployment files for Sym
 
 _Once your environment is configured, return to the [WFM setup guide](./setup-guides/wfm-setup-guide.md#12-install-prerequisites) to continue your setup._
 
-### Device Agent (`device-agent.sh`)
+### WFM Client (`device-agent.sh`)
 
 Environment file: `$HOME/workspace/sandbox/scripts/device-agent.env`
 
@@ -62,17 +62,17 @@ Most users can keep the defaults. Update only the hostnames and the MIS URLs if 
 ```bash
 export MIS_DISCOVERY_URL="https://mis.margo.org:9443/.well-known/margo" # Full Discovery URL of the MIS. Same value as in wfm.env.
 export MIS_TRUSTBUNDLE_URI="https://mis.margo.org:9443/.well-known/spiffe/bundle.json" # Full Trust Bundle URL. Same value as in wfm.env.
-export SANDBOX_REPO_BRANCH=main # Branch of the sandbox deployment files for the Device Agent. Not the image tag.
+export SANDBOX_REPO_BRANCH=main # Branch of the sandbox deployment files for the WFM Client. Not the image tag.
 export WFM_HOST=symphony.machine # Hostname or IP at which WFM (Symphony) is reachable. Same value as EXPOSED_SYMPHONY_HOST in wfm.env.
 export EXPOSED_HARBOR_HOST=harbor.machine # Hostname or IP at which Harbor is reachable. Same value as EXPOSED_HARBOR_HOST in wfm.env.
 # GITHUB_USER and GITHUB_TOKEN can be left empty because the Margo repositories are public.
 ```
 
-- `MIS_DISCOVERY_URL` and `MIS_TRUSTBUNDLE_URI`: The Device Agent is a WFM client principal, so use the same values as in `wfm.env`.
+- `MIS_DISCOVERY_URL` and `MIS_TRUSTBUNDLE_URI`: The WFM Client uses the same values as in `wfm.env`.
 - `WFM_HOST` and `EXPOSED_HARBOR_HOST`: Use the same values as in `wfm.env`. If you change them there, change them here too.
-- `SANDBOX_REPO_BRANCH`: Selects the sandbox deployment files used to deploy the Device Agent (Compose or Helm). Not the image tag.
+- `SANDBOX_REPO_BRANCH`: Selects the sandbox deployment files used to deploy the WFM Client (Compose or Helm). Not the image tag.
 
-_Once your environment is configured, return to the [Device Agent setup guide](./setup-guides/device-agent-setup-guide.md#12-prepare-the-identity-folder) to continue your setup._
+_Once your environment is configured, return to the [WFM Client setup guide](./setup-guides/device-agent-setup-guide.md#12-prepare-the-identity-folder) to continue your setup._
 
 ## Examples: Using a Custom MIS
 

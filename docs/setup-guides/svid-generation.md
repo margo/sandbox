@@ -38,7 +38,7 @@ The generation process is self-guided. Follow the prompts that appear after you 
 5. Follow the remaining prompts. For Enrolled mode, enter the path to the CSR file on this host.
 6. Review the summary and confirm.
 
-> **Note:** This section covers how to generate an SVID, which is a step in the WFM and Device Agent installation. When you are ready, you can return to the [Workload Fleet Manager (WFM) guide](./wfm-setup-guide.md#14-copy-trust-material-and-identity-files) or the [Device Agent guide](./device-agent-setup-guide.md#13-obtain-the-device-agent-identity) to continue installation. To learn more about each mode first, keep reading for sample outputs and details on Installed and Enrolled modes.
+> **Note:** This section covers how to generate an SVID, which is a step in the WFM and WFM Client installation. When you are ready, you can return to the [Workload Fleet Manager (WFM) guide](./wfm-setup-guide.md#14-copy-trust-material-and-identity-files) or the [WFM Client guide](./device-agent-setup-guide.md#13-obtain-the-wfm-client-identity) to continue installation. To learn more about each mode first, keep reading for sample outputs and details on Installed and Enrolled modes.
 
 ### Installed mode
 
@@ -302,4 +302,4 @@ If the output directory already exists, the script replaces it.
 ---
 
 **Next:** Return to [Section 2.2 of the MIS guide](./mis-setup-guide.md#22-generate-svid) to continue. 
-<!-- TODO: Add sections to reach WFM guide & Device Agent Guide as well. -->
+<!-- TODO: Add sections to reach WFM guide & WFM Client Guide as well. -->

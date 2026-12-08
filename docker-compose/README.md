@@ -42,7 +42,7 @@ The MIAF-related entries in `config/config.yaml` require the following:
 - `config/capabilities.json` contains the device capabilities referenced by `capabilities.readFromFile`.
 - `data/` is the persistent database directory and is mounted at `/var/lib/margo/device-agent/data`.
 
-> **Authorization:** The device agent is authorized to connect to the WFM whose ID is present in its own SPIFFE ID, which is contained in the SVID certificate (`payload-cert.pem`).
+> **Authorization:** The WFM Client is authorized to connect to the WFM whose ID is present in its own SPIFFE ID, which is contained in the SVID certificate (`payload-cert.pem`).
 
 3. Set the runtime and service parameters in `config/config.yaml`. The supplied configuration selects Kubernetes; to manage Kubernetes, uncomment the kubeconfig volume mount in `docker-compose.yaml` and ensure the host kubeconfig exists at `/root/.kube/config`. To manage Docker instead, select the `DOCKER` runtime in `config.yaml`; the Compose file already mounts `/var/run/docker.sock`.
 
@@ -66,7 +66,7 @@ docker compose down
 # Notes:
 - The Workload Fleet Management Client has Docker socket access to manage Docker runtimes when the Docker runtime is selected
 - Configuration, MIAF identity, MIS trust, and capability files are mounted from the local `config/` directory
-- The device agent is authorized to connect to the WFM whose ID is present in its own SPIFFE ID, contained in the SVID certificate
+- The WFM Client is authorized to connect to the WFM whose ID is present in its own SPIFFE ID, contained in the SVID certificate
 - `config/mis/trust-bundle.json` provides a static JWK set SPIFFE trust bundle for Operator fallback authentication when dynamic trust-bundle discovery is unavailable
 - Data persistence is handled through the `data/` directory mount
 - Container logs use the `json-file` driver with 10 MB files and three rotated files

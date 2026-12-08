@@ -1,8 +1,8 @@
 ##### [Back To Setup Guide](./setup-guide.md)
 
-# Device Agent Setup Guide
+# Workload Fleet Management Client Setup Guide
 
-This guide installs, operates, and cleans up the Device Agent on a device VM. The Device Agent runs on K3s (Helm-capable device) or Docker (Compose-capable device). It uses an X.509-SVID issued by MIS to identify itself to WFM through a WFM Client.
+This guide installs, operates, and cleans up the Workload Fleet Management Client (WFM Client) on a device VM. The WFM Client runs on K3s (Helm-capable device) or Docker (Compose-capable device). It uses an X.509-SVID issued by MIS to identify itself to WFM.
 
 > **Before you start:**
 > - MIS and WFM are running on the main VM. See the [WFM Setup Guide](./wfm-setup-guide.md).
@@ -11,12 +11,12 @@ This guide installs, operates, and cleans up the Device Agent on a device VM. Th
 
 ## Section 1: Installation
 
-### 1.1 Set Environment Variables for the Device Agent
+### 1.1 Set Environment Variables for the WFM Client
 
-Set the Device Agent variables in `device-agent.env` before you run `device-agent.sh`. The defaults work for most setups.
+Set the WFM Client variables in `device-agent.env` before you run `device-agent.sh`. The defaults work for most setups.
 
-1. Open the [Device Agent (`device-agent.sh`)](../env-setup.md#device-agent-device-agentsh) section of the environment setup guide. It lists the Device Agent variables and explains each one.
-2. Open the Device Agent environment file and review the values:
+1. Open the [WFM Client (`device-agent.sh`)](../env-setup.md#wfm-client-device-agentsh) section of the environment setup guide. It lists the WFM Client variables and explains each one.
+2. Open the WFM Client environment file and review the values:
    ```bash
    nano $HOME/workspace/sandbox/scripts/device-agent.env
    ```
@@ -25,11 +25,11 @@ Set the Device Agent variables in `device-agent.env` before you run `device-agen
    - `MIS_DISCOVERY_URL` and `MIS_TRUSTBUNDLE_URI`: use the same values as in `wfm.env`, as obtained from MIS installation.
 4. Save the file, then return to this guide.
 
-> **End of step 1.1.** The Device Agent environment variables are set.
+> **End of step 1.1.** The WFM Client environment variables are set.
 
 ### 1.2 Prepare the Identity Folder
 
-The Device Agent identity files are stored on the device VM in a directory for its device type.
+The WFM Client identity files are stored on the device VM in a directory for its device type.
 
 1. Create the folder for your device type:
 
@@ -45,18 +45,18 @@ The Device Agent identity files are stored on the device VM in a directory for i
 
 > **End of step 1.2.** The identity folder exists.
 
-### 1.3 Obtain the Device Agent Identity
+### 1.3 Obtain the WFM Client Identity
 
-The Device Agent needs an X.509-SVID and a private key. Choose one mode:
+The WFM Client needs an X.509-SVID and a private key. Choose one mode:
 
 | Mode | Who generates the private key | Use when |
 |------|------------------------------|----------|
 | **Installed** | MIS generates the key and the certificate together | The private key can leave the device VM. |
-| **Enrolled** | The Device Agent generates its own key and CSR | The private key must stay on the device VM, for example in an HSM. |
+| **Enrolled** | The WFM Client generates its own key and CSR | The private key must stay on the device VM, for example in an HSM. |
 
 #### Option A: Installed Mode
 
-Use Installed mode when MIS should generate the private key for the Device Agent.
+Use Installed mode when MIS should generate the private key for the WFM Client.
 
 1. On the **main VM**, follow [Generate an X.509 SVID](./svid-generation.md#generate-an-svid) using **Installed mode**. You can use the following values as defaults:
    - WFM ID: `wfm1`
@@ -82,9 +82,9 @@ Use Installed mode when MIS should generate the private key for the Device Agent
 
 #### Option B: Enrolled Mode
 
-Use Enrolled mode when the Device Agent private key must stay on the device VM.
+Use Enrolled mode when the WFM Client private key must stay on the device VM.
 
-1. On the **device VM**, open the Device Agent menu:
+1. On the **device VM**, open the WFM Client menu:
    ```bash
    cd $HOME/workspace/sandbox/scripts
    sudo -E bash device-agent.sh
@@ -121,7 +121,7 @@ Use Enrolled mode when the Device Agent private key must stay on the device VM.
    scp <user>@<ip of main vm>:$HOME/workspace/sandbox/scripts/x509svid-wfm1-helm-client/payload-cert.pem $HOME/certs/helm-identity
    ```
 
-> **End of step 1.3.** The Device Agent identity files are in the identity folder.
+> **End of step 1.3.** The WFM Client identity files are in the identity folder.
 
 ### 1.4 Copy Shared Trust Material (Both Modes)
 
@@ -154,7 +154,7 @@ scp <user>@<IP of main VM>:$HOME/mis-deployment/certs/https-ca-trust-pin.txt $HO
    ```bash
    cd $HOME/workspace/sandbox/scripts
    ```
-2. Open the Device Agent menu:
+2. Open the WFM Client menu:
    ```bash
    sudo -E bash device-agent.sh
    ```
@@ -164,27 +164,27 @@ scp <user>@<IP of main VM>:$HOME/mis-deployment/certs/https-ca-trust-pin.txt $HO
 
 > **End of step 1.5.** Pre-requisites are installed.
 
-### 1.6 Start the Device Agent
+### 1.6 Start the WFM Client
 
-From the Device Agent menu, select the option for your device type:
+From the WFM Client menu, select the option for your device type:
 
 - **3) WFM-Client-Start(docker-compose-device)** for a Compose-capable device
 - **5) WFM-Client-Start(k3s-device)** for a Helm-capable device
 
 The script checks the identity files and trust material before it starts. If it reports a missing file, return to Section 1.3 or 1.4.
 
-> **End of step 1.6.** The Device Agent is running.
+> **End of step 1.6.** The WFM Client is running.
 
-### 1.7 Verify the Device Agent
+### 1.7 Verify the WFM Client
 
-1. From the Device Agent menu, select **7) WFM-Client-Status** to check that the Device Agent is running.
-2. Review the logs. The Device Agent should report that it connected to WFM through the WFM Client. Press `Ctrl+C` to exit the log view.
+1. From the WFM Client menu, select **7) WFM-Client-Status** to check that the WFM Client is running.
+2. Review the logs. The WFM Client should report that it connected to WFM. Press `Ctrl+C` to exit the log view.
 
-> **End of step 1.7.** The Device Agent is verified.
+> **End of step 1.7.** The WFM Client is verified.
 
 ### 1.8 Add Monitoring (Observability)
 
-From the Device Agent menu, select **8) OTEL-collector-promtail-installation**. This option installs the OTEL Collector and Promtail on the device VM.
+From the WFM Client menu, select **8) OTEL-collector-promtail-installation**. This option installs the OTEL Collector and Promtail on the device VM.
 
 The observability stack pushes data to the following ports on the main VM:
 
@@ -196,24 +196,24 @@ The observability stack pushes data to the following ports on the main VM:
 
 > **End of step 1.8.** Monitoring is configured.
 
-> **End of Section 1.** The Device Agent installation is complete. Follow same guide to install for compose-client OR helm-client.
+> **End of Section 1.** The WFM Client installation is complete. Follow same guide to install for compose-client OR helm-client.
 >
 > Next, choose one of the following:
 > - **Continue operations:** Return to the [Setting Up the Code First Sandbox - Operations](./setup-guide.md#operation) guide to interact with the Sandbox.
-> - **Clean up:** Read [Section 2: Cleanup](#section-2-cleanup) to learn how to remove the Device Agent and, optionally, reset the device identity.
+> - **Clean up:** Read [Section 2: Cleanup](#section-2-cleanup) to learn how to remove the WFM Client and, optionally, reset the device identity.
 
 
 ## Section 2: Cleanup
 
 Run the steps in order. Each step depends on the previous one.
 
-### 2.1 Remove the Device Agent
+### 2.1 Remove the WFM Client
 
 1. Go to the scripts folder:
    ```bash
    cd $HOME/workspace/sandbox/scripts
    ```
-2. Open the Device Agent menu:
+2. Open the WFM Client menu:
    ```bash
    sudo -E bash device-agent.sh
    ```
@@ -222,18 +222,18 @@ Run the steps in order. Each step depends on the previous one.
    - **4) WFM-Client-Stop (docker-compose-device)** for a Compose-capable device
    - **6) WFM-Client-Stop (k3s-device)** for a Helm-capable device
 
-   The script stops the service and prompts you to clean up its data. Confirm the cleanup prompt to remove the device agent data.
+   The script stops the service and prompts you to clean up its data. Confirm the cleanup prompt to remove the WFM Client data.
 5. Uninstall the prerequisites. Select **2) Uninstall-prerequisites**. This option removes some of the prerequisites installed in step 1.6.
 6. Remove the installation files. Select **10) cleanup-residual**. This option removes the `$HOME/sandbox` and `$HOME/symphony` directories.
 7. Select **13) Exit** to close the menu.
 
-> **End of step 2.1.** The Device Agent and its installation files are removed.
+> **End of step 2.1.** The WFM Client and its installation files are removed.
 
 ### 2.2 Remove the Device Identity and Trust Material (Manual, Optional)
 
 The cleanup in step 2.1 does not remove `$HOME/certs`. Remove this directory manually only when you want to reset the entire identity, including the SVID, private key, and trust material.
 
-> ⚠️ **Warning:** This deletes the Device Agent certificate, private key, and trust material. You must generate a new identity (Section 1.3) and copy the trust material again (Section 1.4) before the next installation.
+> ⚠️ **Warning:** This deletes the WFM Client certificate, private key, and trust material. You must generate a new identity (Section 1.3) and copy the trust material again (Section 1.4) before the next installation.
 
 ```bash
 rm -rf $HOME/certs

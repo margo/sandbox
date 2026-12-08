@@ -11,7 +11,7 @@ This guide installs, operates & cleans up the Margo Identity Service (MIS) on th
 
 ## Prerequisite: Setup Environment Variables for MIS
 
-Set the MIS variables before you run `mis.sh`. The script uses them to derive the Trust Domain, the MIS host name, and the port. WFM and Device Agent use the same values, so set them once and keep them consistent.
+Set the MIS variables before you run `mis.sh`. The script uses them to derive the Trust Domain, the MIS host name, and the port. WFM and WFM Client use the same values, so set them once and keep them consistent.
 
 1. Open the MIS environment file:
    ```bash
@@ -73,13 +73,13 @@ A principal (WFM or WFM Client) must trust MIS before it can fetch anything from
 
 The trust pin is the SHA-256 hash of the CA's public key info, encoded in base64. It is taken from the CA, not the server certificate, so it stays valid when the server certificate is renewed. Pre-distribute a successor pin before the CA expires.
 
-> **Important:** Copy `https-ca.crt` or `https-ca-trust-pin.txt` and keep them handy. You need one of them when you install WFM and Device Agent.
+> **Important:** Copy `https-ca.crt` or `https-ca-trust-pin.txt` and keep them handy. You need one of them when you install WFM and WFM Client.
 
 > **End of step 1.2.** The PKI is generated.
 
 ### 1.3 Install MIS
 
-Deploys MIS as a Docker container and prints the URLs that WFM and Device Agent need.
+Deploys MIS as a Docker container and prints the URLs that WFM and WFM Client need.
 
 1. Open the MIS menu if it is not already open:
    ```bash
@@ -111,7 +111,7 @@ Deploys MIS as a Docker container and prints the URLs that WFM and Device Agent 
 
 ```
 
-> **Important:** Copy the Discovery Document URL, the Trust Bundle URI, and the trust anchor (`https-ca.crt` or `https-ca-trust-pin.txt`). Keep them handy. You need them to set `wfm.env` and `device-agent.env` during WFM and Device Agent installation.
+> **Important:** Copy the Discovery Document URL, the Trust Bundle URI, and the trust anchor (`https-ca.crt` or `https-ca-trust-pin.txt`). Keep them handy. You need them to set `wfm.env` and `device-agent.env` during WFM and WFM Client installation.
 
 > **End of step 1.3.** MIS is installed and running.
 
@@ -221,7 +221,7 @@ The json file content looks like this:
 
 > **End of step 2.1.** The Static Trust Bundle is saved to disk.
 
-**Next:** Return to the [WFM and Device Agent installation steps](./setup-guide.md#step-4-workload-fleet-manager-wfm) in the setup guide, or continue to the next operation.
+**Next:** Return to the [WFM and WFM Client installation steps](./setup-guide.md#step-4-workload-fleet-manager-wfm) in the setup guide, or continue to the next operation.
 
 ### 2.2 Generate SVID
 
@@ -238,7 +238,7 @@ You can follow this step as many times as required to generate SVIDs for differe
 For step-by-step instructions for both modes, see [Generate an X.509 SVID](./svid-generation.md#generate-an-x509-svid).
 
 
-**Next:** Return to the [WFM and Device Agent installation steps](./setup-guide.md) in the setup guide, or generate another SVID for a different principal.
+**Next:** Return to the [WFM and WFM Client installation steps](./setup-guide.md) in the setup guide, or generate another SVID for a different principal.
 > **End of step 2.2.** The SVID is generated for the selected principal.
 
 ### 2.3 Identity Lifecycle
@@ -314,7 +314,7 @@ MIS does not hot-reload the Root CA. Staged rotation is planned for a future rel
 
 > **End of step 2.3.**
 
-**Next:** Return to the [WFM and Device Agent installation steps](./setup-guide.md) in the setup guide, or continue to cleanup.
+**Next:** Return to the [WFM and WFM Client installation steps](./setup-guide.md) in the setup guide, or continue to cleanup.
 
 ## Section 3: Cleanup
 

@@ -398,7 +398,7 @@ What would you like to do?
 
 ---
 
-**Next:** Installation is complete. Return to the [Setting Up the Code First Sandbox](./setup-guide.md#step-5-device-agent) guide to set up the Device Agent, or continue to [Section 2: WFM Operation](#section-2-wfm-operation).
+**Next:** Installation is complete. Return to the [Setting Up the Code First Sandbox](./setup-guide.md#step-5-wfm-client) guide to set up the WFM Client, or continue to [Section 2: WFM Operation](#section-2-wfm-operation).
 
 ## Section 2: WFM Operation
 

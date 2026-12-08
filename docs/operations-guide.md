@@ -96,10 +96,10 @@ Press Enter to continue...
 
 Select this option to display the devices that have onboarded to the sandbox WFM.
 
-> Note: Below is a example snippet showing the expected output of the selection. IDs displayed here are device id defined in `capabilities.json` for every device.
+> Note: Below is an example snippet showing the expected output of the selection. WorkloadTargetId displayed here are the workload target IDs (`workloadTargetId`) defined in `profiles.json` for each device.
 ```
 Enter choice [1-9]: 2
-🖥️  Listing all devices from WFM...
+🖥️  Listing all WorkloadTargets from WFM...
 ┌─────────────────────────────────────────┐
 │              Server Config              │
 ├─────────────────────────────────────────┤
@@ -107,14 +107,25 @@ Enter choice [1-9]: 2
 │ Port:      8082                         │
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
-+---------------------------------------+--------------------+------------------------------+-----------------+-----------+------------------+
-| ID                                    | CLIENT SPIFFEID    | CAPABILITIES                 | DEPLOYMENT TYPE | STATE     | CREATEDAT        |
-+---------------------------------------+--------------------+------------------------------+-----------------+-----------+------------------+
-| northstarida.xtapro.k3s.edge.tlqpr    | .../k3sdevice-1    | {"properties":{"cpus":[{"... | helm            | ONBOARDED | 2026-10-28 07:25 |
-| northstarida.xtapro.docker.edge.6xmen | .../dockerdevice-1 | {"properties":{"cpus":[{"... | compose         | ONBOARDED | 2026-10-28 07:25 |
-+---------------------------------------+--------------------+------------------------------+-----------------+-----------+------------------+
-|                                       |                    |                              | PAGE 1/1        | TOTAL: 1  |                  |
-+---------------------------------------+--------------------+------------------------------+-----------------+-----------+------------------+
++------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+
+| WORKLOAD TARGET ID           | CLIENT SPIFFEID   | CHARACTERISTICS              | DEPLOYMENT TYPE              | STATE     | CREATEDAT        |
++------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+
+| northstarida.xtapro.k8s.edge | .../docker-client | [{margo.org/resource/cpu map | margo.org/deployment/compose | ONBOARDED | 2026-12-08 04:30 |
+|                              |                   | [cpus:[map[architecture:amd6 |                              |           |                  |
+|                              |                   | 4 cores:24]]]} {margo.org/re |                              |           |                  |
+|                              |                   | source/memory map[available: |                              |           |                  |
+|                              |                   | 10]} {margo.org/resource/sto |                              |           |                  |
+|                              |                   | rage map[available:1862]} {m |                              |           |                  |
+|                              |                   | argo.org/peripherals map[per |                              |           |                  |
+|                              |                   | ipherals:[map[manufacturer:N |                              |           |                  |
+|                              |                   | VIDIA type:gpu]]]} {margo.or |                              |           |                  |
+|                              |                   | g/interfaces map[interfaces: |                              |           |                  |
+|                              |                   | [map[type:ethernet] map[type |                              |           |                  |
+|                              |                   | :bluetooth]]]} {margo.org/de |                              |           |                  |
+|                              |                   | ployment/compose map[]}]     |                              |           |                  |
++------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+
+|                              |                   |                              |                              | PAGE 1/1  | TOTAL: 1         |
++------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+
 
 Press Enter to continue...
 
@@ -136,13 +147,13 @@ Enter choice [1-9]: 3
 │ Port:      8082                         │
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-| ID                                   | NAME       | PKG        | DEVICE                             | OP     | RUNNINGSTATE | UPDATED          |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-| cc23ec83-9032-4e53-b28a-f94d9c60e490 | com-go-... | ff24380... | northstarida.xtapro.k3s.edge.tlqpr | DEPLOY | INSTALLED    | 2026-10-29 04:49 |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-|                                      |            |            |                                    |        |              | TOTAL: 1         |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+| DEPLOYMENT ID                        | NAME       | PKG        | DEVICE                       | OP     | RUNNINGSTATE | UPDATED          |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+| 9e592988-c34e-4372-a421-a63facd6e5d6 | nextclo... | 38a8d5d... | northstarida.xtapro.k8s.edge | DEPLOY | INSTALLED    | 2026-12-08 04:34 |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+|                                      |            |            |                              |        |              | TOTAL: 1         |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
 
 Press Enter to continue...
 
@@ -262,13 +273,7 @@ Enter choice [1-9]: 7
 +--------------------------------------+----------------------+---------+-----------+-----------+-------------+-------------------------------------+------------------+------------------+
 | ID                                   | NAME                 | VERSION | OPERATION | STATE     | SOURCE TYPE | SOURCE                              | CREATED          | UPDATED          |
 +--------------------------------------+----------------------+---------+-----------+-----------+-------------+-------------------------------------+------------------+------------------+
-| ff243803-dc91-4fa8-8c56-52ab2417a519 | custom-otel-helm-... | latest  | ONBOARD   | ONBOARDED | OCI_REPO    | {"authentication":{"password":"Harb | 2026-10-28 07:28 | 2026-10-28 07:28 |
-|                                      |                      |         |           |           |             | or12345","type":"basic","username": |                  |                  |
-|                                      |                      |         |           |           |             | "admin"},"registryUrl":"https://har |                  |                  |
-|                                      |                      |         |           |           |             | bor.machine:8443","repository":"lib |                  |                  |
-|                                      |                      |         |           |           |             | rary/custom-otel-helm-app-package", |                  |                  |
-|                                      |                      |         |           |           |             | "tag":"latest"}                     |                  |                  |
-| 84da2cf9-77f7-4872-b73a-1ccd35d2f55f | nextcloud-compose... | latest  | ONBOARD   | ONBOARDED | OCI_REPO    | {"authentication":{"password":"Harb | 2026-10-28 07:28 | 2026-10-28 07:28 |
+| 38a8d5d6-1768-4adb-a875-ad7f361331b1 | nextcloud-compose... | latest  | ONBOARD   | ONBOARDED | OCI_REPO    | {"authentication":{"password":"Harb | 2026-12-08 04:31 | 2026-12-08 04:31 |
 |                                      |                      |         |           |           |             | or12345","type":"basic","username": |                  |                  |
 |                                      |                      |         |           |           |             | "admin"},"registryUrl":"https://har |                  |                  |
 |                                      |                      |         |           |           |             | bor.machine:8443","repository":"lib |                  |                  |
@@ -278,9 +283,9 @@ Enter choice [1-9]: 7
 |                                      |                      |         |           |           |             |                                     | PAGE 1/1         | TOTAL: 1         |
 +--------------------------------------+----------------------+---------+-----------+-----------+-------------+-------------------------------------+------------------+------------------+
 
-Enter the package name/ID to deploy: ff243803-dc91-4fa8-8c56-52ab2417a519
+Enter the package name/ID to deploy: 38a8d5d6-1768-4adb-a875-ad7f361331b1
 
-🖥️  Available devices:
+🖥️  Available workload targets:
 ┌─────────────────────────────────────────┐
 │              Server Config              │
 ├─────────────────────────────────────────┤
@@ -288,18 +293,29 @@ Enter the package name/ID to deploy: ff243803-dc91-4fa8-8c56-52ab2417a519
 │ Port:      8082                         │
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
-+---------------------------------------+--------------------+------------------------------+-----------------+-----------+------------------+----------+
-| ID                                    | CLIENT SPIFFEID    | CAPABILITIES                 | DEPLOYMENT TYPE | STATE     | CREATEDAT        | ELIGIBLE |
-+---------------------------------------+--------------------+------------------------------+-----------------+-----------+------------------+----------+
-| northstarida.xtapro.k3s.edge.tlqpr    | .../k3sdevice-1    | {"properties":{"cpus":[{"... | helm            | ONBOARDED | 2026-10-28 07:25 | true     |
-| northstarida.xtapro.docker.edge.6xmen | .../dockerdevice-1 | {"properties":{"cpus":[{"... | compose         | ONBOARDED | 2026-10-28 07:25 | false    |
-+---------------------------------------+--------------------+------------------------------+-----------------+-----------+------------------+----------+
-|                                       |                    |                              | PAGE 1/1        | TOTAL: 1  |                  |          |
-+---------------------------------------+--------------------+------------------------------+-----------------+-----------+------------------+----------+
++------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+----------+
+| WORKLOAD TARGET ID           | CLIENT SPIFFEID   | CHARACTERISTICS              | DEPLOYMENT TYPE              | STATE     | CREATEDAT        | ELIGIBLE |
++------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+----------+
+| northstarida.xtapro.k8s.edge | .../docker-client | [{margo.org/resource/cpu map | margo.org/deployment/compose | ONBOARDED | 2026-12-08 04:30 | true     |
+|                              |                   | [cpus:[map[architecture:amd6 |                              |           |                  |          |
+|                              |                   | 4 cores:24]]]} {margo.org/re |                              |           |                  |          |
+|                              |                   | source/memory map[available: |                              |           |                  |          |
+|                              |                   | 10]} {margo.org/resource/sto |                              |           |                  |          |
+|                              |                   | rage map[available:1862]} {m |                              |           |                  |          |
+|                              |                   | argo.org/peripherals map[per |                              |           |                  |          |
+|                              |                   | ipherals:[map[manufacturer:N |                              |           |                  |          |
+|                              |                   | VIDIA type:gpu]]]} {margo.or |                              |           |                  |          |
+|                              |                   | g/interfaces map[interfaces: |                              |           |                  |          |
+|                              |                   | [map[type:ethernet] map[type |                              |           |                  |          |
+|                              |                   | :bluetooth]]]} {margo.org/de |                              |           |                  |          |
+|                              |                   | ployment/compose map[]}]     |                              |           |                  |          |
++------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+----------+
+|                              |                   |                              |                              | PAGE 1/1  | TOTAL: 1         |          |
++------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+----------+
 
-Enter the device ID for deployment: northstarida.xtapro.k3s.edge.tlqpr
+Enter the WorkloadTarget ID for deployment: northstarida.xtapro.k8s.edge
 
-🚀 Deploying 'ff243803-dc91-4fa8-8c56-52ab2417a519' to device 'northstarida.xtapro.k3s.edge.tlqpr'...
+🚀 Deploying '38a8d5d6-1768-4adb-a875-ad7f361331b1' to workloadTarget 'northstarida.xtapro.k8s.edge'...
 ┌─────────────────────────────────────────┐
 │              Server Config              │
 ├─────────────────────────────────────────┤
@@ -307,7 +323,7 @@ Enter the device ID for deployment: northstarida.xtapro.k3s.edge.tlqpr
 │ Port:      8082                         │
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
-deploymentId 5224ed12-1ce3-4e54-8c25-b658ec28736b deploymentName com-go-otel-service-instance
+deploymentId 9e592988-c34e-4372-a421-a63facd6e5d6 deploymentName nextcloud-stack-instance
 
 Application configuration applied successfully
 
@@ -321,15 +337,15 @@ Application configuration applied successfully
 │ Port:      8082                         │
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-| ID                                   | NAME       | PKG        | DEVICE                             | OP     | RUNNINGSTATE | UPDATED          |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-| 5224ed12-1ce3-4e54-8c25-b658ec28736b | com-go-... | ff24380... | northstarida.xtapro.k3s.edge.tlqpr | DEPLOY | PENDING      | 2026-10-29 04:51 |
-| cc23ec83-9032-4e53-b28a-f94d9c60e490 | com-go-... | ff24380... | northstarida.xtapro.k3s.edge.tlqpr | DEPLOY | INSTALLED    | 2026-10-29 04:49 |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-|                                      |            |            |                                    |        |              | TOTAL: 2         |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+| DEPLOYMENT ID                        | NAME       | PKG        | DEVICE                       | OP     | RUNNINGSTATE | UPDATED          |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+| 9e592988-c34e-4372-a421-a63facd6e5d6 | nextclo... | 38a8d5d... | northstarida.xtapro.k8s.edge | DEPLOY | PENDING      | 2026-12-08 04:34 |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+|                                      |            |            |                              |        |              | TOTAL: 1         |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
 
+Press Enter to continue...
 ```
 
 **Option 8: Delete Instance**
@@ -353,18 +369,18 @@ Enter choice [1-9]: 8
 │ Port:      8082                         │
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-| ID                                   | NAME       | PKG        | DEVICE                             | OP     | RUNNINGSTATE | UPDATED          |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-| 5224ed12-1ce3-4e54-8c25-b658ec28736b | com-go-... | ff24380... | northstarida.xtapro.k3s.edge.tlqpr | DEPLOY | INSTALLED    | 2026-10-29 04:51 |
-| cc23ec83-9032-4e53-b28a-f94d9c60e490 | com-go-... | ff24380... | northstarida.xtapro.k3s.edge.tlqpr | DEPLOY | INSTALLED    | 2026-10-29 04:51 |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-|                                      |            |            |                                    |        |              | TOTAL: 2         |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+| ID                                   | NAME       | PKG        | DEVICE                       | OP     | RUNNINGSTATE | UPDATED          |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+| 35809d9f-e1ec-4c77-bbb3-11c4a3fed626 | nextclo... | 7a5ff4d... | northstarida.xtapro.k8s.edge | DEPLOY | INSTALLED    | 2026-11-26 06:36 |
+| 6aecd13b-98a8-499a-b12d-451f56f0bb37 | nextclo... | 7a5ff4d... | northstarida.xtapro.k8s.edge | DEPLOY | FAILED       | 2026-11-26 06:37 |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+|                                      |            |            |                              |        |              | TOTAL: 2         |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
 
-Enter the deployment/instance ID to delete: cc23ec83-9032-4e53-b28a-f94d9c60e490
-Are you sure you want to delete instance 'cc23ec83-9032-4e53-b28a-f94d9c60e490'? (y/N): y
-🗑️  Deleting instance 'cc23ec83-9032-4e53-b28a-f94d9c60e490'...
+Enter the deployment/instance ID to delete: 6aecd13b-98a8-499a-b12d-451f56f0bb37
+Are you sure you want to delete instance '6aecd13b-98a8-499a-b12d-451f56f0bb37'? (y/N): y
+🗑️  Deleting instance '6aecd13b-98a8-499a-b12d-451f56f0bb37'...
 ┌─────────────────────────────────────────┐
 │              Server Config              │
 ├─────────────────────────────────────────┤
@@ -372,12 +388,12 @@ Are you sure you want to delete instance 'cc23ec83-9032-4e53-b28a-f94d9c60e490'?
 │ Port:      8082                         │
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
-deploymentId to be deleted cc23ec83-9032-4e53-b28a-f94d9c60e490
+deploymentId to be deleted 6aecd13b-98a8-499a-b12d-451f56f0bb37
 application deployment deletion request has been accepted!
 
-Application Deployment cc23ec83-9032-4e53-b28a-f94d9c60e490 deleted successfully
+Application Deployment 6aecd13b-98a8-499a-b12d-451f56f0bb37 deleted successfully
 
-✅ Instance 'cc23ec83-9032-4e53-b28a-f94d9c60e490' deleted successfully!
+✅ Instance '6aecd13b-98a8-499a-b12d-451f56f0bb37' deleted successfully!
 
 📋 Updated deployments:
 ┌─────────────────────────────────────────┐
@@ -387,14 +403,14 @@ Application Deployment cc23ec83-9032-4e53-b28a-f94d9c60e490 deleted successfully
 │ Port:      8082                         │
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-| ID                                   | NAME       | PKG        | DEVICE                             | OP     | RUNNINGSTATE | UPDATED          |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-| 5224ed12-1ce3-4e54-8c25-b658ec28736b | com-go-... | ff24380... | northstarida.xtapro.k3s.edge.tlqpr | DEPLOY | INSTALLED    | 2026-10-29 04:51 |
-| cc23ec83-9032-4e53-b28a-f94d9c60e490 | com-go-... | ff24380... | northstarida.xtapro.k3s.edge.tlqpr | DEPLOY | REMOVING     | 2026-10-29 04:53 |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
-|                                      |            |            |                                    |        |              | TOTAL: 2         |
-+--------------------------------------+------------+------------+------------------------------------+--------+--------------+------------------+
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+| ID                                   | NAME       | PKG        | DEVICE                       | OP     | RUNNINGSTATE | UPDATED          |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+| 35809d9f-e1ec-4c77-bbb3-11c4a3fed626 | nextclo... | 7a5ff4d... | northstarida.xtapro.k8s.edge | DEPLOY | INSTALLED    | 2026-11-26 06:36 |
+| 6aecd13b-98a8-499a-b12d-451f56f0bb37 | nextclo... | 7a5ff4d... | northstarida.xtapro.k8s.edge | DEPLOY | REMOVING     | 2026-11-26 06:38 |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
+|                                      |            |            |                              |        |              | TOTAL: 2         |
++--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
 
 Press Enter to continue...
 

@@ -97,7 +97,7 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/bundles/{digest} (the `GetApiV1BundlesDigest` operationId).
 	GetApiV1BundlesDigest(ctx context.Context, digest string, params *GetApiV1BundlesDigestParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetApiV1Deployments Retrieve the complete desired state for all workloads assigned to a device
+	// GetApiV1Deployments Retrieve the complete desired state for all workloads assigned to the client
 	//
 	// Corresponds with GET /api/v1/deployments (the `GetApiV1Deployments` operationId).
 	GetApiV1Deployments(ctx context.Context, params *GetApiV1DeploymentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -123,28 +123,28 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/deployments/{deploymentId}/{digest} (the `GetApiV1DeploymentsDeploymentIdDigest` operationId).
 	GetApiV1DeploymentsDeploymentIdDigest(ctx context.Context, deploymentId string, digest string, params *GetApiV1DeploymentsDeploymentIdDigestParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteApiV1ProfileWorkloadTargetId Delete a workload target profile
+	// DeleteApiV1ProfileWorkloadTargetId Delete a Workload Target profile
 	//
 	// Corresponds with DELETE /api/v1/profile/{workloadTargetId} (the `DeleteApiV1ProfileWorkloadTargetId` operationId).
-	DeleteApiV1ProfileWorkloadTargetId(ctx context.Context, workloadTargetId DeviceId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteApiV1ProfileWorkloadTargetId(ctx context.Context, workloadTargetId WorkloadTargetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PutApiV1ProfileWorkloadTargetIdWithBody Create or replace a workload target profile
+	// PutApiV1ProfileWorkloadTargetIdWithBody Create or replace a Workload Target profile
 	//
 	// Profile updates MUST be applied atomically.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /api/v1/profile/{workloadTargetId} (the `PutApiV1ProfileWorkloadTargetId` operationId).
-	PutApiV1ProfileWorkloadTargetIdWithBody(ctx context.Context, workloadTargetId DeviceId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	PutApiV1ProfileWorkloadTargetIdWithBody(ctx context.Context, workloadTargetId WorkloadTargetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PutApiV1ProfileWorkloadTargetId Create or replace a workload target profile
+	// PutApiV1ProfileWorkloadTargetId Create or replace a Workload Target profile
 	//
 	// Profile updates MUST be applied atomically.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /api/v1/profile/{workloadTargetId} (the `PutApiV1ProfileWorkloadTargetId` operationId).
-	PutApiV1ProfileWorkloadTargetId(ctx context.Context, workloadTargetId DeviceId, body PutApiV1ProfileWorkloadTargetIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	PutApiV1ProfileWorkloadTargetId(ctx context.Context, workloadTargetId WorkloadTargetId, body PutApiV1ProfileWorkloadTargetIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetApiV1BundlesDigest Retrieve a deployment bundle by its content digest
@@ -162,7 +162,7 @@ func (c *Client) GetApiV1BundlesDigest(ctx context.Context, digest string, param
 	return c.Client.Do(req)
 }
 
-// GetApiV1Deployments Retrieve the complete desired state for all workloads assigned to a device
+// GetApiV1Deployments Retrieve the complete desired state for all workloads assigned to the client
 //
 // Corresponds with GET /api/v1/deployments (the `GetApiV1Deployments` operationId).
 func (c *Client) GetApiV1Deployments(ctx context.Context, params *GetApiV1DeploymentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -228,10 +228,10 @@ func (c *Client) GetApiV1DeploymentsDeploymentIdDigest(ctx context.Context, depl
 	return c.Client.Do(req)
 }
 
-// DeleteApiV1ProfileWorkloadTargetId Delete a workload target profile
+// DeleteApiV1ProfileWorkloadTargetId Delete a Workload Target profile
 //
 // Corresponds with DELETE /api/v1/profile/{workloadTargetId} (the `DeleteApiV1ProfileWorkloadTargetId` operationId).
-func (c *Client) DeleteApiV1ProfileWorkloadTargetId(ctx context.Context, workloadTargetId DeviceId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) DeleteApiV1ProfileWorkloadTargetId(ctx context.Context, workloadTargetId WorkloadTargetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteApiV1ProfileWorkloadTargetIdRequest(c.Server, workloadTargetId)
 	if err != nil {
 		return nil, err
@@ -243,14 +243,14 @@ func (c *Client) DeleteApiV1ProfileWorkloadTargetId(ctx context.Context, workloa
 	return c.Client.Do(req)
 }
 
-// PutApiV1ProfileWorkloadTargetIdWithBody Create or replace a workload target profile
+// PutApiV1ProfileWorkloadTargetIdWithBody Create or replace a Workload Target profile
 //
 // Profile updates MUST be applied atomically.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PUT /api/v1/profile/{workloadTargetId} (the `PutApiV1ProfileWorkloadTargetId` operationId).
-func (c *Client) PutApiV1ProfileWorkloadTargetIdWithBody(ctx context.Context, workloadTargetId DeviceId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) PutApiV1ProfileWorkloadTargetIdWithBody(ctx context.Context, workloadTargetId WorkloadTargetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutApiV1ProfileWorkloadTargetIdRequestWithBody(c.Server, workloadTargetId, contentType, body)
 	if err != nil {
 		return nil, err
@@ -262,14 +262,14 @@ func (c *Client) PutApiV1ProfileWorkloadTargetIdWithBody(ctx context.Context, wo
 	return c.Client.Do(req)
 }
 
-// PutApiV1ProfileWorkloadTargetId Create or replace a workload target profile
+// PutApiV1ProfileWorkloadTargetId Create or replace a Workload Target profile
 //
 // Profile updates MUST be applied atomically.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /api/v1/profile/{workloadTargetId} (the `PutApiV1ProfileWorkloadTargetId` operationId).
-func (c *Client) PutApiV1ProfileWorkloadTargetId(ctx context.Context, workloadTargetId DeviceId, body PutApiV1ProfileWorkloadTargetIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) PutApiV1ProfileWorkloadTargetId(ctx context.Context, workloadTargetId WorkloadTargetId, body PutApiV1ProfileWorkloadTargetIdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutApiV1ProfileWorkloadTargetIdRequest(c.Server, workloadTargetId, body)
 	if err != nil {
 		return nil, err
@@ -498,7 +498,7 @@ func NewGetApiV1DeploymentsDeploymentIdDigestRequest(server string, deploymentId
 }
 
 // NewDeleteApiV1ProfileWorkloadTargetIdRequest constructs an http.Request for the DeleteApiV1ProfileWorkloadTargetId method
-func NewDeleteApiV1ProfileWorkloadTargetIdRequest(server string, workloadTargetId DeviceId) (*http.Request, error) {
+func NewDeleteApiV1ProfileWorkloadTargetIdRequest(server string, workloadTargetId WorkloadTargetId) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -532,7 +532,7 @@ func NewDeleteApiV1ProfileWorkloadTargetIdRequest(server string, workloadTargetI
 }
 
 // NewPutApiV1ProfileWorkloadTargetIdRequest calls the generic PutApiV1ProfileWorkloadTargetId builder with application/json body
-func NewPutApiV1ProfileWorkloadTargetIdRequest(server string, workloadTargetId DeviceId, body PutApiV1ProfileWorkloadTargetIdJSONRequestBody) (*http.Request, error) {
+func NewPutApiV1ProfileWorkloadTargetIdRequest(server string, workloadTargetId WorkloadTargetId, body PutApiV1ProfileWorkloadTargetIdJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
@@ -543,7 +543,7 @@ func NewPutApiV1ProfileWorkloadTargetIdRequest(server string, workloadTargetId D
 }
 
 // NewPutApiV1ProfileWorkloadTargetIdRequestWithBody constructs an http.Request for the PutApiV1ProfileWorkloadTargetId method, with any body, and a specified content type
-func NewPutApiV1ProfileWorkloadTargetIdRequestWithBody(server string, workloadTargetId DeviceId, contentType string, body io.Reader) (*http.Request, error) {
+func NewPutApiV1ProfileWorkloadTargetIdRequestWithBody(server string, workloadTargetId WorkloadTargetId, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -629,7 +629,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/bundles/{digest} (the `GetApiV1BundlesDigest` operationId).
 	GetApiV1BundlesDigestWithResponse(ctx context.Context, digest string, params *GetApiV1BundlesDigestParams, reqEditors ...RequestEditorFn) (*GetApiV1BundlesDigestResponse, error)
 
-	// GetApiV1DeploymentsWithResponse Retrieve the complete desired state for all workloads assigned to a device
+	// GetApiV1DeploymentsWithResponse Retrieve the complete desired state for all workloads assigned to the client
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -659,30 +659,30 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/deployments/{deploymentId}/{digest} (the `GetApiV1DeploymentsDeploymentIdDigest` operationId).
 	GetApiV1DeploymentsDeploymentIdDigestWithResponse(ctx context.Context, deploymentId string, digest string, params *GetApiV1DeploymentsDeploymentIdDigestParams, reqEditors ...RequestEditorFn) (*GetApiV1DeploymentsDeploymentIdDigestResponse, error)
 
-	// DeleteApiV1ProfileWorkloadTargetIdWithResponse Delete a workload target profile
+	// DeleteApiV1ProfileWorkloadTargetIdWithResponse Delete a Workload Target profile
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /api/v1/profile/{workloadTargetId} (the `DeleteApiV1ProfileWorkloadTargetId` operationId).
-	DeleteApiV1ProfileWorkloadTargetIdWithResponse(ctx context.Context, workloadTargetId DeviceId, reqEditors ...RequestEditorFn) (*DeleteApiV1ProfileWorkloadTargetIdResponse, error)
+	DeleteApiV1ProfileWorkloadTargetIdWithResponse(ctx context.Context, workloadTargetId WorkloadTargetId, reqEditors ...RequestEditorFn) (*DeleteApiV1ProfileWorkloadTargetIdResponse, error)
 
-	// PutApiV1ProfileWorkloadTargetIdWithBodyWithResponse Create or replace a workload target profile
+	// PutApiV1ProfileWorkloadTargetIdWithBodyWithResponse Create or replace a Workload Target profile
 	//
 	// Profile updates MUST be applied atomically.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /api/v1/profile/{workloadTargetId} (the `PutApiV1ProfileWorkloadTargetId` operationId).
-	PutApiV1ProfileWorkloadTargetIdWithBodyWithResponse(ctx context.Context, workloadTargetId DeviceId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutApiV1ProfileWorkloadTargetIdResponse, error)
+	PutApiV1ProfileWorkloadTargetIdWithBodyWithResponse(ctx context.Context, workloadTargetId WorkloadTargetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutApiV1ProfileWorkloadTargetIdResponse, error)
 
-	// PutApiV1ProfileWorkloadTargetIdWithResponse Create or replace a workload target profile
+	// PutApiV1ProfileWorkloadTargetIdWithResponse Create or replace a Workload Target profile
 	//
 	// Profile updates MUST be applied atomically.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /api/v1/profile/{workloadTargetId} (the `PutApiV1ProfileWorkloadTargetId` operationId).
-	PutApiV1ProfileWorkloadTargetIdWithResponse(ctx context.Context, workloadTargetId DeviceId, body PutApiV1ProfileWorkloadTargetIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PutApiV1ProfileWorkloadTargetIdResponse, error)
+	PutApiV1ProfileWorkloadTargetIdWithResponse(ctx context.Context, workloadTargetId WorkloadTargetId, body PutApiV1ProfileWorkloadTargetIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PutApiV1ProfileWorkloadTargetIdResponse, error)
 }
 
 // GetApiV1BundlesDigestResponse200Headers the declared response headers of an HTTP 200 response for GetApiV1BundlesDigest
@@ -1048,7 +1048,7 @@ func (c *ClientWithResponses) GetApiV1BundlesDigestWithResponse(ctx context.Cont
 	return ParseGetApiV1BundlesDigestResponse(rsp)
 }
 
-// GetApiV1DeploymentsWithResponse Retrieve the complete desired state for all workloads assigned to a device
+// GetApiV1DeploymentsWithResponse Retrieve the complete desired state for all workloads assigned to the client
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -1102,12 +1102,12 @@ func (c *ClientWithResponses) GetApiV1DeploymentsDeploymentIdDigestWithResponse(
 	return ParseGetApiV1DeploymentsDeploymentIdDigestResponse(rsp)
 }
 
-// DeleteApiV1ProfileWorkloadTargetIdWithResponse Delete a workload target profile
+// DeleteApiV1ProfileWorkloadTargetIdWithResponse Delete a Workload Target profile
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /api/v1/profile/{workloadTargetId} (the `DeleteApiV1ProfileWorkloadTargetId` operationId).
-func (c *ClientWithResponses) DeleteApiV1ProfileWorkloadTargetIdWithResponse(ctx context.Context, workloadTargetId DeviceId, reqEditors ...RequestEditorFn) (*DeleteApiV1ProfileWorkloadTargetIdResponse, error) {
+func (c *ClientWithResponses) DeleteApiV1ProfileWorkloadTargetIdWithResponse(ctx context.Context, workloadTargetId WorkloadTargetId, reqEditors ...RequestEditorFn) (*DeleteApiV1ProfileWorkloadTargetIdResponse, error) {
 	rsp, err := c.DeleteApiV1ProfileWorkloadTargetId(ctx, workloadTargetId, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -1115,14 +1115,14 @@ func (c *ClientWithResponses) DeleteApiV1ProfileWorkloadTargetIdWithResponse(ctx
 	return ParseDeleteApiV1ProfileWorkloadTargetIdResponse(rsp)
 }
 
-// PutApiV1ProfileWorkloadTargetIdWithBodyWithResponse Create or replace a workload target profile
+// PutApiV1ProfileWorkloadTargetIdWithBodyWithResponse Create or replace a Workload Target profile
 //
 // Profile updates MUST be applied atomically.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /api/v1/profile/{workloadTargetId} (the `PutApiV1ProfileWorkloadTargetId` operationId).
-func (c *ClientWithResponses) PutApiV1ProfileWorkloadTargetIdWithBodyWithResponse(ctx context.Context, workloadTargetId DeviceId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutApiV1ProfileWorkloadTargetIdResponse, error) {
+func (c *ClientWithResponses) PutApiV1ProfileWorkloadTargetIdWithBodyWithResponse(ctx context.Context, workloadTargetId WorkloadTargetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutApiV1ProfileWorkloadTargetIdResponse, error) {
 	rsp, err := c.PutApiV1ProfileWorkloadTargetIdWithBody(ctx, workloadTargetId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -1130,14 +1130,14 @@ func (c *ClientWithResponses) PutApiV1ProfileWorkloadTargetIdWithBodyWithRespons
 	return ParsePutApiV1ProfileWorkloadTargetIdResponse(rsp)
 }
 
-// PutApiV1ProfileWorkloadTargetIdWithResponse Create or replace a workload target profile
+// PutApiV1ProfileWorkloadTargetIdWithResponse Create or replace a Workload Target profile
 //
 // Profile updates MUST be applied atomically.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /api/v1/profile/{workloadTargetId} (the `PutApiV1ProfileWorkloadTargetId` operationId).
-func (c *ClientWithResponses) PutApiV1ProfileWorkloadTargetIdWithResponse(ctx context.Context, workloadTargetId DeviceId, body PutApiV1ProfileWorkloadTargetIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PutApiV1ProfileWorkloadTargetIdResponse, error) {
+func (c *ClientWithResponses) PutApiV1ProfileWorkloadTargetIdWithResponse(ctx context.Context, workloadTargetId WorkloadTargetId, body PutApiV1ProfileWorkloadTargetIdJSONRequestBody, reqEditors ...RequestEditorFn) (*PutApiV1ProfileWorkloadTargetIdResponse, error) {
 	rsp, err := c.PutApiV1ProfileWorkloadTargetId(ctx, workloadTargetId, body, reqEditors...)
 	if err != nil {
 		return nil, err

@@ -47,6 +47,10 @@
                     }
                 ]
             }
+        },
+        {
+            "key": "margo.org/deployment/compose",
+            "properties": {}
         }
     ]
 }

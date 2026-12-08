@@ -96,10 +96,10 @@ Press Enter to continue...
 
 Select this option to display the devices that have onboarded to the sandbox WFM.
 
-> Note: Below is an example snippet showing the expected output of the selection. IDs displayed here are the workload target IDs (`workloadTargetId`) defined in `profiles.json` for each device.
+> Note: Below is an example snippet showing the expected output of the selection. WorkloadTargetId displayed here are the workload target IDs (`workloadTargetId`) defined in `profiles.json` for each device.
 ```
 Enter choice [1-9]: 2
-🖥️  Listing all devices from WFM...
+🖥️  Listing all WorkloadTargets from WFM...
 ┌─────────────────────────────────────────┐
 │              Server Config              │
 ├─────────────────────────────────────────┤
@@ -107,27 +107,25 @@ Enter choice [1-9]: 2
 │ Port:      8082                         │
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
-
 +------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+
-| ID                           | CLIENT SPIFFEID   | CHARACTERISTICS              | DEPLOYMENT TYPE              | STATE     | CREATEDAT        |
+| WORKLOAD TARGET ID           | CLIENT SPIFFEID   | CHARACTERISTICS              | DEPLOYMENT TYPE              | STATE     | CREATEDAT        |
 +------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+
-| northstarida.xtapro.k8s.edge | .../docker-client | [{margo.org/resource/cpu map | margo.org/deployment/compose | ONBOARDED | 2026-11-26 06:22 |
+| northstarida.xtapro.k8s.edge | .../docker-client | [{margo.org/resource/cpu map | margo.org/deployment/compose | ONBOARDED | 2026-12-08 04:30 |
 |                              |                   | [cpus:[map[architecture:amd6 |                              |           |                  |
 |                              |                   | 4 cores:24]]]} {margo.org/re |                              |           |                  |
-|                              |                   | source/memory map[memory:59] |                              |           |                  |
-|                              |                   | } {margo.org/resource/storag |                              |           |                  |
-|                              |                   | e map[storage:1862]} {margo. |                              |           |                  |
-|                              |                   | org/peripherals map[peripher |                              |           |                  |
-|                              |                   | als:[map[manufacturer:NVIDIA |                              |           |                  |
-|                              |                   |  type:gpu]]]} {margo.org/int |                              |           |                  |
-|                              |                   | erfaces map[interfaces:[map[ |                              |           |                  |
-|                              |                   | type:ethernet] map[type:blue |                              |           |                  |
-|                              |                   | tooth]]]} {margo.org/deploym |                              |           |                  |
-|                              |                   | ent/compose map[]}]          |                              |           |                  |
+|                              |                   | source/memory map[available: |                              |           |                  |
+|                              |                   | 10]} {margo.org/resource/sto |                              |           |                  |
+|                              |                   | rage map[available:1862]} {m |                              |           |                  |
+|                              |                   | argo.org/peripherals map[per |                              |           |                  |
+|                              |                   | ipherals:[map[manufacturer:N |                              |           |                  |
+|                              |                   | VIDIA type:gpu]]]} {margo.or |                              |           |                  |
+|                              |                   | g/interfaces map[interfaces: |                              |           |                  |
+|                              |                   | [map[type:ethernet] map[type |                              |           |                  |
+|                              |                   | :bluetooth]]]} {margo.org/de |                              |           |                  |
+|                              |                   | ployment/compose map[]}]     |                              |           |                  |
 +------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+
 |                              |                   |                              |                              | PAGE 1/1  | TOTAL: 1         |
 +------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+
-
 
 Press Enter to continue...
 
@@ -150,9 +148,9 @@ Enter choice [1-9]: 3
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
 +--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
-| ID                                   | NAME       | PKG        | DEVICE                       | OP     | RUNNINGSTATE | UPDATED          |
+| DEPLOYMENT ID                        | NAME       | PKG        | DEVICE                       | OP     | RUNNINGSTATE | UPDATED          |
 +--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
-| 35809d9f-e1ec-4c77-bbb3-11c4a3fed626 | nextclo... | 7a5ff4d... | northstarida.xtapro.k8s.edge | DEPLOY | INSTALLED    | 2026-11-26 06:23 |
+| 9e592988-c34e-4372-a421-a63facd6e5d6 | nextclo... | 38a8d5d... | northstarida.xtapro.k8s.edge | DEPLOY | INSTALLED    | 2026-12-08 04:34 |
 +--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
 |                                      |            |            |                              |        |              | TOTAL: 1         |
 +--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
@@ -275,19 +273,19 @@ Enter choice [1-9]: 7
 +--------------------------------------+----------------------+---------+-----------+-----------+-------------+-------------------------------------+------------------+------------------+
 | ID                                   | NAME                 | VERSION | OPERATION | STATE     | SOURCE TYPE | SOURCE                              | CREATED          | UPDATED          |
 +--------------------------------------+----------------------+---------+-----------+-----------+-------------+-------------------------------------+------------------+------------------+
-| 7a5ff4d8-8d05-4d46-97e8-7875bb19fdfe | pc-nextcloud-comp... | latest  | ONBOARD   | ONBOARDED | OCI_REPO    | {"authentication":{"password":"Harb | 2026-11-26 06:22 | 2026-11-26 06:22 |
+| 38a8d5d6-1768-4adb-a875-ad7f361331b1 | nextcloud-compose... | latest  | ONBOARD   | ONBOARDED | OCI_REPO    | {"authentication":{"password":"Harb | 2026-12-08 04:31 | 2026-12-08 04:31 |
 |                                      |                      |         |           |           |             | or12345","type":"basic","username": |                  |                  |
 |                                      |                      |         |           |           |             | "admin"},"registryUrl":"https://har |                  |                  |
 |                                      |                      |         |           |           |             | bor.machine:8443","repository":"lib |                  |                  |
-|                                      |                      |         |           |           |             | rary/pc-nextcloud-compose-app-packa |                  |                  |
-|                                      |                      |         |           |           |             | ge","tag":"latest"}                 |                  |                  |
+|                                      |                      |         |           |           |             | rary/nextcloud-compose-app-package" |                  |                  |
+|                                      |                      |         |           |           |             | ,"tag":"latest"}                    |                  |                  |
 +--------------------------------------+----------------------+---------+-----------+-----------+-------------+-------------------------------------+------------------+------------------+
 |                                      |                      |         |           |           |             |                                     | PAGE 1/1         | TOTAL: 1         |
 +--------------------------------------+----------------------+---------+-----------+-----------+-------------+-------------------------------------+------------------+------------------+
 
-Enter the package name/ID to deploy: 7a5ff4d8-8d05-4d46-97e8-7875bb19fdfe
+Enter the package name/ID to deploy: 38a8d5d6-1768-4adb-a875-ad7f361331b1
 
-🖥️  Available devices:
+🖥️  Available workload targets:
 ┌─────────────────────────────────────────┐
 │              Server Config              │
 ├─────────────────────────────────────────┤
@@ -296,28 +294,28 @@ Enter the package name/ID to deploy: 7a5ff4d8-8d05-4d46-97e8-7875bb19fdfe
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
 +------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+----------+
-| ID                           | CLIENT SPIFFEID   | CHARACTERISTICS              | DEPLOYMENT TYPE              | STATE     | CREATEDAT        | ELIGIBLE |
+| WORKLOAD TARGET ID           | CLIENT SPIFFEID   | CHARACTERISTICS              | DEPLOYMENT TYPE              | STATE     | CREATEDAT        | ELIGIBLE |
 +------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+----------+
-| northstarida.xtapro.k8s.edge | .../docker-client | [{margo.org/resource/cpu map | margo.org/deployment/compose | ONBOARDED | 2026-11-26 06:22 | true     |
+| northstarida.xtapro.k8s.edge | .../docker-client | [{margo.org/resource/cpu map | margo.org/deployment/compose | ONBOARDED | 2026-12-08 04:30 | true     |
 |                              |                   | [cpus:[map[architecture:amd6 |                              |           |                  |          |
 |                              |                   | 4 cores:24]]]} {margo.org/re |                              |           |                  |          |
-|                              |                   | source/memory map[memory:59] |                              |           |                  |          |
-|                              |                   | } {margo.org/resource/storag |                              |           |                  |          |
-|                              |                   | e map[storage:1862]} {margo. |                              |           |                  |          |
-|                              |                   | org/peripherals map[peripher |                              |           |                  |          |
-|                              |                   | als:[map[manufacturer:NVIDIA |                              |           |                  |          |
-|                              |                   |  type:gpu]]]} {margo.org/int |                              |           |                  |          |
-|                              |                   | erfaces map[interfaces:[map[ |                              |           |                  |          |
-|                              |                   | type:ethernet] map[type:blue |                              |           |                  |          |
-|                              |                   | tooth]]]} {margo.org/deploym |                              |           |                  |          |
-|                              |                   | ent/compose map[]}]          |                              |           |                  |          |
+|                              |                   | source/memory map[available: |                              |           |                  |          |
+|                              |                   | 10]} {margo.org/resource/sto |                              |           |                  |          |
+|                              |                   | rage map[available:1862]} {m |                              |           |                  |          |
+|                              |                   | argo.org/peripherals map[per |                              |           |                  |          |
+|                              |                   | ipherals:[map[manufacturer:N |                              |           |                  |          |
+|                              |                   | VIDIA type:gpu]]]} {margo.or |                              |           |                  |          |
+|                              |                   | g/interfaces map[interfaces: |                              |           |                  |          |
+|                              |                   | [map[type:ethernet] map[type |                              |           |                  |          |
+|                              |                   | :bluetooth]]]} {margo.org/de |                              |           |                  |          |
+|                              |                   | ployment/compose map[]}]     |                              |           |                  |          |
 +------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+----------+
 |                              |                   |                              |                              | PAGE 1/1  | TOTAL: 1         |          |
 +------------------------------+-------------------+------------------------------+------------------------------+-----------+------------------+----------+
 
-Enter the device ID for deployment: northstarida.xtapro.k8s.edge
+Enter the WorkloadTarget ID for deployment: northstarida.xtapro.k8s.edge
 
-🚀 Deploying '7a5ff4d8-8d05-4d46-97e8-7875bb19fdfe' to device 'northstarida.xtapro.k8s.edge'...
+🚀 Deploying '38a8d5d6-1768-4adb-a875-ad7f361331b1' to workloadTarget 'northstarida.xtapro.k8s.edge'...
 ┌─────────────────────────────────────────┐
 │              Server Config              │
 ├─────────────────────────────────────────┤
@@ -325,7 +323,7 @@ Enter the device ID for deployment: northstarida.xtapro.k8s.edge
 │ Port:      8082                         │
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
-deploymentId 6aecd13b-98a8-499a-b12d-451f56f0bb37 deploymentName nextcloud-stack-instance
+deploymentId 9e592988-c34e-4372-a421-a63facd6e5d6 deploymentName nextcloud-stack-instance
 
 Application configuration applied successfully
 
@@ -340,14 +338,14 @@ Application configuration applied successfully
 │ Basepath:  v1alpha2/margo/nbi/v1        │
 └─────────────────────────────────────────┘
 +--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
-| ID                                   | NAME       | PKG        | DEVICE                       | OP     | RUNNINGSTATE | UPDATED          |
+| DEPLOYMENT ID                        | NAME       | PKG        | DEVICE                       | OP     | RUNNINGSTATE | UPDATED          |
 +--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
-| 35809d9f-e1ec-4c77-bbb3-11c4a3fed626 | nextclo... | 7a5ff4d... | northstarida.xtapro.k8s.edge | DEPLOY | INSTALLED    | 2026-11-26 06:23 |
-| 6aecd13b-98a8-499a-b12d-451f56f0bb37 | nextclo... | 7a5ff4d... | northstarida.xtapro.k8s.edge | DEPLOY | PENDING      | 2026-11-26 06:36 |
+| 9e592988-c34e-4372-a421-a63facd6e5d6 | nextclo... | 38a8d5d... | northstarida.xtapro.k8s.edge | DEPLOY | PENDING      | 2026-12-08 04:34 |
 +--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
-|                                      |            |            |                              |        |              | TOTAL: 2         |
+|                                      |            |            |                              |        |              | TOTAL: 1         |
 +--------------------------------------+------------+------------+------------------------------+--------+--------------+------------------+
 
+Press Enter to continue...
 ```
 
 **Option 8: Delete Instance**

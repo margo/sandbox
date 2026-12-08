@@ -2,18 +2,18 @@
 # Instance/deployment management for WFM CLI
 
 list_devices() {
-  echo "🖥️  Listing all devices from WFM..."
+  echo "🖥️  Listing all WorkloadTargets from WFM..."
   if check_maestro_cli; then
-    ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices || echo "❌ Failed to list devices"
+    ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices || echo "❌ Failed to list WorkloadTargets"
   fi
   echo ""
   read -p "Press Enter to continue..."
 }
 
 list_devices_non_interactive() {
-  echo "🖥️  Listing all devices from WFM..."
+  echo "🖥️  Listing all WorkloadTargets from WFM..."
   if check_maestro_cli; then
-    ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices || echo "❌ Failed to list devices"
+    ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices || echo "❌ Failed to list WorkloadTargets"
   fi
   echo ""
 }
@@ -46,10 +46,10 @@ list_all() {
   fi
   
   echo ""
-  echo "🖥️  Devices:"
+  echo "🖥️  WorkloadTargets:"
   echo "----------"
   if check_maestro_cli; then
-    ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices || echo "❌ Failed to list devices"
+    ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices || echo "❌ Failed to list workloadTargets"
   fi
   
   echo ""
@@ -74,10 +74,10 @@ list_all_non_interactive() {
   fi
   
   echo ""
-  echo "🖥️  Devices:"
+  echo "🖥️  WorkloadTargets:"
   echo "----------"
   if check_maestro_cli; then
-    ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices || echo "❌ Failed to list devices"
+    ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices || echo "❌ Failed to list workloadTargets"
   fi
   
   echo ""
@@ -109,14 +109,14 @@ deploy_instance() {
   fi
   
   echo ""
-  echo "🖥️  Available devices:"
+  echo "🖥️  Available workload targets:"
   ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices --appPkgId "$package_id"
   
   echo ""
-  read -p "Enter the device ID for deployment: " device_id
+  read -p "Enter the WorkloadTarget ID for deployment: " workload_target_id
   
-  if [ -z "$device_id" ]; then
-    echo "❌ Device ID is required"
+  if [ -z "$workload_target_id" ]; then
+    echo "❌ WorkloadTarget ID is required"
     return 1
   fi
   
@@ -149,7 +149,7 @@ deploy_instance() {
   
   # Generate instance.yaml dynamically from OCI metadata
   local temp_instance_file=$(mktemp --suffix=.yaml)
-  if ! generate_instance_yaml_from_oci "$package_name" "$package_id" "$device_id" "$temp_instance_file" 2>/dev/null; then
+  if ! generate_instance_yaml_from_oci "$package_name" "$package_id" "$workload_target_id" "$temp_instance_file" 2>/dev/null; then
     # Fallback to template discovery
     deploy_file=$(get_instance_file_path "$package_name")
 
@@ -160,7 +160,7 @@ deploy_instance() {
     
     # Update template with values
     repository=$(get_oci_repository_path "$package_name")
-    sed -i "s|{{DEVICE_ID}}|$device_id|g" "$deploy_file" 2>/dev/null || true
+    sed -i "s|{{WORKLOADTARGET_ID}}|$workload_target_id|g" "$deploy_file" 2>/dev/null || true
     sed -i "s|{{PACKAGE_ID}}|$package_id|g" "$deploy_file" 2>/dev/null || true
     sed -i "s|{{REPOSITORY}}|$repository|g" "$deploy_file" 2>/dev/null || true
   else
@@ -186,7 +186,7 @@ deploy_instance() {
   fi
   
   echo ""
-  echo "🚀 Deploying '$package_id' to device '$device_id'..."
+  echo "🚀 Deploying '$package_id' to workloadTarget '$workload_target_id'..."
   
   if check_maestro_cli; then
     if ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" apply -f "$deploy_file"; then
@@ -209,25 +209,25 @@ deploy_instance() {
 
 deploy_instance_non_interactive() {
   local package_id="$1"
-  local device_id="$2"
+  local workload_target_id="$2"
   
   echo "🚀 Deploy Instance (Non-Interactive)"
   echo "===================================="
   
   if [ -z "$package_id" ]; then
     echo "❌ Error: Package name/ID is required"
-    echo "Usage: deploy_instance_non_interactive <package_id> <device_id>"
+    echo "Usage: deploy_instance_non_interactive <package_id> <workload_target_id>"
     return 1
   fi
   
-  if [ -z "$device_id" ]; then
-    echo "❌ Error: Device ID is required"
-    echo "Usage: deploy_instance_non_interactive <package_id> <device_id>"
+  if [ -z "$workload_target_id" ]; then
+    echo "❌ Error: WorkloadTarget ID is required"
+    echo "Usage: deploy_instance_non_interactive <package_id> <workload_target_id>"
     return 1
   fi
   
   echo "📦 Package: $package_id"
-  echo "🖥️  Device: $device_id"
+  echo "🖥️  Device: $workload_target_id"
   
   # Get app package details and extract metadata.name
   app_packages=$(${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list app-pkg -o json 2>/dev/null)
@@ -259,7 +259,7 @@ deploy_instance_non_interactive() {
   # Generate instance.yaml dynamically from OCI metadata
   local temp_instance_file=$(mktemp --suffix=.yaml)
   
-  if ! generate_instance_yaml_from_oci "$package_name" "$package_id" "$device_id" "$temp_instance_file" 2>/dev/null; then
+  if ! generate_instance_yaml_from_oci "$package_name" "$package_id" "$workload_target_id" "$temp_instance_file" 2>/dev/null; then
     # Fallback to template discovery
     deploy_file=$(get_instance_file_path "$package_name")
     
@@ -271,7 +271,7 @@ deploy_instance_non_interactive() {
     
     # Update template with values
     repository=$(get_oci_repository_path "$package_name")
-    sed -i "s|{{DEVICE_ID}}|$device_id|g" "$deploy_file" 2>/dev/null || true
+    sed -i "s|{{WORKLOADTARGET_ID}}|$workload_target_id|g" "$deploy_file" 2>/dev/null || true
     sed -i "s|{{PACKAGE_ID}}|$package_id|g" "$deploy_file" 2>/dev/null || true
     sed -i "s|{{REPOSITORY}}|$repository|g" "$deploy_file" 2>/dev/null || true
   else
@@ -297,7 +297,7 @@ deploy_instance_non_interactive() {
   fi
   
   echo ""
-  echo "🚀 Deploying '$package_id' to device '$device_id'..."
+  echo "🚀 Deploying '$package_id' to device '$workload_target_id'..."
   if check_maestro_cli; then
     local deploy_output
     deploy_output=$(${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" apply -f "$deploy_file" 2>&1)

@@ -150,7 +150,7 @@ Only update values that describe resources actually delegated to Margo workloads
 - `margo.org/interfaces` — network interfaces (e.g., ethernet, wifi, bluetooth)
 - `margo.org/deployment/<type>` — supported deployment technologies (e.g., `margo.org/deployment/compose` or `margo.org/deployment/helm`) with an empty properties object `{}`
 
-See the [Margo Profiles specification](https://github.com/margo/specification/blob/4137e6a6cd0b34f0eb4e7bb3382c1248cf71b3d5/system-design/specification/margo-management-interface/profiles.md) for the complete schema and allowed values.
+See the [Margo Profiles specification](https://docs.margo.org/specification/margo-management-interface/profiles) for the complete schema and allowed values.
 
 ## Runtimes & features
 
@@ -169,7 +169,7 @@ Operational features:
 
 ### Profile placement constraint matching
 
-Before deploying an application, the agent evaluates the deployment profile's optional `placementConstraints` against its reported profile characteristics in `config/profiles.json`. In the schema-agnostic matching model introduced in PR #233, `placementConstraints` unifies both resource capacities (CPU, memory, storage) and hardware eligibility rules into a list of generic `matchExpressions`.
+Before deploying an application, the agent evaluates the deployment profile's optional `placementConstraints` against its reported profile characteristics in `config/profiles.json`. `placementConstraints` unifies both resource capacities (CPU, memory, storage) and hardware eligibility rules into a list of generic `matchExpressions`.
 
 Each match expression targets a specific characteristic and specifies how its properties must be matched:
 - `key` (required): Identifies the profile characteristic to evaluate (e.g., `margo.org/resource/cpu`, `margo.org/resource/memory`, `margo.org/peripherals`, `margo.org/interfaces`). If `property` is omitted, the expression tests solely for the existence of the characteristic (e.g., verifying support for `margo.org/deployment/compose` or `margo.org/deployment/helm`).

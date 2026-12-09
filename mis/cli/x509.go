@@ -75,7 +75,7 @@ Output files (will be overwritten if they already exist):
 Required Flags:
   --spiffeID   The SPIFFE ID to embed in the SVID.
 			   Must follow the format: spiffe://<trust-domain>/<path>.
-			   It is authoritative even when csr is provided. 
+			   It is authoritative even when csr contains one. 
   --csrPath    Path on disk of CSR for generating SVID.
 			   May contain 1 SPIFFE ID in URI SAN
 			   spiffe Id format: spiffe://<trust-domain>/<path>.
@@ -161,6 +161,16 @@ func mintx509SVID(flags *x509Flags) {
 		log.Fatalf("failed to mint x509 SVIDs, err : %s", err.Error())
 	}
 
+	// Remove existing output certificate & Key so generated files are always fresh
+	err = os.RemoveAll(path.Join(flags.OutputDir, CertName))
+	if err != nil {
+		log.Fatalf("failed to remove existing artifacts, err: %s", err.Error())
+	}
+	err = os.RemoveAll(path.Join(flags.OutputDir, CertKeyName))
+	if err != nil {
+		log.Fatalf("failed to remove existing artifacts, err: %s", err.Error())
+	}
+
 	// Create files for certificate & key
 	// Create folder:
 	err = os.MkdirAll(flags.OutputDir, 0o750)
@@ -213,16 +223,16 @@ func init() {
 		"DNS name to include as a SAN in the SVID (can be specified multiple times)",
 	)
 
-	// --spiffeID flag: the SPIFFE ID for the SVID (required when CSR is not provided)
+	// --spiffeID flag: the SPIFFE ID for the SVID (required)
 	x509Cmd.Flags().StringVar(
 		&flags.SpiffeID,
 		"spiffeID",
 		"",
-		`SPIFFE ID to embed in the SVID. Must follow the format: spiffe://<trust-domain>/<path>
-		 Example: spiffe://example.org/myservice.`,
+		`SPIFFE ID to embed in the SVID. Must follow the format: spiffe://<trust-domain>/margo/wfm/<wfm-id> OR spiffe://<trust-domain>/margo/wfm/<wfm-id>/client/<wfm-client-id>
+		 Example: spiffe://margo.org/margo/wfm/wfm1.`,
 	)
 
-	// --csrPath flag: path on disk where CSR is present (required when SPIFFE ID is not provided)
+	// --csrPath flag: path on disk where CSR is present (optional)
 	x509Cmd.Flags().StringVar(
 		&flags.CSRPath,
 		"csrPath",
@@ -260,8 +270,8 @@ func validateX509Flags(f x509Flags) error {
 		}
 	}
 
-	// Validate SPIFFE ID format only if CSR is not provided.
-	if err := validateSpiffeID(f.SpiffeID); f.CSRPath == "" && err != nil {
+	// Validate SPIFFE ID format always
+	if err := validateSpiffeID(f.SpiffeID); err != nil {
 		return err
 	}
 

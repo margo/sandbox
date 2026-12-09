@@ -371,5 +371,7 @@ func (m *MisRestAPI) isAdvertisedIPRequest(authority string) bool {
 		// domain name used
 		return false
 	}
-	return authority == m.cnf.HTTPS.AdvertisedAddress
+	// In case advertised address has IP only (assuming it is being served at 443), then it should be compared with host
+	// else it should be compared with authority (host+port). Match with either of those validates usecase.
+	return authority == m.cnf.HTTPS.AdvertisedAddress || host == m.cnf.HTTPS.AdvertisedAddress
 }

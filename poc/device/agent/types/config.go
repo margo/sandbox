@@ -219,7 +219,7 @@ func validateMIAFConfig(m *MIAFConfig) error {
 
 	for _, f := range urlFields {
 		u, err := url.Parse(f.value)
-		if err != nil || !u.IsAbs() || (u.Scheme != "http" && u.Scheme != "https") ||
+		if err != nil || !u.IsAbs() || (u.Scheme != "https") ||
 			u.Hostname() == "" {
 			return fmt.Errorf("%s must be a valid absolute URL, got %q", f.name, f.value)
 		}

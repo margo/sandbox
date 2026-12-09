@@ -203,10 +203,12 @@ func validateIntermediateCAConstraints(cert *x509.Certificate, pos int) error {
 	// An intermediate MUST have a different Subject and Issuer.
 	// Self-signed == root CA, which must not appear in the intermediate chain.
 	if cert.Subject.String() == cert.Issuer.String() {
-		return fmt.Errorf(
-			"%s: Subject and Issuer are identical — this appears to be a root CA, not an intermediate",
-			label,
-		)
+		if err := cert.CheckSignatureFrom(cert); err == nil {
+			return fmt.Errorf(
+				"%s: Subject and Issuer are identical — this appears to be a root CA, not an intermediate",
+				label,
+			)
+		}
 	}
 
 	if err := validatePublicKeyAlgorithm(cert); err != nil {

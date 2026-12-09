@@ -194,13 +194,13 @@ func ParseMIAFConfig(input MIAFInput, principal string) (*ParsedMIAFConfig, erro
 
 	// --- X.509 certificate with optional intermediate chain ---
 	if input.X509.SVIDWithIntermediatePath != "" {
-		raw, err := readFile("miaf.x509.certPath", input.X509.SVIDWithIntermediatePath)
+		raw, err := readFile("miaf.x509.svidWithIntermediatePath", input.X509.SVIDWithIntermediatePath)
 		if err != nil {
 			return nil, err
 		}
 		if len(bytes.TrimSpace(raw)) == 0 {
 			return nil, fmt.Errorf(
-				"miaf.x509.certPath: file %q must not be empty",
+				"miaf.x509.svidWithIntermediatePath: file %q must not be empty",
 				input.X509.SVIDWithIntermediatePath,
 			)
 		}
@@ -208,7 +208,7 @@ func ParseMIAFConfig(input MIAFInput, principal string) (*ParsedMIAFConfig, erro
 		leafPEM, chainPEM := SplitLeafAndChain(raw)
 		if leafPEM == nil {
 			return nil, fmt.Errorf(
-				"miaf.x509.certPath: file %q contains no valid PEM block",
+				"miaf.x509.svidWithIntermediatePath: file %q contains no valid PEM block",
 				input.X509.SVIDWithIntermediatePath,
 			)
 		}
@@ -217,7 +217,7 @@ func ParseMIAFConfig(input MIAFInput, principal string) (*ParsedMIAFConfig, erro
 		spiffeID, err := validators.ValidateX509SVID(leafPEM, principal)
 		if err != nil {
 			return nil, fmt.Errorf(
-				"miaf.x509.certPath: file %q not a valid x509 SVID certificate, err: %s",
+				"miaf.x509.svidWithIntermediatePath: file %q not a valid x509 SVID certificate, err: %s",
 				input.X509.SVIDWithIntermediatePath, err.Error(),
 			)
 		}
@@ -237,7 +237,7 @@ func ParseMIAFConfig(input MIAFInput, principal string) (*ParsedMIAFConfig, erro
 		if len(chainPEM) > 0 {
 			if err := validators.ValidateIntermediateCACertificates(chainPEM); err != nil {
 				return nil, fmt.Errorf(
-					"miaf.x509.certPath: file %q contains an invalid intermediate CA chain, err: %s",
+					"miaf.x509.svidWithIntermediatePath: file %q contains an invalid intermediate CA chain, err: %s",
 					input.X509.SVIDWithIntermediatePath,
 					err.Error(),
 				)
@@ -293,19 +293,19 @@ func ParseMIAFConfig(input MIAFInput, principal string) (*ParsedMIAFConfig, erro
 
 	// --- MIS CA certificate ---
 	if input.MIS.TrustAnchorPath != "" {
-		ca, err := readFile("miaf.mis.caPath", input.MIS.TrustAnchorPath)
+		ca, err := readFile("miaf.mis.trustAnchorPath", input.MIS.TrustAnchorPath)
 		if err != nil {
 			return nil, err
 		}
 		if len(bytes.TrimSpace(ca)) == 0 {
 			return nil, fmt.Errorf(
-				"miaf.mis.caPath: file %q must not be empty",
+				"miaf.mis.trustAnchorPath: file %q must not be empty",
 				input.MIS.TrustAnchorPath,
 			)
 		}
 		if _, err = validators.ValidateRootCACertificate(ca); err != nil {
 			return nil, fmt.Errorf(
-				"miaf.mis.caPath: file %q must be a valid ca certificate, err: %s",
+				"miaf.mis.trustAnchorPath: file %q must be a valid ca certificate, err: %s",
 				input.MIS.TrustAnchorPath, err.Error(),
 			)
 		}

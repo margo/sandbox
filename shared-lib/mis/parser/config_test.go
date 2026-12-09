@@ -215,7 +215,7 @@ func TestParseMIAFConfig_CertPathNotFound_ReturnsError(t *testing.T) {
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.x509.certPath")
+	assert.Contains(t, err.Error(), "miaf.x509.svidWithIntermediatePath")
 }
 
 func TestParseMIAFConfig_CertFileEmpty_ReturnsError(t *testing.T) {
@@ -226,7 +226,7 @@ func TestParseMIAFConfig_CertFileEmpty_ReturnsError(t *testing.T) {
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.x509.certPath")
+	assert.Contains(t, err.Error(), "miaf.x509.svidWithIntermediatePath")
 	assert.Contains(t, err.Error(), "must not be empty")
 }
 
@@ -243,7 +243,7 @@ func TestParseMIAFConfig_CertFileInvalidPEM_ReturnsError(t *testing.T) {
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.x509.certPath")
+	assert.Contains(t, err.Error(), "miaf.x509.svidWithIntermediatePath")
 	assert.Contains(t, err.Error(), "contains no valid PEM block")
 }
 
@@ -294,7 +294,7 @@ func TestParseMIAFConfig_CAPathNotFound_ReturnsError(t *testing.T) {
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.mis.caPath")
+	assert.Contains(t, err.Error(), "miaf.mis.trustAnchorPath")
 }
 
 func TestParseMIAFConfig_CAFileEmpty_ReturnsError(t *testing.T) {
@@ -305,7 +305,7 @@ func TestParseMIAFConfig_CAFileEmpty_ReturnsError(t *testing.T) {
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.mis.caPath")
+	assert.Contains(t, err.Error(), "miaf.mis.trustAnchorPath")
 	assert.Contains(t, err.Error(), "must not be empty")
 }
 
@@ -317,7 +317,7 @@ func TestParseMIAFConfig_CAFileInvalidPEM_ReturnsError(t *testing.T) {
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.mis.caPath")
+	assert.Contains(t, err.Error(), "miaf.mis.trustAnchorPath")
 	assert.Contains(t, err.Error(), "must be a valid ca certificate")
 }
 

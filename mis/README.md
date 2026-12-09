@@ -161,6 +161,7 @@ MIS requires a JSON configuration file passed to the `start` command via `--conf
 {
   "trustDomain": "margo.org",
   "refreshHint": 500,
+  "defaultSVIDTTL": 604800,
   "trustBundleURI": ".well-known/spiffe/bundle.json",
   "log": {
     "level": "info"
@@ -170,7 +171,8 @@ MIS requires a JSON configuration file passed to the `start` command via `--conf
     "key": "./certs/ca.key"
   },
   "https": {
-    "addr": ":18443",
+    "advertisedAddress": "192.168.1.10:9443",
+    "addr": ":9443",
     "ca": "./certs/https-ca.crt",
     "cert": "./certs/https-server.crt",
     "key": "./certs/https-server.key"
@@ -184,11 +186,13 @@ MIS requires a JSON configuration file passed to the `start` command via `--conf
 |-------|------|-------------|
 | `trustDomain` | `string` | The SPIFFE trust domain for this deployment (e.g. `margo.org`). Used as the authority in SPIFFE IDs: `spiffe://<trustDomain>/...` |
 | `refreshHint` | `integer` | Hint (in seconds) indicating how frequently clients should refresh the SPIFFE trust bundle from MIS. Must be a positive integer. |
+| `defaultSVIDTTL` | `integer` | Default SVID lifetime in seconds (for example, `604800` for 7 days). |
 | `trustBundleURI` | `string` | The URI path at which the SPIFFE trust bundle is served (e.g. `.well-known/spiffe/bundle.json`) |
 | `log.level` | `string` | Logging verbosity. Accepted values: `debug`, `info`, `warn`, `error` |
 | `ca.cert` | `string` | Path to the Minter CA certificate used to sign X.509 SVIDs |
 | `ca.key` | `string` | Path to the Minter CA private key |
-| `https.addr` | `string` | Address and port for the HTTPS REST API server (e.g. `:18443`, `:443`) |
+| `https.addr` | `string` | Address and port for the HTTPS REST API server (e.g. `:9443`, `:443`) |
+| `https.advertisedAddress` | `string` | IPv4 or IPv4:PORT that clients use to reach MIS. Hostnames and IPv6 are not accepted. |
 | `https.ca` | `string` | Path to the HTTPS CA certificate used for mutual TLS client verification |
 | `https.cert` | `string` | Path to the HTTPS server certificate |
 | `https.key` | `string` | Path to the HTTPS server private key |
@@ -411,7 +415,7 @@ make container
 docker run \
   -v $(pwd)/certs:/certs \
   -v $(pwd)/configuration.json:/configuration.json \
-  -p 18443:18443 \
+  -p 9443:9443 \
   mis:latest start --config /configuration.json
 ```
 

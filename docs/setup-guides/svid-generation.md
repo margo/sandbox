@@ -16,7 +16,7 @@ Option 6 in the MIS menu asks you to choose a mode. Both modes produce an X.509-
 
 | Mode | Who generates the private key | Files produced | Use when |
 |------|------------------------------|----------------|----------|
-| **Installed** | MIS generates the key and the certificate together | `payload-cert.pem`, `payload-key.pem` | The private key can leave the host. |
+| **Installed** | The operator generates the key pair and certificate, using MIS | `payload-cert.pem`, `payload-key.pem` | The private key can leave the host. |
 | **Enrolled** | The principal generates its own key and CSR | `payload-cert.pem` | The private key must stay on the principal's host, for example in an HSM. |
 
 ## Generate an SVID

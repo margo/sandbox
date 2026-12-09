@@ -46,7 +46,7 @@ Enrollment issues the first SVID for a principal. The sandbox supports two acqui
 
 | Mode | Who generates the private key | Files produced | Use when |
 |---|---|---|---|
-| **Installed** | MIS generates the key and certificate | `payload-cert.pem`, `payload-key.pem` | The private key can leave the MIS host. |
+| **Installed** | The operator generates the key pair and certificate, using MIS | `payload-cert.pem`, `payload-key.pem` | The private key can leave the MIS host. |
 | **Enrolled** | The principal generates its own key and CSR | `payload-cert.pem` | The private key must stay on the principal's host, for example in an HSM. |
 
 > **Specification:** "In the enrolled mode, the operator accepts the CSR that the principal exports. In the installed mode, the operator generates the key pair centrally and accepts the resulting concentration of key custody."
@@ -80,7 +80,7 @@ Renewal replaces the certificate for an existing SPIFFE ID before it expires. Th
 ### Renewal Procedure
 
 1. Generate a new SVID for the same SPIFFE ID using option 6 in `mis.sh`.
-   - **Installed mode:** MIS produces `payload-cert.pem` and `payload-key.pem`.
+   - **Installed mode:** The operator generates the key pair with MIS, which produces `payload-cert.pem` and `payload-key.pem`.
    - **Enrolled mode:** The principal creates a CSR for the same SPIFFE ID. MIS signs it and produces `payload-cert.pem`. The principal keeps its private key.
 2. Replace the identity files for the principal, as described in the following subsections.
 3. Restart the principal so it loads the new identity material. Replacing the files without a restart does not reload them.

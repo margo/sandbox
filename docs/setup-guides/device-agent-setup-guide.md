@@ -51,7 +51,7 @@ The WFM Client needs an X.509-SVID and a private key. Choose one mode:
 
 | Mode | Who generates the private key | Use when |
 |------|------------------------------|----------|
-| **Installed** | MIS generates the key and the certificate together | The private key can leave the device VM. |
+| **Installed** | The operator generates the key pair and certificate, using MIS | The private key can leave the device VM. |
 | **Enrolled** | The WFM Client generates its own key and CSR | The private key must stay on the device VM, for example in an HSM. |
 
 #### Option A: Installed Mode

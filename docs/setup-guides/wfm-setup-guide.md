@@ -87,7 +87,7 @@ WFM needs an X.509-SVID from MIS. Choose one mode:
 
 | Mode | Who generates the private key | Use when |
 |------|------------------------------|----------|
-| **Installed** | MIS generates the key and the certificate together | The private key can leave the host. |
+| **Installed** | The operator generates the key pair and certificate, using MIS | The private key can leave the host. |
 | **Enrolled** | WFM generates its own key and CSR | The private key must stay on the host, for example in an HSM. |
 
 #### Option A: Installed Mode

@@ -149,11 +149,13 @@ The agent connects to MIS to fetch and refresh the SPIFFE trust bundle dynamical
 ```yaml
 miaf:
   x509:
-    certPath: "./config/identity/payload-cert.pem"
+    svidWithIntermediatePath: "./config/identity/payload-cert.pem"
     keyPath: "./config/identity/payload-key.pem"
   mis:
-    endpoint: "https://<mis-host>:<port>"
-    caPath: "./config/mis/https-ca.crt"
+    trustAnchorPath: "./config/mis/https-ca.crt"
+    trustBundle:
+      staticPath: "./config/mis/trust-bundle.json"
+    discoveryDocumentURL: "https://<mis-host>:<port>/.well-known/margo"
     cacheInterval: 60
 ```
 
@@ -161,17 +163,16 @@ miaf:
 
 ##### Mode 2: Static Trust Bundle (No MIS Endpoint)
 
-Use a pre-fetched trust bundle from disk. `trustDomain` is required in this mode.
+Use a pre-fetched trust bundle from disk. No MIS URL is set, so no trust anchor or pin is needed. The trust domain is read from the SVID.
 
 ```yaml
 miaf:
   x509:
-    certPath: "./config/identity/payload-cert.pem"
+    svidWithIntermediatePath: "./config/identity/payload-cert.pem"
     keyPath: "./config/identity/payload-key.pem"
   mis:
-    trustDomain: "margo.org"
     trustBundle:
-      path: "./config/mis/trust-bundle.json"
+      staticPath: "./config/mis/trust-bundle.json"
 ```
 
 ---
@@ -183,15 +184,15 @@ Combines a local trust bundle with a live MIS endpoint for refreshes.
 ```yaml
 miaf:
   x509:
-    certPath: "./config/identity/payload-cert.pem"
+    svidWithIntermediatePath: "./config/identity/payload-cert.pem"
     keyPath: "./config/identity/payload-key.pem"
   mis:
-    endpoint: "https://<mis-host>:<port>"
-    caPath: "./config/mis/https-ca.crt"
-    cacheInterval: 60
+    trustAnchorPath: "./config/mis/https-ca.crt"
     trustBundle:
-      uri: "/.well-known/spiffe/bundle.json"
-      path: "./config/mis/trust-bundle.json"
+      staticPath: "./config/mis/trust-bundle.json"
+      uri: "https://<mis-host>:<port>/.well-known/spiffe/bundle.json"
+    discoveryDocumentURL: "https://<mis-host>:<port>/.well-known/margo"
+    cacheInterval: 60
 ```
 
 ---
@@ -201,12 +202,11 @@ miaf:
 | Rule | Details |
 |------|---------|
 | `miaf` block | Mandatory — must not be omitted |
-| `x509.certPath` + `x509.keyPath` | Always required |
-| `mis.endpoint` + `mis.caPath` | Must be provided together — one without the other is invalid |
-| `trustBundle.path` | Makes `endpoint`, `caPath`, and `trustBundle.uri` optional |
-| Without `trustBundle.path` | `endpoint` + `caPath` are required |
-| `trustDomain` | Required when no `endpoint` + `caPath` (static mode) |
-| `trustBundle.uri` | If provided, `endpoint` + `caPath` must also be present |
+| `x509.svidWithIntermediatePath` + `x509.keyPath` | Always required |
+| `mis.trustBundle.staticPath` | Always required |
+| `mis.trustAnchorPath` or `mis.trustPins` | Required when `discoveryDocumentURL` or `trustBundle.uri` is set. Use `trustAnchorPath` for domain names and `trustPins` for IP addresses |
+| `mis.discoveryDocumentURL` and `mis.trustBundle.uri` | Optional. Set either or both |
+| `mis.trustDomain` | Removed. The trust domain is read from the SVID |
 
 Also configure the runtime and WFM connection in `config.yaml`:
 
@@ -278,7 +278,7 @@ root     7978 ... ./device-agent --config config/config.yaml
 ## ⚠️ Important Notes
 
 - The `miaf` block is mandatory — the agent will not start without it
-- `mis.endpoint` and `mis.caPath` must always be configured together
+- `mis.trustAnchorPath` or `mis.trustPins` is required whenever `discoveryDocumentURL` or `trustBundle.uri` is set
 - Ensure the MIS endpoint is reachable from the device-agent machine
 - Missing or incorrect certificate paths will cause startup failure
 - Use logs for debugging issues

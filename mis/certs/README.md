@@ -89,7 +89,7 @@ services:
   mis:
     image: mis:latest
     ports:
-      - "18443:18443"
+      - "9443:9443"
     volumes:
       - ./certs:/certs:ro
       - ./configuration.json:/configuration.json:ro
@@ -100,15 +100,23 @@ The corresponding `configuration.json` should reference the mounted paths:
 
 ```json
 {
+  "trustDomain": "margo.org",
+  "refreshHint": 500,
+  "defaultSVIDTTL": 604800,
+  "trustBundleURI": ".well-known/spiffe/bundle.json",
+  "log": {
+    "level": "info"
+  },
   "ca": {
     "cert": "/certs/ca.crt",
-    "key":  "/certs/ca.key"
+    "key": "/certs/ca.key"
   },
   "https": {
-    "ca":        "/certs/https-ca.crt",
-    "cert":      "/certs/https-server.crt",
-    "key":       "/certs/https-server.key",
-    "trust-pin": "/certs/https-ca-trust-pin.txt"
+    "advertisedAddress": "10.139.2.60:9443",
+    "addr": ":9443",
+    "ca": "/certs/https-ca.crt",
+    "cert": "/certs/https-server.crt",
+    "key": "/certs/https-server.key"
   }
 }
 ```

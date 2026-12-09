@@ -232,7 +232,7 @@ You can follow this step as many times as required to generate SVIDs for differe
 1. Open the MIS menu, as shown above.
 2. Select **6) Generate SVID**.
 3. Choose a mode when prompted:
-   - **Installed mode:** MIS generates the private key and the certificate together. Use this when the key may leave the host.
+   - **Installed mode:** The operator generates the private key and certificate with MIS. Use this when the key may leave the host.
    - **Enrolled mode:** The principal generates its own key and sends a certificate signing request (CSR). MIS signs it. Use this when the private key must stay on the host, for example with an HSM.
 
 For step-by-step instructions for both modes, see [Generate an X.509 SVID](./svid-generation.md#generate-an-x509-svid).

@@ -13,7 +13,7 @@ DEFAULT_COMPOSE_REVISION="${DEFAULT_COMPOSE_REVISION:-1.0.0}"
 generate_instance_yaml_from_oci() {
   local package_name="$1"
   local package_id="$2"
-  local device_id="$3"
+  local workload_target_id="$3"
   local output_file="$4"
 
   local harbor_url="${EXPOSED_HARBOR_HOST}:${EXPOSED_HARBOR_PORT}"
@@ -60,7 +60,7 @@ generate_instance_yaml_from_oci() {
 
   local repository=$(get_oci_repository_path "$package_name" "$temp_dir/margo.yaml")
 
-  generate_instance "$app_identifier" "$package_id" "$device_id" "$repository" "$output_file" "$temp_dir/margo.yaml" "$profile_key"
+  generate_instance "$app_identifier" "$package_id" "$workload_target_id" "$repository" "$output_file" "$temp_dir/margo.yaml" "$profile_key"
   local gen_status=$?
 
   cd - >/dev/null
@@ -71,7 +71,7 @@ generate_instance_yaml_from_oci() {
 generate_instance() {
   local app_identifier="$1"
   local package_id="$2"
-  local device_id="$3"
+  local workload_target_id="$3"
   local repository="$4"
   local output_file="$5"
   local margo_file="$6"
@@ -97,7 +97,7 @@ spec:
   appPackageRef:
     id: ${package_id}
   deviceRef:
-    id: ${device_id}
+    id: ${workload_target_id}
   deploymentProfile:
     key: ${profile_key}
     components:

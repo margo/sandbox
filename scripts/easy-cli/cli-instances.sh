@@ -160,7 +160,7 @@ deploy_instance() {
     
     # Update template with values
     repository=$(get_oci_repository_path "$package_name")
-    sed -i "s|{{WORKLOADTARGET_ID}}|$workload_target_id|g" "$deploy_file" 2>/dev/null || true
+    sed -i "s|{{WORKLOAD_TARGET_ID}}|$workload_target_id|g" "$deploy_file" 2>/dev/null || true
     sed -i "s|{{PACKAGE_ID}}|$package_id|g" "$deploy_file" 2>/dev/null || true
     sed -i "s|{{REPOSITORY}}|$repository|g" "$deploy_file" 2>/dev/null || true
   else
@@ -271,7 +271,7 @@ deploy_instance_non_interactive() {
     
     # Update template with values
     repository=$(get_oci_repository_path "$package_name")
-    sed -i "s|{{WORKLOADTARGET_ID}}|$workload_target_id|g" "$deploy_file" 2>/dev/null || true
+    sed -i "s|{{WORKLOAD_TARGET_ID}}|$workload_target_id|g" "$deploy_file" 2>/dev/null || true
     sed -i "s|{{PACKAGE_ID}}|$package_id|g" "$deploy_file" 2>/dev/null || true
     sed -i "s|{{REPOSITORY}}|$repository|g" "$deploy_file" 2>/dev/null || true
   else

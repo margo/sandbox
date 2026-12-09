@@ -48,7 +48,7 @@ type x509Flags struct {
 	CSRPath string
 
 	// TTL is the validity duration in seconds for the generated SVID.
-	// Defaults to 86400 (24 hours) if not provided.
+	// Defaults to 604800 (7 days) if not provided.
 	TTL int
 
 	// OutputDir is the directory where the generated SVID and private key will be saved.

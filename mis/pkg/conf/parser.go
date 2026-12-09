@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/margo/sandbox/mis/pkg/log"
+	"github.com/margo/sandbox/mis/pkg/types"
 )
 
 type Config struct {
@@ -149,7 +150,7 @@ func validateConfig(cfg *Config) error {
 	}
 
 	if cfg.DefaultSVIDTTL <= 0 {
-		cfg.DefaultSVIDTTL = 604800 // 7 Days
+		cfg.DefaultSVIDTTL = types.DefaultTTL // 7 Days
 	}
 
 	return errors.Join(errs...)

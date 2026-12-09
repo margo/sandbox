@@ -23,7 +23,7 @@ fi
 DEFAULT_TTL=604800   # 7 days in seconds
 OUTPUT_DIR_IN_CONTAINER="/tmp/svidCert"   # ← Change to absolute path
 CSR_CONTAINER_PATH="/tmp"
-
+OUTPUT_ROOT="${SVID_OUTPUT_ROOT:-$PWD}"   # absolute base dir for host output
 # --- Colors & Logging ---
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -115,9 +115,9 @@ parse_spiffe_id() {
 resolve_host_output_dir() {
   local mode="$1"
   if [[ "$mode" == "wfm" ]]; then
-    HOST_OUTPUT_DIR="x509svid-${WFM_ID}"
+    HOST_OUTPUT_DIR="${OUTPUT_ROOT}/x509svid-${WFM_ID}"
   else
-    HOST_OUTPUT_DIR="x509svid-${WFM_ID}-${WFM_CLIENT_ID}"
+    HOST_OUTPUT_DIR="${OUTPUT_ROOT}/x509svid-${WFM_ID}-${WFM_CLIENT_ID}"
   fi
 }
 
@@ -217,8 +217,8 @@ copy_certs_to_host() {
   local mode_label="$1"
 
   log_step "[${mode_label}] Copying certificates from container to host"
-  log_info "Container path : ${CONTAINER_NAME}:${OUTPUT_DIR_IN_CONTAINER}"
-  log_info "Host path      : $(pwd)/${HOST_OUTPUT_DIR}"
+  log_info "Container path : ${CONTAINER_NAME}:/${OUTPUT_DIR_IN_CONTAINER}"
+  log_info "Host path      : ${HOST_OUTPUT_DIR}"
 
   if [[ -d "${HOST_OUTPUT_DIR}" ]]; then
     log_warn "Directory '${HOST_OUTPUT_DIR}' already exists locally. Removing and replacing."
@@ -228,8 +228,8 @@ copy_certs_to_host() {
   mkdir -p "${HOST_OUTPUT_DIR}"
 
   # Copy contents (not the directory itself) to avoid nesting
-  docker cp "${CONTAINER_NAME}:${OUTPUT_DIR_IN_CONTAINER}/." "${HOST_OUTPUT_DIR}/"
-  log_info "Certificates copied to '$(pwd)/${HOST_OUTPUT_DIR}'. ✓"
+  docker cp "${CONTAINER_NAME}:${OUTPUT_DIR_IN_CONTAINER}/" "${HOST_OUTPUT_DIR}/"
+  log_info "Certificates copied to ${HOST_OUTPUT_DIR}. ✓"
 
   # Clean up output dir inside container after copying
   docker exec "${CONTAINER_NAME}" rm -rf "${OUTPUT_DIR_IN_CONTAINER}"
@@ -354,13 +354,13 @@ _run_interactive_installed() {
   echo "  SPIFFE ID  : ${SPIFFE_ID}"
   echo "  TTL        : ${TTL} seconds"
   echo "  DNS SANs   : ${DNS_LIST:-(none)}"
-  echo "  Output Dir : $(pwd)/${HOST_OUTPUT_DIR}"
+  echo "  Output Dir : ${HOST_OUTPUT_DIR}"
   echo ""
   read -rp "  Proceed? [Y/n]: " confirm
   confirm="${confirm:-Y}"
   if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
-    log_warn "Aborted by user. No SVID was generated"
-    exit 2
+    log_warn "Aborted by user."
+    exit 0
   fi
 
   mint_svid_installed "$SPIFFE_ID" "$TTL" "$DNS_LIST" "$MODE_LABEL"
@@ -488,8 +488,8 @@ _run_interactive_enrolled() {
   mint_svid_enrolled "$SPIFFE_ID" "$HOST_CSR_PATH" "$TTL" "$DNS_LIST" "$MODE_LABEL"
   copy_certs_to_host "$MODE_LABEL"
 
-  log_section "Done [${MODE_LABEL} — Enrolled mode]"
-  log_info "X.509 SVID certificates are available at: $(pwd)/${HOST_OUTPUT_DIR}"
+  log_section "Done [${MODE_LABEL}]"
+  log_info "X.509 SVID certificates are available at: ${HOST_OUTPUT_DIR}"
 }
 
 # =============================================================================
@@ -527,12 +527,12 @@ run_automated() {
   parse_spiffe_id "$auto_spiffe_id" "$auto_mode"
 
   if [[ "$auto_mode" == "wfm" ]]; then
-    HOST_OUTPUT_DIR="x509svid-wfm"
+    HOST_OUTPUT_DIR="${OUTPUT_ROOT}/x509svid-wfm"
   else
-    HOST_OUTPUT_DIR="x509svid-wfmclient"
+    HOST_OUTPUT_DIR="${OUTPUT_ROOT}/x509svid-wfmclient"
   fi
 
-  log_info "Output Dir : $(pwd)/${HOST_OUTPUT_DIR}"
+  log_info "Output Dir : ${HOST_OUTPUT_DIR}"
 
   if [[ -n "$auto_csr_path" ]]; then
     # Enrolled mode: principal supplies its own CSR; MIS signs and returns certificate only
@@ -547,7 +547,7 @@ run_automated() {
   copy_certs_to_host "$MODE_LABEL"
 
   log_section "Done [${MODE_LABEL}]"
-  log_info "X.509 SVID certificates are available at: $(pwd)/${HOST_OUTPUT_DIR}"
+  log_info "X.509 SVID certificates are available at: ${HOST_OUTPUT_DIR}"
 }
 
 # =============================================================================

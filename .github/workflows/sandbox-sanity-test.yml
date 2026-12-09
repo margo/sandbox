@@ -521,19 +521,28 @@ jobs:
         working-directory: scripts
         run: |
           set -euo pipefail
+          UUID_RE='^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'
 
           upload_and_wait() {
             local pkg="$1"
             echo "📦 Uploading ${pkg}..."
             sudo -E bash ./wfm-cli.sh upload-app-non-interactive "${pkg}"
-            for _ in {1..10}; do
-              local status
-              status=$(sudo -E bash ./wfm-cli.sh list-packages 2>/dev/null \
-                | grep "${pkg}" \
-                | grep -o "ONBOARDED" || true)
-              if [ "$status" = "ONBOARDED" ]; then
-                echo "✅ ${pkg} onboarded"
-                return 0
+            for _ in {1..15}; do
+              local pkg_id status
+              pkg_id=$(sudo -E bash ./wfm-cli.sh get-package-id-by-name "${pkg}" 2>/dev/null \
+                | tail -n1 | tr -d '\r\n[:space:]' || true)
+              if [[ "$pkg_id" =~ $UUID_RE ]]; then
+                status=$(sudo -E bash ./wfm-cli.sh list-packages 2>/dev/null \
+                  | grep "$pkg_id" \
+                  | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $6); print $6}' || true)
+                if [ "$status" = "ONBOARDED" ]; then
+                  echo "✅ ${pkg} (${pkg_id}) onboarded"
+                  return 0
+                elif [ "$status" = "FAILED" ]; then
+                  echo "::error::${pkg} (${pkg_id}) onboarding failed"
+                  sudo -E bash ./wfm-cli.sh list-packages 2>&1 || true
+                  return 1
+                fi
               fi
               sleep 2
             done
@@ -552,7 +561,7 @@ jobs:
           wait "$K3S_PKG_PID"    || { echo "::error::${APP_PACKAGE_NAME_K3S} upload failed"; exit 1; }
           wait "$DOCKER_PKG_PID" || { echo "::error::${APP_PACKAGE_NAME_DOCKER} upload failed"; exit 1; }
           echo "✅ All packages uploaded successfully"
-
+      
       - name: List all packages and devices
         working-directory: scripts
         run: |

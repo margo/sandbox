@@ -75,7 +75,7 @@ Development toolsets used and their purposes:
   - Storing and managing Docker images and helm artefacts
   - Image security scanning and vulnerability management
   - Management of workload packages as per MARGO defined specification
-  - Nextcloud, Nginx and Custom OTEL workload packages are uploaded to Harbor during environment setup. These [Margo Packages](../poc/tests/artefacts) are based on MARGO application description specification
+  - Nextcloud and Custom OTEL workload packages are uploaded to Harbor during environment setup. These [Margo Packages](../poc/tests/artefacts) are based on MARGO application description specification
   - API-based repository creation and management
 
 #### ORAS (OCI Registry As Storage)
@@ -141,14 +141,6 @@ Development toolsets used and their purposes:
   - Source code version control
   - Repository cloning and branch management
   - Integration with GitHub private repositories
-
-#### npm
-- **Installed by**: Not installed by `wfm.sh`, `mis.sh`, or `device-agent.sh`
-- **Uses**:
-  - Building Symphony UI components (only if Symphony UI is built)
-  - JavaScript dependency management
-
-  **Note: Symphony UI is not used in the Sandbox setup. Application, deployment, and workload LCM operations are performed with `scripts/wfm-cli.sh`, referred to as EasyCLI. It is a wrapper over the Maestro CLI. npm is not required by the Sandbox setup scripts.**
 
 #### curl & wget
 - **Uses**:

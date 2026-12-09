@@ -246,8 +246,8 @@ These are examples. You can use your own `wfm-id` and `wfm-client-id` values.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 📋 Current SPIFFE IDs in: /root/symphony/api/mis/authorized-clients.json
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   1. spiffe://plugfest.margo.org/margo/wfm1/symphony1/client/helm-client
-   2. spiffe://plugfest.margo.org/margo/wfm1/symphony1/client/compose-client
+   1. spiffe://plugfest.margo.org/margo/wfm1/client/helm-client
+   2. spiffe://plugfest.margo.org/margo/wfm1/client/compose-client
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 What would you like to do?

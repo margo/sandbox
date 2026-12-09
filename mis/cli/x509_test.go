@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/margo/sandbox/mis/pkg/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -372,7 +373,7 @@ func TestValidateX509Flags(t *testing.T) {
 
 	t.Run("default TTL is valid", func(t *testing.T) {
 		f := validFlags(t)
-		f.TTL = defaultTTL
+		f.TTL = types.DefaultTTL
 		assert.NoError(t, validateX509Flags(f))
 	})
 

@@ -25,8 +25,6 @@ import (
 )
 
 const (
-	// defaultTTL is the default time-to-live for a generated X.509 SVID (7 days in seconds).
-	defaultTTL = 7 * 24 * 60 * 60 // 604800 seconds
 
 	// spiffeScheme is the required URI scheme for a valid SPIFFE ID.
 	spiffeScheme = "spiffe"
@@ -236,7 +234,7 @@ func init() {
 	x509Cmd.Flags().IntVar(
 		&flags.TTL,
 		"ttl",
-		defaultTTL,
+		types.DefaultTTL,
 		"Time-to-live in seconds for the generated SVID (default: 604800 = 7 days)",
 	)
 

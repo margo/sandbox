@@ -90,6 +90,9 @@ OTEL_RELEASE="otel-collector"
 DOCKER_VERSION="${DOCKER_VERSION:-29.1.2}"
 DOCKER_COMPOSE_VERSION="${DOCKER_COMPOSE_VERSION:-5.0.0}"
 
+YQ_VERSION="v4.54.3"
+YQ_ARCH="$(detect_arch)" || return 1
+
 # Stable version as of December 2024
 K3S_VERSION="${K3S_VERSION:-v1.31.4+k3s1}"
 
@@ -422,7 +425,7 @@ validate_and_copy_certs() {
 install_basic_utilities() {
   sudo apt update -y
   sudo apt install -y curl git dos2unix build-essential gcc libc6-dev
-  sudo wget https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64 -O /usr/local/bin/yq
+  sudo wget "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_${YQ_ARCH}" -O /usr/local/bin/yq
   sudo chmod +x /usr/local/bin/yq
   echo "Installation complete: curl, git, and build tools installed."
 

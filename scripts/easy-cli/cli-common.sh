@@ -155,7 +155,7 @@ get_device_id_by_role() {
   fi
 }
 
-# Get device ID by supportedDeploymentTypes
+# Get device ID by supportedDeploymentTypes /characteristic key
 get_device_id_by_deployment_type() {
   local deployment_type="$1"
 
@@ -169,17 +169,21 @@ get_device_id_by_deployment_type() {
     return 1
   fi
 
-  local devices
-  devices=$(${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices -o json 2>/dev/null)
+  local devices rc=0
+  devices=$(${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices -o json 2>&1) || rc=$?
 
-  if [ $? -ne 0 ] || [ -z "$devices" ]; then
-    echo "❌ Failed to get device list"
+  if [ $rc -ne 0 ] || [ -z "$devices" ]; then
+    echo "❌ Failed to get device list (rc=$rc): $devices"
     return 1
   fi
 
+  # Strip any non-JSON prefix lines if maestro prints a banner before '{' or '['
+  local json_payload
+  json_payload=$(echo "$devices" | sed -n '/^[[:space:]]*[\[{]/,$p')
+
   if command -v jq >/dev/null 2>&1; then
     local device_id
-    device_id=$(echo "$devices" | jq -r --arg deployment_type "$deployment_type" '
+    device_id=$(echo "$json_payload" | jq -r --arg deployment_type "$deployment_type" '
       (
         if (.Data | type) == "array" then (.Data[] | .items[]?)
         elif (.items | type) == "array" then .items[]
@@ -190,17 +194,17 @@ get_device_id_by_deployment_type() {
       | select(
           type == "object" and
           (
-            (.spec.capabilities.properties.supportedDeploymentTypes[]? | (. == $deployment_type or . == ("margo.org/deployment/" + $deployment_type)))
+            (.spec.profile.characteristics[]?.key? | (. == $deployment_type or . == ("margo.org/deployment/" + $deployment_type)))
             or
-            ([.. | strings] | any(. == $deployment_type or . == ("margo.org/deployment/" + $deployment_type)))
+            (.spec.capabilities.properties.supportedDeploymentTypes[]? | (. == $deployment_type or . == ("margo.org/deployment/" + $deployment_type)))
           )
         )
       | (.id // .workloadTargetId // empty)
-    ' | head -n1)
+    ' 2>&1 | head -n1)
 
     if [ -z "$device_id" ] || [ "$device_id" = "null" ]; then
       echo "❌ No device found with deployment type(s): $deployment_type"
-      echo "$devices" >&2
+      echo "$json_payload" >&2
       return 1
     fi
 

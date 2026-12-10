@@ -914,11 +914,9 @@ jobs:
           }
 
           deploy_and_wait "K3s" "${APP_PACKAGE_NAME_K3S}" "helm" &
-          deploy_and_wait "K3s" "${APP_PACKAGE_NAME_K3S}" "margo.org/deployment/helm" &
           K3S_DEPLOY_PID=$!
 
           deploy_and_wait "Docker" "${APP_PACKAGE_NAME_DOCKER}" "compose" &
-          deploy_and_wait "Docker" "${APP_PACKAGE_NAME_DOCKER}" "margo.org/deployment/compose" &
           DOCKER_DEPLOY_PID=$!
 
           FAILED=0

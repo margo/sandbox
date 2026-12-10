@@ -1,8 +1,8 @@
-##### [Back To Main](../README.md) | [← Setup Guide](./setup-guide.md)
+##### [Back To Main](../README.md) | [← Setup Guide](./setup-guides/setup-guide.md)
 
 # Operations Guide
 
-This guide covers day-to-day operations of the Margo sandbox environment once setup is complete. It assumes you have successfully completed all steps in the [Setup Guide](./setup-guide.md).
+This guide covers day-to-day operations of the Margo sandbox environment once setup is complete. It assumes you have successfully completed all steps in the [Setup Guide](./setup-guides/setup-guide.md).
 
 ---
 

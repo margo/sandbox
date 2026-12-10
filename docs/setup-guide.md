@@ -190,14 +190,21 @@ On each VM, you need to configure environment variables (settings that tell the 
    You should see log messages indicating the service is running. Press `Ctrl+C` to exit.
 
 
-### Generate X.509-SVIDs for WFM and WFM client
+### Generate X.509-SVIDs for WFM and WFM Client
+
+> **Note on SVID Generation Methods:** The steps below use the **SPIFFE ID flow**
+> for simplicity — MIS generates both the certificate and the private key together.
+> If your security policy requires that the private key never leave the host
+> (for example, when using an HSM or a device-local key store), use the
+> **CSR flow** instead. See [SVID Generation Methods](./svid-generation.md) for
+> a full step-by-step guide to both methods.
 
 1. **Navigate to the scripts folder**
    ```bash
    cd $HOME/workspace/sandbox/scripts
    ```
 
-2. **Generate SVIDs interactively for both WFM and WFM client**
+2. **Generate SVIDs interactively for both WFM and WFM Client using SPIFFE ID Flow**
    ```bash
     sudo -E bash mis.sh
    ```
@@ -206,6 +213,9 @@ On each VM, you need to configure environment variables (settings that tell the 
    - Choose: `Option 6: Generate SVID`
 
    This step produces below files at the path `$HOME/workspace/sandbox/scripts`
+
+   > This step uses the SPIFFE ID flow. For the CSR-based alternative, see
+   > [SVID Generation Methods — Method 2](./svid-generation.md#method-2--csr-flow-operator-generates-key-mis-signs-certificate-only).
 
    Default trust domain is picked up from mis.env (refer to [Environment Variables Setup Guide](../docs/env-setup.md)) 
 
@@ -233,7 +243,7 @@ On each VM, you need to configure environment variables (settings that tell the 
    -r-------- 1 root root 227 Sep 11 07:22 payload-key.pem
    -rw------- 1 root root 631 Sep 11 07:22 payload-cert.pem
    ```
-   >**Note:** Directory `x509svid-wfm-docker-client` contains SVID + key, where `docker-client` is WFM client ID for compose-capable device and Directory `x509svid-wfm-helm-client` contains SVID + key, where `helm-client` is WFM client ID for helm-capable device, provided while running generator script interactively. Directories containing SVID & key are created in current working directory. Note down the SPIFFE IDs for later use in enabling communication in local authorization policy of WFM. 
+   >**Note:** Directory `x509svid-wfm-docker-client` contains SVID + key, where `docker-client` is WFM Client ID for compose-capable device and Directory `x509svid-wfm-helm-client` contains SVID + key, where `helm-client` is WFM Client ID for helm-capable device, provided while running generator script interactively. Directories containing SVID & key are created in current working directory. Note down the SPIFFE IDs for later use in enabling communication in local authorization policy of WFM. 
 
    To renew or reissue these SVIDs after initial setup, see [Renewal and Reissuance](./identity-lifecycle.md#renewal-and-reissuance) in the Identity Lifecycle guide.
 
@@ -269,7 +279,7 @@ On each VM, you need to configure environment variables (settings that tell the 
 
 4. **Add WFM Client SPIFFE IDs as authorised clients interactively**
 
-   This step acts as local authorization policy to allow/disallow wfm clients to connect with WFM(symphony). Add SpiffeIDs of WFM Client (Both Docker & Helm capable Device) to enable communication when device clients are started.
+   This step acts as local authorization policy to allow/disallow WFM Clients to connect with WFM(symphony). Add SpiffeIDs of WFM Client (Both Docker & Helm capable Device) to enable communication when WFM Clients are started.
    ```bash
     sudo -E bash wfm.sh
    ```
@@ -279,7 +289,7 @@ On each VM, you need to configure environment variables (settings that tell the 
 
    Follow the steps interactively to add SPIFFE IDs of WFM Clients. These should be same as SPIFFE ID used to generate SVID for those WFM Clients. Use default path for file containing authorized clients, unless explicitly changed. 
 
-   To revoke a device agent's access after initial setup, see [Device-Agent Revocation](./identity-lifecycle.md#device-agent-revocation-sandbox) in the Identity Lifecycle guide.
+   To revoke a WFM Client's access after initial setup, see [WFM Client Revocation](./identity-lifecycle.md#device-agent-revocation-sandbox) in the Identity Lifecycle guide.
 
 5. **Start the Workload Fleet Manager**
    ```bash
@@ -319,8 +329,8 @@ On each VM, you need to configure environment variables (settings that tell the 
    | Step | Action | Command | Expected Result | Notes |
    |------|--------|---------|-----------------|-------|
    | 1 | Find WFM IP address | `hostname -I` | First IP address (e.g., 192.168.1.100) | Write down the IP address from Step 1 for use in the copy commands below. |
-   | 2 | Locate Compose capable WFM client X.509 SVID | `$HOME/workspace/sandbox/scripts/`<br>`ls -la x509svid-wfm-docker-client` | Files: `payload-key.pem` and `payload-cert.pem`| `wfm-docker-client` in `x509svid-wfm-docker-client` is what is used in this guide. Use appropriate wfm client id if you changed it in SVID generation step |
-   | 3 |  Locate Helm capable WFM client X.509 SVID | `$HOME/workspace/sandbox/scripts/`<br>`ls -la x509svid-wfm-helm-client` | Files: `payload-key.pem` and `payload-cert.pem`| `wfm-helm-client` in `x509svid-wfm-helm-client` is what is used in this guide. Use appropriate wfm client id if you changed it in SVID generation step |
+   | 2 | Locate Compose capable WFM Client X.509 SVID | `$HOME/workspace/sandbox/scripts/`<br>`ls -la x509svid-wfm-docker-client` | Files: `payload-key.pem` and `payload-cert.pem`| `wfm-docker-client` in `x509svid-wfm-docker-client` is what is used in this guide. Use appropriate WFM Client ID if you changed it in SVID generation step |
+   | 3 |  Locate Helm capable WFM Client X.509 SVID | `$HOME/workspace/sandbox/scripts/`<br>`ls -la x509svid-wfm-helm-client` | Files: `payload-key.pem` and `payload-cert.pem`| `wfm-helm-client` in `x509svid-wfm-helm-client` is what is used in this guide. Use appropriate WFM Client ID if you changed it in SVID generation step |
    | 4 | Locate Harbor certificate | `cd $HOME/sandbox/scripts/harbor/certs`<br>`ls -la harbor.crt` | File: `harbor.crt` |  |
    | 5 | Locate MIS HTTPS CA certificate | `cd $HOME/mis-deployment/certs`<br>`ls -la https-ca.crt` | File: `https-ca.crt` | Acts as intial trust for connecting to MIS Normative APIs |
 
@@ -421,14 +431,14 @@ On each VM, you need to configure environment variables (settings that tell the 
 
    Follow the steps interactively to add SPIFFE ID of WFM on devices.
 
-   To revoke or update WFM authorization on the device agent after initial setup, see [WFM Revocation on Device Agent](./identity-lifecycle.md#wfm-revocation-on-device-agent-sandbox) in the Identity Lifecycle guide.
+   To revoke or update WFM authorization on the WFM Client after initial setup, see [WFM Revocation on WFM Client](./identity-lifecycle.md#wfm-revocation-on-device-agent-sandbox) in the Identity Lifecycle guide.
 
 ---
 
 ## Step 4: Deploy (Connect Everything)
 
 ### Start Device Services
-> Note: Docker image for Workload Fleet Management client has been already built and pushed using CI pipeline to Margo GHCR registry from where the below script pull the image and starts WFM client.
+> Note: Docker image for Workload Fleet Management Client has been already built and pushed using CI pipeline to Margo GHCR registry from where the below script pull the image and starts WFM Client.
 
 **On Docker Device VM:**
 

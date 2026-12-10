@@ -125,12 +125,13 @@ validate_spiffe_json() {
 # e.g., mis.margo.org, mis.example.com
 # ----------------------------
 validate_mis_host() {
-  local host="${EXPOSED_MIS_HOST:-}"
+  local host="${1:-}"
 
   # Check if variable is set and non-empty
   if [[ -z "$host" ]]; then
     echo "[ERROR] EXPOSED_MIS_HOST is not set or empty in mis.env"
     echo "[ERROR] Expected format: mis.<trustdomain>  (e.g., mis.margo.org)"
+    echo "Usage: validate_mis_host <exposed-mis-host>" >&2
     exit 1
   fi
 
@@ -191,3 +192,37 @@ validate_mis_host() {
 
   echo "[INFO] EXPOSED_MIS_HOST validated: '$host' (trust domain: '$trust_domain')"
 }
+
+# ----------------------------
+# SVID Generation Instructions (informational only)
+# Usage: show_svid_instructions <wfm|docker-client|helm-client>
+# ----------------------------
+show_svid_instructions() {
+  local target="${1:-}"
+  local dest
+
+  case "$target" in
+    wfm)           dest="$HOME/symphony/api/certificates" ;;
+    docker-client) dest="$HOME/certs/docker-identity" ;;
+    helm-client)   dest="$HOME/certs/helm-identity" ;;
+    *)
+      echo "[ERROR] Invalid target: '${target}'. Expected: wfm | docker-client | helm-client" >&2
+      return 1
+      ;;
+  esac
+
+  echo ""
+  echo "======================================================================="
+  echo "📝 NOTE: Generate SVID Certificate & Key (Installed Mode)"
+  echo "======================================================================="
+  echo ""
+  echo "  Generate SVID using MIS & then place the obtained SVID cert & Key"
+  echo "  in pem format named as payload-cert.pem & payload-key.pem"
+  echo ""
+  echo "  📁 Directory:"
+  echo "     ${dest}"
+  echo ""
+  echo "======================================================================="
+  echo ""
+}
+

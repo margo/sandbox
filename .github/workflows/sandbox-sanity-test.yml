@@ -20,9 +20,9 @@ on:
         required: false
         default: "development"
       sandbox_repo_branch_override:
-        description: "Override SANDBOX_REPO_BRANCH"
+        description: "Override SANDBOX_REPO_BRANCH (empty = the branch this run is on)"
         required: false
-        default: "development"
+        default: ""
 
 permissions:
   contents: read
@@ -48,9 +48,12 @@ jobs:
       CI: "true"
       TARGET_ARCH: ${{ matrix.arch }}
 
-      # Branches (PRs from this repo test the PR head branch; workflow_dispatch uses override)
+      # Branches. The sandbox code under test is ALWAYS the commit checked out by this
+      # run (see "Use checked-out code as \$HOME/sandbox"). SANDBOX_REPO_BRANCH is only
+      # used by helper scripts that still clone from GitHub (e.g. MIS compose files),
+      # so it must name the same branch.
       SYMPHONY_BRANCH: ${{ github.event.inputs.symphony_branch_override || 'development' }}
-      SANDBOX_REPO_BRANCH: ${{ github.event.inputs.sandbox_repo_branch_override || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref) || (github.event_name == 'push' && github.ref_name) || 'development' }}
+      SANDBOX_REPO_BRANCH: ${{ github.event.inputs.sandbox_repo_branch_override || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref) || (github.event_name != 'pull_request' && github.ref_name) || 'development' }}
 
       # Ports
       EXPOSED_HARBOR_PORT: 8443
@@ -95,6 +98,32 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.sandbox_repo_branch_override || '' }}
+
+      # ROOT CAUSE FIX: the scripts ran from this checkout, but the device-agent
+      # binary, its config.yaml, the helm chart, docker-compose files and svid-gen.sh
+      # were built from a *fresh clone* of margo/sandbox@SANDBOX_REPO_BRANCH into
+      # $HOME/sandbox. Whenever that resolved to `development` (push, or
+      # workflow_dispatch with the old default input), the agent still required
+      # miaf.authzPath -> authorized.json, so without that file it exited on start and
+      # the device never onboarded. clone_dev_repo() skips cloning when
+      # $HOME/sandbox/.git exists, so pointing $HOME/sandbox at this checkout makes
+      # every component come from the same commit.
+      - name: Use checked-out code as $HOME/sandbox
+        run: |
+          set -euo pipefail
+          sudo rm -rf "$HOME/sandbox"
+          ln -sfn "$GITHUB_WORKSPACE" "$HOME/sandbox"
+          echo "🔖 Sandbox under test: $(git -C "$HOME/sandbox" rev-parse --short HEAD) (SANDBOX_REPO_BRANCH=${SANDBOX_REPO_BRANCH})"
+
+          AGENT_CFG="$HOME/sandbox/poc/device/agent/config/config.yaml"
+          if grep -qE '^[[:space:]]*authzPath:' "$AGENT_CFG"; then
+            echo "::error::This sandbox revision's device agent still requires miaf.authzPath (authorized.json)."
+            echo "::error::Run this workflow on a branch that contains the 'no authorized.json' device-agent change."
+            exit 1
+          fi
+          echo "✅ Device agent config has no authzPath - authorized.json not required"
 
       - name: Environment - Detect runner IP and derive SPIFFE IDs
         run: |

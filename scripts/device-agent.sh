@@ -90,9 +90,6 @@ OTEL_RELEASE="otel-collector"
 DOCKER_VERSION="${DOCKER_VERSION:-29.1.2}"
 DOCKER_COMPOSE_VERSION="${DOCKER_COMPOSE_VERSION:-5.0.0}"
 
-YQ_VERSION="v4.54.3"
-YQ_ARCH="$(detect_arch)" || return 1
-
 # Stable version as of December 2024
 K3S_VERSION="${K3S_VERSION:-v1.31.4+k3s1}"
 
@@ -130,6 +127,9 @@ export GOINSECURE='github.com/margo/*'
 export GONOPROXY='github.com/margo/*'
 export GONOSUMDB='github.com/margo/*'
 export GOPRIVATE='github.com/margo/*'
+
+YQ_VERSION="v4.54.3"
+YQ_ARCH="$(detect_arch)" || return 1
 
 validate_pre_required_vars() {
   local required_vars=("SANDBOX_REPO_BRANCH" "WFM_HOST" "WFM_PORT")

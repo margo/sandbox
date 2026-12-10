@@ -59,8 +59,6 @@ jobs:
       SYMPHONY_SBI_PORT: 8084
       # NBI port: plain TLS, no client cert. wfm-cli.sh/maestro MUST use this port.
       SYMPHONY_NBI_PORT: 8082
-      # MIS HTTPS normative server, per symphony-api-margo.json: https://mis.margo.org:9443
-      EXPOSED_MIS_PORT: 9443
 
       # Optional auth
       GITHUB_USER: ""
@@ -74,6 +72,8 @@ jobs:
       REGISTRY: "harbor.machine:8443"
 
       # --- MIAF / MIS ---
+      # Host is only used for /etc/hosts and the in-pod DNS check; all MIS
+      # endpoints are addressed through the URLs below.
       EXPOSED_MIS_HOST: mis.margo.org
       MIS_TRUSTDOMAIN: margo.org
       MIS_TRUSTBUNDLEURI: .well-known/spiffe/bundle.json
@@ -171,7 +171,7 @@ jobs:
           # Must be the NBI port (8082, plain TLS) - maestro has no client-cert support,
           # so it can never be pointed at the 8084 mTLS SBI binding.
           EXPOSED_SYMPHONY_PORT=${SYMPHONY_NBI_PORT}
-          TRUST_DOMAIN=${MIS_TRUSTDOMAIN}
+          MIS_TRUSTDOMAIN=${MIS_TRUSTDOMAIN}
           WFM_SPIFFE_ID=${WFM_SPIFFE_ID}
           MIS_DISCOVERY_URL=${MIS_DISCOVERY_URL}
           MIS_TRUSTBUNDLE_URI=${MIS_TRUSTBUNDLE_URI}
@@ -189,7 +189,7 @@ jobs:
           WFM_HOST=symphony.machine
           # SBI (device-agent) traffic goes over the mTLS binding (port 8084).
           WFM_PORT=${SYMPHONY_SBI_PORT}
-          TRUST_DOMAIN=${MIS_TRUSTDOMAIN}
+          MIS_TRUSTDOMAIN=${MIS_TRUSTDOMAIN}
           WFM_SPIFFE_ID=${WFM_SPIFFE_ID}
           MIS_DISCOVERY_URL=${MIS_DISCOVERY_URL}
           MIS_TRUSTBUNDLE_URI=${MIS_TRUSTBUNDLE_URI}
@@ -211,6 +211,11 @@ jobs:
             for f in scripts/wfm.env scripts/device-agent.env scripts/mis.env; do
               printf 'GITHUB_USER=%s\nGITHUB_TOKEN=%s\n' "${GITHUB_USER}" "${GITHUB_TOKEN}" >> "$f"
             done
+          fi
+
+          # Guard: the scripts must no longer depend on the removed TRUST_DOMAIN variable.
+          if grep -rnw "TRUST_DOMAIN" scripts/*.sh scripts/lib 2>/dev/null; then
+            echo "::warning::Scripts above still reference TRUST_DOMAIN; they now only receive MIS_TRUSTDOMAIN"
           fi
 
           echo "✅ All config files generated (SANDBOX_REPO_BRANCH=${SANDBOX_REPO_BRANCH})"
@@ -300,7 +305,7 @@ jobs:
           export MIS_IMAGE_REF="${MIS_IMAGE_REF}"
           sudo -E bash ./mis.sh mis-install
 
-          echo "⏳ Waiting for MIS HTTPS server on port ${EXPOSED_MIS_PORT}..."
+          echo "⏳ Waiting for MIS discovery endpoint ${MIS_DISCOVERY_URL}..."
           DISCOVERY_READY=false
           for i in {1..40}; do
             if sudo curl -sSf --cacert "${MIS_CERTS_DIR}/https-ca.crt" \
@@ -364,6 +369,7 @@ jobs:
 
           echo "📋 Generated SVIDs:"
           for d in x509svid-wfm x509svid-wfm-helm-client x509svid-wfm-docker-client; do
+            # Installed Mode may write the CSR-signed cert into a svidCert/ subdir
             if sudo test ! -f "${SVID_DIR}/$d/payload-cert.pem" && sudo test -d "${SVID_DIR}/$d/svidCert"; then
               sudo mv "${SVID_DIR}/$d/svidCert/"* "${SVID_DIR}/$d/"
               sudo rmdir "${SVID_DIR}/$d/svidCert"
@@ -476,10 +482,11 @@ jobs:
             exit 1
           fi
 
-          echo "📦 Creating isolated Docker config for ORAS..."
+          # Isolated config for this step only. It is deliberately NOT written to
+          # GITHUB_ENV: leaking DOCKER_CONFIG into later `sudo -E` steps changes which
+          # credential store wfm-cli.sh / docker see (the old, working flow never did that).
           DOCKER_CONFIG=$(mktemp -d)
           export DOCKER_CONFIG
-          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
           echo "Using DOCKER_CONFIG=$DOCKER_CONFIG"
 
           HARBOR_CERT="${SANDBOX_DIR}/scripts/harbor/certs/harbor.crt"
@@ -500,7 +507,7 @@ jobs:
           find "$DOCKER_CONFIG" -type f -exec chmod 600 {} \;
           echo "✅ ORAS authenticated to Harbor (HTTPS)"
 
-      - name: Copy certs (Harbor+ MIS) to $HOME/certs
+      - name: Copy certs (Harbor + MIS) to $HOME/certs
         run: |
           set -euo pipefail
           HARBOR_CERT="${SANDBOX_DIR}/scripts/harbor/certs/harbor.crt"
@@ -516,45 +523,59 @@ jobs:
         working-directory: scripts
         run: |
           set -euo pipefail
-          UUID_RE='^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'
 
           dump_onboarding_diagnostics() {
+            echo "========================================="
+            echo "📋 RAW list-packages OUTPUT"
+            echo "========================================="
+            sudo -E bash ./wfm-cli.sh list-packages 2>&1 || true
             echo "========================================="
             echo "📋 SYMPHONY API CONTAINER LOGS (last 200)"
             echo "========================================="
             docker logs symphony-api-container --tail=200 2>&1 || \
               echo "Could not retrieve Symphony logs"
             echo "========================================="
-            echo "📋 HARBOR & ALL CONTAINER STATUS"
+            echo "📋 ALL CONTAINER STATUS"
             echo "========================================="
             docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" 2>&1 || true
           }
 
+          # Reads the package's state from its list-packages row without depending on
+          # a fixed column index or on the full UUID being printed (the table truncates
+          # IDs, the same reason list-deployments is matched on a 10-char prefix).
+          get_pkg_status() {
+            local pkg="$1" pkg_id="$2" listing line
+            listing=$(sudo -E bash ./wfm-cli.sh list-packages 2>/dev/null || true)
+            line=$(printf '%s\n' "$listing" | grep -F -- "$pkg" | head -1 || true)
+            if [ -z "$line" ] && [ -n "$pkg_id" ]; then
+              line=$(printf '%s\n' "$listing" | grep -F -- "${pkg_id:0:8}" | head -1 || true)
+            fi
+            printf '%s\n' "$line" | grep -oE 'ONBOARDED|FAILED' | head -1 || true
+          }
+
           upload_and_wait() {
-            local pkg="$1"
+            local pkg="$1" pkg_id="" status=""
             echo "📦 Uploading ${pkg}..."
             sudo -E bash ./wfm-cli.sh upload-app-non-interactive "${pkg}"
-            for _ in {1..15}; do
-              local pkg_id status
-              pkg_id=$(sudo -E bash ./wfm-cli.sh get-package-id-by-name "${pkg}" 2>/dev/null \
-                | tail -n1 | tr -d '\r\n[:space:]' || true)
-              if [[ "$pkg_id" =~ $UUID_RE ]]; then
-                status=$(sudo -E bash ./wfm-cli.sh list-packages 2>/dev/null \
-                  | grep "$pkg_id" \
-                  | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $6); print $6}' || true)
-                if [ "$status" = "ONBOARDED" ]; then
-                  echo "✅ ${pkg} (${pkg_id}) onboarded"
-                  return 0
-                elif [ "$status" = "FAILED" ]; then
-                  echo "::error::${pkg} (${pkg_id}) onboarding failed"
-                  sudo -E bash ./wfm-cli.sh list-packages 2>&1 || true
-                  return 1
-                fi
+
+            for attempt in {1..30}; do
+              if [ -z "$pkg_id" ]; then
+                pkg_id=$(sudo -E bash ./wfm-cli.sh get-package-id-by-name "${pkg}" 2>/dev/null \
+                  | tail -n1 | tr -d '\r\n[:space:]' || true)
               fi
-              sleep 2
+              status=$(get_pkg_status "$pkg" "$pkg_id")
+              echo "[$attempt/30] ${pkg} (${pkg_id:-unknown}) status: ${status:-PENDING}"
+
+              if [ "$status" = "ONBOARDED" ]; then
+                echo "✅ ${pkg} onboarded"
+                return 0
+              elif [ "$status" = "FAILED" ]; then
+                echo "::error::${pkg} (${pkg_id}) onboarding failed"
+                return 1
+              fi
+              sleep 3
             done
-            echo "::error::${pkg} never reached ONBOARDED"
-            sudo -E bash ./wfm-cli.sh list-packages 2>&1 || true
+            echo "::error::${pkg} never reached ONBOARDED within 90s"
             return 1
           }
 
@@ -587,7 +608,7 @@ jobs:
           docker logs symphony-api-container --tail=150 2>&1 || \
             echo "Could not retrieve Symphony logs"
 
-      # ── Device agents: SVIDs ──
+      # ── Device agents: SVIDs + MIS trust anchor (no authorized.json) ──
       - name: WFM-Client - Setup
         working-directory: scripts
         run: |
@@ -712,11 +733,7 @@ jobs:
 
           echo "Target Pod: $POD_NAME"
 
-          MIS_HOST="${EXPOSED_MIS_HOST:-mis.margo.org}"
-          SYMPHONY_HOST="${WFM_HOST:-symphony.machine}"
-          HARBOR_HOST="${EXPOSED_HARBOR_HOST:-harbor.machine}"
-
-          HOSTS_TO_TEST=("$HARBOR_HOST" "$MIS_HOST" "$SYMPHONY_HOST")
+          HOSTS_TO_TEST=("harbor.machine" "${EXPOSED_MIS_HOST}" "symphony.machine")
 
           for HOST in "${HOSTS_TO_TEST[@]}"; do
             echo ""
@@ -727,7 +744,7 @@ jobs:
               if $K exec "$POD_NAME" -n default -- nslookup "$HOST" >/dev/null 2>&1; then
                 RESOLVED_IP=$($K exec "$POD_NAME" -n default -- nslookup "$HOST" 2>/dev/null \
                   | grep -A1 "Name:" | grep "Address:" \
-                  | awk '{print $2}' | head -1 | tr -d '\r\n[:space:]')
+                  | awk '{print $2}' | head -1 | tr -d '\r\n[:space:]' || true)
 
                 if [ -n "$RESOLVED_IP" ]; then
                   echo "✅ $HOST resolves to: $RESOLVED_IP"
@@ -748,7 +765,7 @@ jobs:
           done
 
           echo ""
-          echo "🎉 Required hosts resolved: $HARBOR_HOST, $MIS_HOST, $SYMPHONY_HOST"
+          echo "🎉 Required hosts resolved: ${HOSTS_TO_TEST[*]}"
 
       - name: Deploy to Both Devices in Parallel
         working-directory: scripts
@@ -848,8 +865,12 @@ jobs:
           deploy_and_wait "Docker" "${APP_PACKAGE_NAME_DOCKER}" "compose" &
           DOCKER_DEPLOY_PID=$!
 
-          wait "$K3S_DEPLOY_PID"
-          wait "$DOCKER_DEPLOY_PID"
+          FAILED=0
+          wait "$K3S_DEPLOY_PID"    || FAILED=1
+          wait "$DOCKER_DEPLOY_PID" || FAILED=1
+          if [ "$FAILED" -ne 0 ]; then
+            exit 1
+          fi
           echo "✅ Both deployments completed successfully!"
 
       - name: Final Deployment Status
@@ -939,7 +960,7 @@ jobs:
           for pkg_name in "${APP_PACKAGE_NAME_K3S}" "${APP_PACKAGE_NAME_DOCKER}"; do
             echo "Getting package ID for ${pkg_name}..."
             PKG_ID=$(sudo -E bash ./wfm-cli.sh get-package-id-by-name \
-              "${pkg_name}" 2>/dev/null | tail -n1 || echo "")
+              "${pkg_name}" 2>/dev/null | tail -n1 | tr -d '\r\n[:space:]' || echo "")
             if [ -n "$PKG_ID" ] && [ "$PKG_ID" != "null" ]; then
               echo "Deleting package ${pkg_name}: $PKG_ID"
               sudo -E bash ./wfm-cli.sh delete-package-non-interactive "$PKG_ID" || \

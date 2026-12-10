@@ -194,7 +194,10 @@ func ParseMIAFConfig(input MIAFInput, principal string) (*ParsedMIAFConfig, erro
 
 	// --- X.509 certificate with optional intermediate chain ---
 	if input.X509.SVIDWithIntermediatePath != "" {
-		raw, err := readFile("miaf.x509.svidWithIntermediatePath", input.X509.SVIDWithIntermediatePath)
+		raw, err := readFile(
+			"miaf.x509.svidWithIntermediatePath",
+			input.X509.SVIDWithIntermediatePath,
+		)
 		if err != nil {
 			return nil, err
 		}
@@ -218,7 +221,8 @@ func ParseMIAFConfig(input MIAFInput, principal string) (*ParsedMIAFConfig, erro
 		if err != nil {
 			return nil, fmt.Errorf(
 				"miaf.x509.svidWithIntermediatePath: file %q not a valid x509 SVID certificate, err: %s",
-				input.X509.SVIDWithIntermediatePath, err.Error(),
+				input.X509.SVIDWithIntermediatePath,
+				err.Error(),
 			)
 		}
 		out.X509.CertPEM = leafPEM

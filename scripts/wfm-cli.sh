@@ -43,9 +43,9 @@ else
       echo "[DEBUG] Matched list-packages case" >&2
       list_app_packages_non_interactive 
       ;;
-    list-devices) 
+    list-workload-targets) 
       echo "[DEBUG] Matched list-devices case" >&2
-      list_devices_non_interactive 
+      list_workload_targets_non_interactive 
       ;;
     list-deployments) 
       echo "[DEBUG] Matched list-deployments case" >&2

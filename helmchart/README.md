@@ -14,7 +14,7 @@ cd helmchart
 ```
 
 # Files required by the chart
-The chart reads non-sensitive configuration from `config/config.yaml` and `config/capabilities.json`. It reads the following sensitive or certificate files from the chart root when `secrets.create` is enabled:
+The chart reads non-sensitive configuration from `config/config.yaml` and `config/profiles.json`. It reads the following sensitive or certificate files from the chart root when `secrets.create` is enabled:
 
 ```text
 helmchart/
@@ -24,8 +24,8 @@ helmchart/
 |-- payload-key.pem
 |-- trust-bundle.json
 `-- config/
-    |-- config.yaml
-    `-- capabilities.json
+	|-- config.yaml
+	`-- profiles.json
 ```
 
 The files must exist before running `helm install` or `helm template`; Helm embeds them in the generated Kubernetes Secret and ConfigMap. Do not commit `payload-key.pem` or other private credentials to source control.
@@ -34,8 +34,8 @@ The MIAF-related entries in `config/config.yaml` require:
 - `payload-cert.pem`: the SVID certificate, mounted in the pod as `/config/identity/payload-cert.pem`.
 - `payload-key.pem`: the private key for the SVID certificate, mounted as `/config/identity/payload-key.pem`.
 - `https-ca.crt`: the CA certificate used to verify the MIS endpoint, mounted as `/config/mis/https-ca.crt`.
+- `config/profiles.json`: the workload target profile file referenced by `deviceProfile.readFromFile` and mounted as `/config/profiles.json`.
 - `trust-bundle.json`: a static JWK set SPIFFE trust bundle for Operator fallback authentication, mounted as `/config/mis/trust-bundle.json`.
-- `config/capabilities.json`: the device capabilities file referenced by `capabilities.readFromFile` and mounted as `/config/capabilities.json`.
 
 > **Authorization:** The WFM Client is authorized to connect to the WFM whose ID is present in its own SPIFFE ID, which is contained in the SVID certificate.
 
@@ -47,7 +47,7 @@ The supplied configuration selects the Kubernetes runtime and uses in-cluster Se
 1. Copy the configuration files into the chart's `config/` directory and the certificate files into the chart root:
 ```bash
 cp ../poc/device/agent/config/config.yaml config/config.yaml
-cp ../poc/device/agent/config/capabilities.json config/capabilities.json
+cp ../poc/device/agent/config/profiles.json config/profiles.json
 cp /path/to/harbor.crt harbor.crt
 cp /path/to/https-ca.crt https-ca.crt
 cp /path/to/payload-cert.pem payload-cert.pem
@@ -55,7 +55,7 @@ cp /path/to/payload-key.pem payload-key.pem
 cp /path/to/trust-bundle.json trust-bundle.json
 ```
 
-2. Update `config/config.yaml` and `config/capabilities.json` for the target environment, including the MIS endpoint, WFM SBI URL, runtime, and state-seeking interval. If persistence is enabled, align `database.dataDir` with the deployment mount at `/data` (or update the deployment mount to `/var/lib/margo/device-agent/data`) so data is written to the PVC.
+2. Update `config/config.yaml` and `config/profiles.json` for the target environment, including the MIS endpoint, WFM SBI URL, runtime, and state-seeking interval. If persistence is enabled, align `database.dataDir` with the deployment mount at `/data` (or update the deployment mount to `/var/lib/margo/device-agent/data`) so data is written to the PVC.
 
 3. Review `values.yaml` and install the chart in the desired namespace. Persistence is enabled by default and creates a 1 GiB PVC unless `persistence.existingClaim` is set:
 ```bash

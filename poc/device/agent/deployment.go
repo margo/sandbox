@@ -12,7 +12,8 @@ import (
 	"github.com/margo/sandbox/poc/device/agent/constant"
 	"github.com/margo/sandbox/poc/device/agent/database"
 	"github.com/margo/sandbox/poc/device/agent/operation"
-	"github.com/margo/sandbox/shared-lib/constraints"
+	"github.com/margo/sandbox/poc/device/agent/types"
+	"github.com/margo/sandbox/shared-lib/matcher"
 	"github.com/margo/sandbox/shared-lib/workloads"
 	"github.com/margo/sandbox/standard/generatedCode/wfm/sbi"
 	"github.com/margo/sandbox/standard/pkg"
@@ -28,7 +29,7 @@ type DeploymentManager struct {
 	database      database.DatabaseIfc
 	helmClient    *workloads.HelmClient
 	composeClient *operation.DockerComposeClient
-	capabilities  *sbi.DeviceCapabilitiesManifest
+	deviceProfile *types.DeviceProfile
 	log           *zap.SugaredLogger
 	stopChan      chan struct{}
 	//  Mutex to prevent concurrent reconciliation
@@ -37,7 +38,7 @@ type DeploymentManager struct {
 
 func NewDeploymentManager(
 	db database.DatabaseIfc,
-	capabilities *sbi.DeviceCapabilitiesManifest,
+	deviceProfile *types.DeviceProfile,
 	helmClient *workloads.HelmClient,
 	composeClient *operation.DockerComposeClient,
 	log *zap.SugaredLogger,
@@ -47,7 +48,7 @@ func NewDeploymentManager(
 		helmClient:     helmClient,
 		composeClient:  composeClient,
 		log:            log,
-		capabilities:   capabilities,
+		deviceProfile:  deviceProfile,
 		stopChan:       make(chan struct{}),
 		reconcileLocks: sync.Map{},
 	}
@@ -206,20 +207,21 @@ func (dm *DeploymentManager) reconcileDeployment(deploymentId string) {
 func (dm *DeploymentManager) checkDeviceEligibility(
 	desiredState database.AppDeploymentState,
 ) (bool, string, error) {
-	dc := constraints.New()
-	ok, reason, err := dc.IsDeviceEligible(
-		dm.capabilities,
-		desiredState.Spec.DeploymentProfile.DeviceConstraints,
+	matcher := matcher.New()
+	ok, reason, err := matcher.IsTargetEligible(
+		&dm.deviceProfile.Profile,
+		desiredState.Spec.DeploymentProfile.PlacementConstraints,
 	)
+
 	if err != nil {
-		return false, "", err
+		return false, reason, fmt.Errorf("failed to check workload target eligibility: %w", err)
 	}
 
 	if !ok {
 		return false, reason, nil
 	}
 
-	return true, "", nil
+	return true, reason, nil
 }
 
 func (dm *DeploymentManager) deployOrUpdate(
@@ -240,6 +242,7 @@ func (dm *DeploymentManager) deployOrUpdate(
 		return
 	}
 
+	dm.log.Infow("initiating workload target eligibility", "appId", desiredState.Spec.ApplicationId)
 	ok, reason, err := dm.checkDeviceEligibility(desiredState)
 	if err != nil {
 		// Set current state even on failure
@@ -249,8 +252,9 @@ func (dm *DeploymentManager) deployOrUpdate(
 		dm.database.SetPhase(
 			deploymentId,
 			constant.PhaseFailed,
-			fmt.Sprintf("failed to check for device eligibility, err : %s", err.Error()),
+			fmt.Sprintf("failed to check for workload target eligibility, err : %s", err.Error()),
 		)
+		dm.log.Errorw("failed to check workload target eligibility", "err: ", err)
 		return
 	}
 
@@ -262,12 +266,16 @@ func (dm *DeploymentManager) deployOrUpdate(
 		dm.database.SetPhase(
 			deploymentId,
 			constant.PhaseFailed,
-			fmt.Sprintf("device ineligibile, reason : %s", reason),
+			fmt.Sprintf("workload target ineligibile reason: %s", reason),
+		)
+		dm.log.Errorw("workload target is not eligible",
+			"deploymentID: ", deploymentId,
+			"reason", reason,
 		)
 		return
 	}
 
-	dm.log.Infow("device eligible for deployment", "appId", deploymentId)
+	dm.log.Infow("workload target is eligible for deployment", "deploymentID: ", deploymentId)
 
 	// Initialize per-component status for ALL components before starting deployment.
 	// This ensures the status report always contains one entry per component (spec requirement).
@@ -281,10 +289,10 @@ func (dm *DeploymentManager) deployOrUpdate(
 
 	dm.database.SetPhase(deploymentId, constant.PhaseDeploying, "starting deployment")
 
-	profileType := appDeployment.Spec.DeploymentProfile.Type
+	profileType := appDeployment.Spec.DeploymentProfile.Key
 
 	switch profileType {
-	case sbi.AppDeploymentProfileTypeHelm:
+	case constant.AppDeploymentProfileKeyHelm:
 		//  Check if Helm client is available
 		if dm.helmClient == nil {
 			err = fmt.Errorf(
@@ -294,7 +302,7 @@ func (dm *DeploymentManager) deployOrUpdate(
 			err = dm.deployOrUpdateHelm(ctx, deploymentId, appDeployment)
 		}
 
-	case sbi.AppDeploymentProfileTypeCompose:
+	case constant.AppDeploymentProfileKeyCompose:
 		// Check if Compose client is available
 		if dm.composeClient == nil {
 			err = fmt.Errorf(
@@ -337,7 +345,7 @@ func (dm *DeploymentManager) deployOrUpdate(
 				}{
 					Code:    GetAddress("DEPLOYMENT_ERROR"),
 					Message: &errMsg,
-					Source:  &dm.capabilities.Properties.Id,
+					Source:  &dm.deviceProfile.WorkloadTargetId,
 				},
 			})
 		}
@@ -597,13 +605,13 @@ func (dm *DeploymentManager) remove(ctx context.Context, deploymentId string) {
 	}
 
 	// Route removal based on deployment type
-	profileType := appDeployment.Spec.DeploymentProfile.Type
+	profileType := appDeployment.Spec.DeploymentProfile.Key
 
 	var removeErr error
 	switch profileType {
-	case sbi.AppDeploymentProfileTypeHelm:
+	case constant.AppDeploymentProfileKeyHelm:
 		removeErr = dm.removeHelm(ctx, deploymentId, appDeployment)
-	case sbi.AppDeploymentProfileTypeCompose:
+	case constant.AppDeploymentProfileKeyCompose:
 		removeErr = dm.removeCompose(ctx, deploymentId, appDeployment)
 	default:
 		dm.log.Warnw(
@@ -628,7 +636,7 @@ func (dm *DeploymentManager) remove(ctx context.Context, deploymentId string) {
 				}{
 					Code:    GetAddress("REMOVAL_ERROR"),
 					Message: GetAddress(removeErr.Error()),
-					Source:  &dm.capabilities.Properties.Id,
+					Source:  &dm.deviceProfile.WorkloadTargetId,
 				},
 			})
 		} else {

@@ -22,28 +22,6 @@ update_agent_sbi_url() {
 
 
 
-set_authz_path_for_pod() {
-  local file="./config/config.yaml"
-
-  if [[ -f "$file" ]]; then
-    yq -iy '.miaf.authzPath = "/authorized/authorized.json"' "$file"
-    echo "config.yaml authzPath set to:"
-    yq '.miaf.authzPath' "$file"
-  else
-    echo "config.yaml not found at $file, skipping authzPath update"
-  fi
-}
-
-set_mis_domain_for_dev_agent() {
-  local file="./config/config.yaml"
-  local final_endpoint="https://${EXPOSED_MIS_HOST}:${EXPOSED_MIS_PORT}"
-  if [[ -f "$file" ]]; then
-    sed -i "s|endpoint:.*|endpoint: \"${final_endpoint}\"|" "$file"
-    echo "config.yaml mis endpoint set to: ${final_endpoint}"
-  else
-    echo "config.yaml not found at $file, skipping mis endpoint update"
-  fi
-}
 
 set_profile_deployment_technology_key() {
   local file="./config/profiles.json"
@@ -238,7 +216,6 @@ start_device_agent_docker_service() {
   set_profile_workload_target_id compose
   mkdir -p data
   enable_docker_runtime
-  set_mis_domain_for_dev_agent
  
 
   # Export the image reference for docker-compose
@@ -248,7 +225,6 @@ start_device_agent_docker_service() {
 
   docker compose up -d
 
-  create_device_agent_systemd_service
 }
 
 stop_device_agent_service_docker() {
@@ -331,8 +307,6 @@ build_start_device_agent_k3s_service() {
     cp -r ../poc/device/agent/config/* ./config
     set_profile_deployment_technology_key helm
     set_profile_workload_target_id helm
-    set_authz_path_for_pod
-    set_mis_domain_for_dev_agent
 
     if [ $? -eq 0 ]; then
       echo "✅ Configuration files copied successfully"
@@ -364,6 +338,7 @@ build_start_device_agent_k3s_service() {
         --from-file=payload-cert.pem="$CLIENT_CONFIG/helm-identity/payload-cert.pem" \
         --from-file=payload-key.pem="$CLIENT_CONFIG/helm-identity/payload-key.pem" \
         --from-file=https-ca.crt="$CLIENT_CONFIG/mis/https-ca.crt" \
+        --from-file=trust-bundle.json="$CLIENT_CONFIG/mis/trust-bundle.json" \
         --from-file=harbor.crt="$HOME/certs/harbor.crt" \
         --namespace=default
 

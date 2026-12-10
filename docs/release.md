@@ -10,7 +10,7 @@ The release may contain SUPs (features) or bug-fixes / improvement suggestions r
 
 ## Scope and Release Strategy
 
-**Key principle**: All sandbox components receive **a single version number** per release. Any codebase change in (device agent, WFM, shared-lib) results in a version bump for the entire repository. This ensures clear dependency management and simplified compatibility tracking.
+**Key principle**: All sandbox components receive **a single version number** per release. Any codebase change in (WFM Client, WFM, shared-lib) results in a version bump for the entire repository. This ensures clear dependency management and simplified compatibility tracking.
 
 **Note**: This process applies to the sandbox repo only. The Margo spec project has its own versioning cycle and can be tracked in its respective repository.
 
@@ -167,7 +167,7 @@ The typical workflow for preparing a release is as follows:
 Each release produces the following artifacts, published to GitHub Releases and GHCR:
 
 ### 1. Executable Binaries
-- **Device Agent** binary for multiple platforms:
+- **WFM Client** (`device-agent`) binary for multiple platforms:
   - Linux amd64 (x86-64)
   - Linux arm64
 - **Format**: ELF executables

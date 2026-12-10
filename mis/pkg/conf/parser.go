@@ -4,10 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/margo/sandbox/mis/pkg/log"
+	"github.com/margo/sandbox/mis/pkg/types"
 )
 
 type Config struct {
@@ -17,6 +21,7 @@ type Config struct {
 	TrustBundleURI string       `json:"trustBundleURI"`
 	CA             *CAConfig    `json:"ca"`
 	HTTPS          *HTTPSConfig `json:"https"`
+	DefaultSVIDTTL int64        `json:"defaultSVIDTTL"`
 }
 
 type LogConfig struct {
@@ -29,10 +34,11 @@ type CAConfig struct {
 }
 
 type HTTPSConfig struct {
-	Addr string `json:"addr"`
-	CA   string `json:"ca"`
-	Cert string `json:"cert"`
-	Key  string `json:"key"`
+	Addr              string `json:"addr"`
+	AdvertisedAddress string `json:"advertisedAddress"`
+	CA                string `json:"ca"`
+	Cert              string `json:"cert"`
+	Key               string `json:"key"`
 }
 
 func LoadConfig(path string) (*Config, error) {
@@ -110,10 +116,17 @@ func validateConfig(cfg *Config) error {
 
 	// 6. https.addr default
 	if cfg.HTTPS == nil {
-		cfg.HTTPS = &HTTPSConfig{Addr: ":8443"}
+		errs = append(errs, errors.New("https configuration is required"))
 	} else {
 		if cfg.HTTPS.Addr == "" {
 			cfg.HTTPS.Addr = ":8443"
+		}
+
+		// If advertised address is not missing, validate it.
+		if cfg.HTTPS.AdvertisedAddress != "" {
+			if err := validateAdvertisedAddress(cfg.HTTPS.AdvertisedAddress); err != nil {
+				errs = append(errs, err)
+			}
 		}
 
 		// 7. https.ca, https.cert, https.key
@@ -136,5 +149,35 @@ func validateConfig(cfg *Config) error {
 		}
 	}
 
+	if cfg.DefaultSVIDTTL <= 0 {
+		cfg.DefaultSVIDTTL = types.DefaultTTL // 7 Days
+	}
+
 	return errors.Join(errs...)
+}
+
+func validateAdvertisedAddress(addr string) error {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		// No port present: the value must be a bare IPv4 address.
+		host = addr
+		port = ""
+	} else if port == "" {
+		// Trailing colon with no port number.
+		return fmt.Errorf("https.advertisedAddress %q has an invalid port", addr)
+	}
+
+	ip := net.ParseIP(host)
+	if ip == nil || ip.To4() == nil || strings.Contains(host, ":") {
+		return fmt.Errorf("https.advertisedAddress %q must be an IPv4 address or IPv4:PORT", addr)
+	}
+
+	if port != "" {
+		p, err := strconv.Atoi(port)
+		if err != nil || p < 1 || p > 65535 {
+			return fmt.Errorf("https.advertisedAddress %q has an invalid port", addr)
+		}
+	}
+
+	return nil
 }

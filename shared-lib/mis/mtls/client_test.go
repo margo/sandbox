@@ -21,48 +21,48 @@ const (
 	// dummyClientCertPEM is a placeholder X.509 client certificate in PEM format.
 	// Replace with a real SPIFFE X.509-SVID certificate for integration tests.
 	dummyClientCertPEM = `-----BEGIN CERTIFICATE-----
-MIICRDCCAeugAwIBAgIRAL/nkJUvvhRsjln3n55XCiMwCgYIKoZIzj0EAwIwgZsx
+MIICPjCCAeWgAwIBAgIRANOrI/RtLySB09a9+3SAfY4wCgYIKoZIzj0EAwIwgZsx
 CzAJBgNVBAYTAklOMRAwDgYDVQQIDAdIYXJ5YW5hMREwDwYDVQQHDAhHdXJ1Z3Jh
 bTESMBAGA1UECgwJQ2FwZ2VtaW5pMRswGQYDVQQLDBJNYXJnbyBTYW5kYm94IFRl
 YW0xEjAQBgNVBAMMCW1hcmdvLm9yZzEiMCAGCSqGSIb3DQEJARYTYWRtaW5AY2Fw
-Z2VtaW5pLmNvbTAeFw0yNjA5MTAxNDU0MDZaFw0yNjEyMDkxNDU0MDZaMBQxEjAQ
-BgNVBAoTCW1hcmdvLm9yZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABO4cJ/eT
-FE7JjKyPk6SCYFLIAP08fFz+GPL38/ej4rmOoZFI2vCkyuufYn1WuJY2DPEpcaqt
-uBcUfhDkIAM404OjgZUwgZIwDgYDVR0PAQH/BAQDAgeAMB0GA1UdJQQWMBQGCCsG
-AQUFBwMBBggrBgEFBQcDAjAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFLVqETLt
-uugSDeilDpccpujCSm5eMDIGA1UdEQQrMCmGJ3NwaWZmZTovL21hcmdvLm9yZy9t
-YXJnby93Zm0vc3ltcGhvbnktMTAKBggqhkjOPQQDAgNHADBEAiBy7RQLbuv2LRjq
-Q7tRMSH9fQPQBK+CHcsRcL5HEs0RygIgVQMQr0Xil7mRMxpdYH+b8m2VFdp+Q0nH
-M9ngT2ktr3M=
+Z2VtaW5pLmNvbTAeFw0yNjEyMTAwNzE2NTZaFw0zNjEyMDcwNzE2NTZaMBQxEjAQ
+BgNVBAoTCW1hcmdvLm9yZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABA8KwOPn
+DFUI6mrXQ56RWZRQmu9NH1UZNTyB5vSdCpkXbThU3ap9K7Ksk0EefXLZDx2mv0mQ
+try4l5dFSe4AMnWjgY8wgYwwDgYDVR0PAQH/BAQDAgeAMB0GA1UdJQQWMBQGCCsG
+AQUFBwMBBggrBgEFBQcDAjAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFBhiFRTA
+T1eGIXh+H6N409ZVfqu4MCwGA1UdEQQlMCOGIXNwaWZmZTovL21hcmdvLm9yZy9t
+YXJnby93Zm0vd2ZtMTAKBggqhkjOPQQDAgNHADBEAiAbHvTpqdXtb57qlcD+kpCV
+O7ELeDwfxqCeSAb5zI+/IQIgJWk4hDHwX82QtHeFkIoeQMyb+VUvxYqNa2KiLd6h
+4+c=
 -----END CERTIFICATE-----` // #nosec G101 -- dummy certificate for testcase
 
 	// dummyClientKeyPEM is the private key corresponding to dummyClientCertPEM.
 	// Replace with the matching private key in PEM format.
 	dummyClientKeyPEM = `-----BEGIN EC PRIVATE KEY-----
-MHcCAQEEIEb4OuSK3LK3kvHHVUWvAH57LO9KpmdtzxXFeQf6n1TPoAoGCCqGSM49
-AwEHoUQDQgAE7hwn95MUTsmMrI+TpIJgUsgA/Tx8XP4Y8vfz96PiuY6hkUja8KTK
-659ifVa4ljYM8Slxqq24FxR+EOQgAzjTgw==
+MHcCAQEEIA6pNB5Q6BnSWBf2XjLnYH/aF4iiqeBCFoKS7WsUdgIWoAoGCCqGSM49
+AwEHoUQDQgAEDwrA4+cMVQjqatdDnpFZlFCa700fVRk1PIHm9J0KmRdtOFTdqn0r
+sqyTQR59ctkPHaa/SZC2vLiXl0VJ7gAydQ==
 -----END EC PRIVATE KEY-----` // #nosec G101 -- dummy key for testcase
 
 	// dummyRootCAPEM is the root CA certificate in PEM format.
 	// This will be converted to a SPIFFE JWK Set trust bundle by rootCAPEMToJWKSet.
 	// Replace with the real root CA PEM that signed dummyClientCertPEM.
 	dummyRootCAPEM = `-----BEGIN CERTIFICATE-----
-MIICnTCCAkOgAwIBAgIUEuxR6GlO2plIQnH+IjnYi4TDyUIwCgYIKoZIzj0EAwIw
+MIICnTCCAkOgAwIBAgIUYzOOBneFf1qMWtsUQ57zay3wKWMwCgYIKoZIzj0EAwIw
 gZsxCzAJBgNVBAYTAklOMRAwDgYDVQQIDAdIYXJ5YW5hMREwDwYDVQQHDAhHdXJ1
 Z3JhbTESMBAGA1UECgwJQ2FwZ2VtaW5pMRswGQYDVQQLDBJNYXJnbyBTYW5kYm94
 IFRlYW0xEjAQBgNVBAMMCW1hcmdvLm9yZzEiMCAGCSqGSIb3DQEJARYTYWRtaW5A
-Y2FwZ2VtaW5pLmNvbTAeFw0yNjA5MTAxNDUyMzBaFw0zNjA5MDcxNDUyMzBaMIGb
+Y2FwZ2VtaW5pLmNvbTAeFw0yNjEyMTAwNTQ1MjJaFw0zNjEyMDcwNTQ1MjJaMIGb
 MQswCQYDVQQGEwJJTjEQMA4GA1UECAwHSGFyeWFuYTERMA8GA1UEBwwIR3VydWdy
 YW0xEjAQBgNVBAoMCUNhcGdlbWluaTEbMBkGA1UECwwSTWFyZ28gU2FuZGJveCBU
 ZWFtMRIwEAYDVQQDDAltYXJnby5vcmcxIjAgBgkqhkiG9w0BCQEWE2FkbWluQGNh
-cGdlbWluaS5jb20wWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS82uW6fFwwnMbI
-qQZBTiZ2dvyWWNtd/8stkCJ9mqpocXbJ7ZjnXIDtCRS0qOlu22rwfzrS4uMwVmxf
-qnbuPKMmo2MwYTAfBgNVHSMEGDAWgBS1ahEy7broEg3opQ6XHKbowkpuXjAPBgNV
-HRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQUtWoRMu266BIN
-6KUOlxym6MJKbl4wCgYIKoZIzj0EAwIDSAAwRQIhAOgvPaa5k61R08MfSxC4gVXi
-UrK64imrA5ZkqCd98OR2AiBefw1v0DWz2Ln2gz4x5/KHkD056ht23ATq5Advrg52
-pg==
+cGdlbWluaS5jb20wWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQaheSTs4T0nbix
+PHUPYrGTIY9lHNltcg0Bd6ngvxhlWKk5sCanLZ5Dd8RS1Co4MtvsK4L4SMUy3Mip
+1GhPVJEso2MwYTAfBgNVHSMEGDAWgBQYYhUUwE9XhiF4fh+jeNPWVX6ruDAPBgNV
+HRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQUGGIVFMBPV4Yh
+eH4fo3jT1lV+q7gwCgYIKoZIzj0EAwIDSAAwRQIgc3ArB2fVn3YPR1+1D9V6yx/T
+9ut8sSrkvTBCR2E6ZMgCIQDx0YlO56NLY32a5XF9mLeA9CjIZUXECX97n1jELgws
+EQ==
 -----END CERTIFICATE-----` // #nosec G101 -- dummy root certificate for testcase
 
 	// dummyTrustDomain is the SPIFFE trust domain used across all tests.
@@ -74,7 +74,7 @@ pg==
 // ---------------------------------------------------------------------------
 
 // allowedSpiffeID is the SPIFFE ID present in dummyClientCertPEM's URI SAN.
-const allowedSpiffeID = "spiffe://margo.org/margo/wfm/symphony-1"
+const allowedSpiffeID = "spiffe://margo.org/margo/wfm/wfm1"
 
 // getClientAllowList returns the default allow list used across tests.
 func getClientAllowList() []string {

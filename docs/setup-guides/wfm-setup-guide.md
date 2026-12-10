@@ -239,15 +239,15 @@ These are examples. You can use your own `wfm-id` and `wfm-client-id` values.
 **Example output:**
 
 ```text
-[INFO] ✅ Added:   spiffe://margo.org/margo/wfm1/wfm/client/compose-client
+[INFO] ✅ Added:   spiffe://margo.org/margo/wfm/wfm1/client/compose-client
 
 [INFO] 📊 Summary — Added: 1 | Skipped (duplicates): 0
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 📋 Current SPIFFE IDs in: /root/symphony/api/mis/authorized-clients.json
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   1. spiffe://plugfest.margo.org/margo/wfm1/client/helm-client
-   2. spiffe://plugfest.margo.org/margo/wfm1/client/compose-client
+   1. spiffe://plugfest.margo.org/margo/wfm/wfm1/client/helm-client
+   2. spiffe://plugfest.margo.org/margo/wfm/wfm1/client/compose-client
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 What would you like to do?

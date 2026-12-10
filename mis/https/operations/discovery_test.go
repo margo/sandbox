@@ -16,6 +16,7 @@ func newTestOperation(trustDomain, trustBundleURI, advertisedAddress string) *Op
 		CA:             &conf.CAConfig{},
 		HTTPS: &conf.HTTPSConfig{
 			AdvertisedAddress: advertisedAddress,
+			Addr:              ":9443",
 		},
 	}, nil).(*Operation)
 }
@@ -35,7 +36,7 @@ func TestGetDiscoveryDocument(t *testing.T) {
 			trustBundleURI:  "bundle",
 			advertisedAddr:  "10.0.0.1:8443",
 			isValidIP:       false,
-			wantTrustBundle: "https://mis.example.com/bundle",
+			wantTrustBundle: "https://mis.example.com:9443/bundle",
 		},
 		{
 			name:            "valid IP mode uses advertised address",
@@ -51,7 +52,7 @@ func TestGetDiscoveryDocument(t *testing.T) {
 			trustBundleURI:  "/well-known/bundle/",
 			advertisedAddr:  "10.0.0.1:8443",
 			isValidIP:       false,
-			wantTrustBundle: "https://mis.example.com/well-known/bundle",
+			wantTrustBundle: "https://mis.example.com:9443/well-known/bundle",
 		},
 		{
 			name:            "slashes trimmed in valid IP mode",
@@ -67,7 +68,7 @@ func TestGetDiscoveryDocument(t *testing.T) {
 			trustBundleURI:  "",
 			advertisedAddr:  "10.0.0.1:8443",
 			isValidIP:       false,
-			wantTrustBundle: "https://mis.example.com/",
+			wantTrustBundle: "https://mis.example.com:9443/",
 		},
 	}
 

@@ -18,7 +18,7 @@ on:
       symphony_branch_override:
         description: "Override SYMPHONY_BRANCH (must be the Symphony branch paired with the sandbox branch)"
         required: false
-        default: "feature/pr4"
+        default: "development"
       sandbox_repo_branch_override:
         description: "Override SANDBOX_REPO_BRANCH (empty = the branch this run is on)"
         required: false
@@ -47,17 +47,7 @@ jobs:
     env:
       CI: "true"
       TARGET_ARCH: ${{ matrix.arch }}
-
-      # Branches. The sandbox code under test is ALWAYS the commit checked out by this
-      # run (see "Use checked-out code as \$HOME/sandbox"). SANDBOX_REPO_BRANCH is only
-      # used by helper scripts that still clone from GitHub (e.g. MIS compose files),
-      # so it must name the same branch.
-      # Symphony MUST match the sandbox code under test. The MIAF/CSR + capabilities
-      # changes (sandbox #451/#510) pair with Symphony feature/pr4 (#94/#91). Symphony
-      # `development` predates them: it does not understand the new
-      # `deploymentProfiles[].key: margo.org/deployment/...` packages, so onboarding
-      # never leaves PENDING. Switch back to `development` once both repos merge.
-      SYMPHONY_BRANCH: ${{ github.event.inputs.symphony_branch_override || 'feature/pr4' }}
+      SYMPHONY_BRANCH: ${{ github.event.inputs.symphony_branch_override || 'development' }}
       SANDBOX_REPO_BRANCH: ${{ github.event.inputs.sandbox_repo_branch_override || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref) || (github.event_name != 'pull_request' && github.ref_name) || 'development' }}
 
       # Ports
@@ -87,8 +77,8 @@ jobs:
       MIS_TRUSTBUNDLEURI: .well-known/spiffe/bundle.json
       MIS_DISCOVERY_URL: https://mis.margo.org:9443/.well-known/margo
       MIS_TRUSTBUNDLE_URI: https://mis.margo.org:9443/.well-known/spiffe/bundle.json
-      MIS_IMAGE_TAG: "csr-enabled7"
-      MIS_IMAGE_REF: "mis:csr-enabled7"
+      MIS_IMAGE_TAG: "ci-test"
+      MIS_IMAGE_REF: "mis:ci-test"
       MIS_CERTS_DIR: "/home/runner/mis-deployment/certs"
       MIS_DEPLOY_DIR: "/home/runner/mis-deployment"
       SANDBOX_DIR: "/home/runner/sandbox"
@@ -112,24 +102,13 @@ jobs:
       # were built from a *fresh clone* of margo/sandbox@SANDBOX_REPO_BRANCH into
       # $HOME/sandbox. Whenever that resolved to `development` (push, or
       # workflow_dispatch with the old default input), the agent still required
-      # miaf.authzPath -> authorized.json, so without that file it exited on start and
-      # the device never onboarded. clone_dev_repo() skips cloning when
-      # $HOME/sandbox/.git exists, so pointing $HOME/sandbox at this checkout makes
-      # every component come from the same commit.
       - name: Use checked-out code as $HOME/sandbox
         run: |
           set -euo pipefail
-          sudo rm -rf "$HOME/sandbox"
+          rm -rf "$HOME/sandbox"
           ln -sfn "$GITHUB_WORKSPACE" "$HOME/sandbox"
-          echo "🔖 Sandbox under test: $(git -C "$HOME/sandbox" rev-parse --short HEAD) (SANDBOX_REPO_BRANCH=${SANDBOX_REPO_BRANCH})"
-
           AGENT_CFG="$HOME/sandbox/poc/device/agent/config/config.yaml"
-          if grep -qE '^[[:space:]]*authzPath:' "$AGENT_CFG"; then
-            echo "::error::This sandbox revision's device agent still requires miaf.authzPath (authorized.json)."
-            echo "::error::Run this workflow on a branch that contains the 'no authorized.json' device-agent change."
-            exit 1
-          fi
-          echo "✅ Device agent config has no authzPath - authorized.json not required"
+          grep -qE '^[[:space:]]*authzPath:' "$AGENT_CFG" && exit 1
 
       - name: Environment - Detect runner IP and derive SPIFFE IDs
         run: |

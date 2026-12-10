@@ -74,10 +74,7 @@ jobs:
       REGISTRY: "harbor.machine:8443"
 
       # --- MIAF / MIS ---
-      # Note: mis.env requires MIS_TRUSTDOMAIN + MIS_TRUSTBUNDLEURI (relative path),
-      # whereas wfm.env & device-agent.env require TRUST_DOMAIN + MIS_TRUSTBUNDLE_URI (full URL).
       EXPOSED_MIS_HOST: mis.margo.org
-      TRUST_DOMAIN: margo.org
       MIS_TRUSTDOMAIN: margo.org
       MIS_TRUSTBUNDLEURI: .well-known/spiffe/bundle.json
       MIS_DISCOVERY_URL: https://mis.margo.org:9443/.well-known/margo
@@ -106,7 +103,7 @@ jobs:
           echo "RUNNER_IP=$RUNNER_IP" >> "$GITHUB_ENV"
           echo "✅ Runner IP: $RUNNER_IP"
 
-          WFM_SPIFFE_ID="spiffe://${TRUST_DOMAIN}/margo/wfm/${WFM_ID}"
+          WFM_SPIFFE_ID="spiffe://${MIS_TRUSTDOMAIN}/margo/wfm/${WFM_ID}"
           HELM_CLIENT_SPIFFE_ID="${WFM_SPIFFE_ID}/client/${HELM_CLIENT_ID}"
           DOCKER_CLIENT_SPIFFE_ID="${WFM_SPIFFE_ID}/client/${DOCKER_CLIENT_ID}"
 
@@ -174,9 +171,7 @@ jobs:
           # Must be the NBI port (8082, plain TLS) - maestro has no client-cert support,
           # so it can never be pointed at the 8084 mTLS SBI binding.
           EXPOSED_SYMPHONY_PORT=${SYMPHONY_NBI_PORT}
-          EXPOSED_MIS_HOST=${EXPOSED_MIS_HOST}
-          EXPOSED_MIS_PORT=${EXPOSED_MIS_PORT}
-          TRUST_DOMAIN=${TRUST_DOMAIN}
+          TRUST_DOMAIN=${MIS_TRUSTDOMAIN}
           WFM_SPIFFE_ID=${WFM_SPIFFE_ID}
           MIS_DISCOVERY_URL=${MIS_DISCOVERY_URL}
           MIS_TRUSTBUNDLE_URI=${MIS_TRUSTBUNDLE_URI}
@@ -194,9 +189,7 @@ jobs:
           WFM_HOST=symphony.machine
           # SBI (device-agent) traffic goes over the mTLS binding (port 8084).
           WFM_PORT=${SYMPHONY_SBI_PORT}
-          EXPOSED_MIS_HOST=${EXPOSED_MIS_HOST}
-          EXPOSED_MIS_PORT=${EXPOSED_MIS_PORT}
-          TRUST_DOMAIN=${TRUST_DOMAIN}
+          TRUST_DOMAIN=${MIS_TRUSTDOMAIN}
           WFM_SPIFFE_ID=${WFM_SPIFFE_ID}
           MIS_DISCOVERY_URL=${MIS_DISCOVERY_URL}
           MIS_TRUSTBUNDLE_URI=${MIS_TRUSTBUNDLE_URI}
@@ -206,9 +199,6 @@ jobs:
 
           cat > scripts/mis.env <<EOF
           CI=true
-          EXPOSED_MIS_HOST=${EXPOSED_MIS_HOST}
-          EXPOSED_MIS_PORT=${EXPOSED_MIS_PORT}
-          TRUST_DOMAIN=${TRUST_DOMAIN}
           MIS_TRUSTDOMAIN=${MIS_TRUSTDOMAIN}
           MIS_IPADDRESS=${RUNNER_IP}
           MIS_TRUSTBUNDLEURI=${MIS_TRUSTBUNDLEURI}
@@ -374,6 +364,10 @@ jobs:
 
           echo "📋 Generated SVIDs:"
           for d in x509svid-wfm x509svid-wfm-helm-client x509svid-wfm-docker-client; do
+            if sudo test ! -f "${SVID_DIR}/$d/payload-cert.pem" && sudo test -d "${SVID_DIR}/$d/svidCert"; then
+              sudo mv "${SVID_DIR}/$d/svidCert/"* "${SVID_DIR}/$d/"
+              sudo rmdir "${SVID_DIR}/$d/svidCert"
+            fi
             sudo test -f "${SVID_DIR}/$d/payload-cert.pem" || { echo "::error::Missing ${SVID_DIR}/$d/payload-cert.pem"; exit 1; }
             sudo test -f "${SVID_DIR}/$d/payload-key.pem"  || { echo "::error::Missing ${SVID_DIR}/$d/payload-key.pem"; exit 1; }
             echo "--- $d ---"
@@ -574,7 +568,7 @@ jobs:
             echo "Could not retrieve Symphony logs"
           echo "::endgroup::"
 
-      # ── Device agents: SVIDs + authorized.json ──
+      # ── Device agents: SVIDs ──
       - name: WFM-Client - Setup
         working-directory: scripts
         run: |
@@ -605,67 +599,12 @@ jobs:
             }
           done
 
-          echo "📝 Authorizing the WFM SPIFFE ID in authorized.json"
-          HELM_AUTHORIZED_DIR="$HOME/sandbox/helmchart/authorized"
-          DC_AUTHORIZED_DIR="$HOME/sandbox/docker-compose/config"
-          HELM_AUTHORIZED_FILE="$HELM_AUTHORIZED_DIR/authorized.json"
-          DC_AUTHORIZED_FILE="$DC_AUTHORIZED_DIR/authorized.json"
-          sudo mkdir -p "$HELM_AUTHORIZED_DIR" "$DC_AUTHORIZED_DIR"
-
-          echo "[]" | jq --arg w "${WFM_SPIFFE_ID}" '. + [$w] | unique' > /tmp/dev-authz.json
-          sudo cp /tmp/dev-authz.json "$HELM_AUTHORIZED_FILE"
-          sudo cp /tmp/dev-authz.json "$DC_AUTHORIZED_FILE"
-          rm -f /tmp/dev-authz.json
-
-          sudo chmod 644 "$HELM_AUTHORIZED_FILE" "$DC_AUTHORIZED_FILE"
-
-          for authz_file in "$HELM_AUTHORIZED_FILE" "$DC_AUTHORIZED_FILE"; do
-            echo "📄 $authz_file:"
-            sudo cat "$authz_file"
-            sudo jq empty "$authz_file" || {
-              echo "::error::$authz_file is invalid JSON"
-              exit 1
-            }
-            sudo jq -r '.[]' "$authz_file"
-          done
-
-          sudo ls -la "$HELM_AUTHORIZED_DIR" "$DC_AUTHORIZED_DIR" \
-            "$CONFIG_DIR" "$CONFIG_DIR/helm-identity" "$CONFIG_DIR/mis"
+          sudo ls -la "$CONFIG_DIR" "$CONFIG_DIR/helm-identity" "$CONFIG_DIR/mis"
 
       - name: WFM-Client (Helm-capable device) - Start
         working-directory: scripts
         run: |
           set -euo pipefail
-          echo "========================================="
-          echo "📋 PRE-START AUTHORIZATION CHECK"
-          echo "========================================="
-
-          AUTHORIZED_DIR="$HOME/sandbox/helmchart/authorized"
-          AUTHORIZED_FILE="$AUTHORIZED_DIR/authorized.json"
-
-          sudo ls -ld "$AUTHORIZED_DIR"
-          sudo ls -l "$AUTHORIZED_FILE"
-          realpath "$AUTHORIZED_FILE"
-
-          sudo jq empty "$AUTHORIZED_FILE" || {
-            echo "::error::Invalid JSON in $AUTHORIZED_FILE"
-            exit 1
-          }
-
-          echo "Authorized SPIFFE IDs:"
-          sudo jq -r '.[]' "$AUTHORIZED_FILE"
-          echo "Expected WFM SPIFFE ID: $WFM_SPIFFE_ID"
-
-          sudo jq -e \
-            --arg id "$WFM_SPIFFE_ID" \
-            'index($id) != null' \
-            "$AUTHORIZED_FILE" >/dev/null \
-            && echo "✅ WFM SPIFFE ID found" \
-            || {
-              echo "::error::WFM SPIFFE ID missing in $AUTHORIZED_FILE"
-              exit 1
-            }
-
           sudo -E bash ./device-agent.sh k3s start-k3s
 
           echo "⏳ Waiting for WFM-Client pod to be ready..."
@@ -704,7 +643,6 @@ jobs:
             "$CONFIG_DIR/compose-identity/"
           sudo cp "${MIS_CERTS_DIR}/https-ca.crt" "$CONFIG_DIR/mis/"
           sudo cp "${MIS_CERTS_DIR}/trust-bundle.json" "$CONFIG_DIR/mis/"
-          # authorized.json (WFM SPIFFE ID) was written in the K3s setup step and is shared.
 
           sudo -E bash ./device-agent.sh docker start-docker
 

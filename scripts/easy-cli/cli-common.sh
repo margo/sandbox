@@ -169,7 +169,8 @@ get_device_id_by_deployment_type() {
     return 1
   fi
 
-  local devices=$(${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices -o json 2>/dev/null)
+  local devices
+  devices=$(${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices -o json 2>/dev/null)
 
   if [ $? -ne 0 ] || [ -z "$devices" ]; then
     echo "❌ Failed to get device list"
@@ -177,17 +178,29 @@ get_device_id_by_deployment_type() {
   fi
 
   if command -v jq >/dev/null 2>&1; then
-    # 1. Correct path: .spec.capabilities.properties.supportedDeploymentTypes[]
-    # 2. Iterate through all Data[] items, not just Data[0]
-    local device_id=$(echo "$devices" | jq -r --arg deployment_type "$deployment_type" '
-      .Data[] |
-      .items[] |
-      select(.spec.capabilities.properties.supportedDeploymentTypes[]? == $deployment_type) |
-      .id
-    ' | head -1)
+    local device_id
+    device_id=$(echo "$devices" | jq -r --arg deployment_type "$deployment_type" '
+      (
+        if (.Data | type) == "array" then (.Data[] | .items[]?)
+        elif (.items | type) == "array" then .items[]
+        elif type == "array" then .[]
+        else empty
+        end
+      )
+      | select(
+          type == "object" and
+          (
+            (.spec.capabilities.properties.supportedDeploymentTypes[]? | (. == $deployment_type or . == ("margo.org/deployment/" + $deployment_type)))
+            or
+            ([.. | strings] | any(. == $deployment_type or . == ("margo.org/deployment/" + $deployment_type)))
+          )
+        )
+      | (.id // .workloadTargetId // empty)
+    ' | head -n1)
 
     if [ -z "$device_id" ] || [ "$device_id" = "null" ]; then
       echo "❌ No device found with deployment type(s): $deployment_type"
+      echo "$devices" >&2
       return 1
     fi
 

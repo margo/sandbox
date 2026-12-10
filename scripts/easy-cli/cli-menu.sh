@@ -8,20 +8,20 @@ show_menu() {
   echo "=========================================="
   echo "Choose an option:"
   echo "1) 📦 List Application Package"
-  echo "2) 🖥️  List Devices"
+  echo "2) 🖥️ List Workload Targets"
   echo "3) 🚀 List Deployment"
   echo "4) 📋 List All"
   echo "5) 📤 Upload Application Package"
-  echo "6) 🗑️  Delete Application Package"
+  echo "6) 🗑️ Delete Application Package"
   echo "7) 🚀 Deploy Instance"
-  echo "8) 🗑️  Delete Instance"
+  echo "8) 🗑️ Delete Instance"
   echo "9) 🚪 Exit"
   echo ""
   
   read -p "Enter choice [1-9]: " choice
   case $choice in
     1) list_app_packages ;;
-    2) list_devices ;;
+    2) list_workload_targets ;;
     3) list_deployments ;;
     4) list_all ;;
     5) upload_app_package ;;

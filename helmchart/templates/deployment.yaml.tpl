@@ -72,9 +72,10 @@ spec:
               - configMap:
                   name: {{ include "agentchart.configmapname" . }}
 
-              # Identity and MIS
+              # Identity and MIS (MIS HTTPS CA file is optional)
               - secret:
                   name: {{ .Values.secrets.existingSecret }}
+                  optional: true
                   items:
                     - key: payload-cert.pem
                       path: identity/payload-cert.pem

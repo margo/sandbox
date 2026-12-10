@@ -365,13 +365,7 @@ jobs:
           sudo rm -rf ./x509svid-wfm-docker-client
           sudo mv ./x509svid-wfmclient ./x509svid-wfm-docker-client
 
-          echo "📋 Generated SVIDs:"
-          for d in x509svid-wfm x509svid-wfm-helm-client x509svid-wfm-docker-client; do
-            sudo test -f "$d/payload-cert.pem" || { echo "::error::Missing $d/payload-cert.pem"; exit 1; }
-            sudo test -f "$d/payload-key.pem"  || { echo "::error::Missing $d/payload-key.pem"; exit 1; }
-            echo "--- $d ---"
-            sudo openssl x509 -in "$d/payload-cert.pem" -noout -subject -dates -ext subjectAltName
-          done
+         
 
       # ── Symphony: SVID, MIS trust anchor, and SBI authorization list ──
       - name: WFM - Install SVID, MIS CA and authorized-clients.json

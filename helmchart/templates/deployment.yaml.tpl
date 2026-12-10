@@ -72,22 +72,11 @@ spec:
               - configMap:
                   name: {{ include "agentchart.configmapname" . }}
 
-              # Identity and MIS (MIS HTTPS CA file is optional)
+              # Identity and MIS (items come from values.yaml, overridable per install)
               - secret:
                   name: {{ .Values.secrets.existingSecret }}
-                  optional: true
                   items:
-                    - key: payload-cert.pem
-                      path: identity/payload-cert.pem
-
-                    - key: payload-key.pem
-                      path: identity/payload-key.pem
-
-                    - key: https-ca.crt
-                      path: mis/https-ca.crt
-
-                    - key: trust-bundle.json
-                      path: mis/trust-bundle.json
+                    {{- toYaml .Values.secrets.items | nindent 20 }}
 
         # Persistent storage.
         - name: data-volume

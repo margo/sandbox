@@ -228,7 +228,7 @@ copy_certs_to_host() {
   mkdir -p "${HOST_OUTPUT_DIR}"
 
   # Copy contents (not the directory itself) to avoid nesting
-  docker cp "${CONTAINER_NAME}:${OUTPUT_DIR_IN_CONTAINER}/" "${HOST_OUTPUT_DIR}/"
+  docker cp "${CONTAINER_NAME}:${OUTPUT_DIR_IN_CONTAINER}/." "${HOST_OUTPUT_DIR}/"
   log_info "Certificates copied to ${HOST_OUTPUT_DIR}. ✓"
 
   # Clean up output dir inside container after copying
@@ -475,7 +475,7 @@ _run_interactive_enrolled() {
   echo "  CSR File   : ${HOST_CSR_PATH}"
   echo "  TTL        : ${TTL} seconds"
   echo "  DNS SANs   : ${DNS_LIST:-(none)}"
-  echo "  Output Dir : $(pwd)/${HOST_OUTPUT_DIR}"
+  echo "  Output Dir : ${HOST_OUTPUT_DIR}"
   echo "  Note       : Private key will NOT be generated (principal retains its own key)."
   echo ""
   read -rp "  Proceed? [Y/n]: " confirm

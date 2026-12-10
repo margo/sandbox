@@ -48,7 +48,7 @@ jobs:
       CI: "true"
       TARGET_ARCH: ${{ matrix.arch }}
 
-      # Branches (PRs from this repo test the PR head branch instead of development)
+      # Branches (PRs from this repo test the PR head branch; workflow_dispatch uses override)
       SYMPHONY_BRANCH: ${{ github.event.inputs.symphony_branch_override || 'development' }}
       SANDBOX_REPO_BRANCH: ${{ github.event.inputs.sandbox_repo_branch_override || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref) || (github.event_name == 'push' && github.ref_name) || 'development' }}
 
@@ -75,8 +75,9 @@ jobs:
 
       # --- MIAF / MIS ---
       # Note: mis.env requires MIS_TRUSTDOMAIN + MIS_TRUSTBUNDLEURI (relative path),
-      # whereas wfm.env & device-agent.env require MIS_TRUSTDOMAIN + MIS_TRUSTBUNDLE_URI (full URL).
+      # whereas wfm.env & device-agent.env require TRUST_DOMAIN + MIS_TRUSTBUNDLE_URI (full URL).
       EXPOSED_MIS_HOST: mis.margo.org
+      TRUST_DOMAIN: margo.org
       MIS_TRUSTDOMAIN: margo.org
       MIS_TRUSTBUNDLEURI: .well-known/spiffe/bundle.json
       MIS_DISCOVERY_URL: https://mis.margo.org:9443/.well-known/margo
@@ -105,7 +106,7 @@ jobs:
           echo "RUNNER_IP=$RUNNER_IP" >> "$GITHUB_ENV"
           echo "✅ Runner IP: $RUNNER_IP"
 
-          WFM_SPIFFE_ID="spiffe://${MIS_TRUSTDOMAIN}/margo/wfm/${WFM_ID}"
+          WFM_SPIFFE_ID="spiffe://${TRUST_DOMAIN}/margo/wfm/${WFM_ID}"
           HELM_CLIENT_SPIFFE_ID="${WFM_SPIFFE_ID}/client/${HELM_CLIENT_ID}"
           DOCKER_CLIENT_SPIFFE_ID="${WFM_SPIFFE_ID}/client/${DOCKER_CLIENT_ID}"
 
@@ -173,7 +174,9 @@ jobs:
           # Must be the NBI port (8082, plain TLS) - maestro has no client-cert support,
           # so it can never be pointed at the 8084 mTLS SBI binding.
           EXPOSED_SYMPHONY_PORT=${SYMPHONY_NBI_PORT}
-          MIS_TRUSTDOMAIN=${MIS_TRUSTDOMAIN}
+          EXPOSED_MIS_HOST=${EXPOSED_MIS_HOST}
+          EXPOSED_MIS_PORT=${EXPOSED_MIS_PORT}
+          TRUST_DOMAIN=${TRUST_DOMAIN}
           WFM_SPIFFE_ID=${WFM_SPIFFE_ID}
           MIS_DISCOVERY_URL=${MIS_DISCOVERY_URL}
           MIS_TRUSTBUNDLE_URI=${MIS_TRUSTBUNDLE_URI}
@@ -191,7 +194,9 @@ jobs:
           WFM_HOST=symphony.machine
           # SBI (device-agent) traffic goes over the mTLS binding (port 8084).
           WFM_PORT=${SYMPHONY_SBI_PORT}
-          MIS_TRUSTDOMAIN=${MIS_TRUSTDOMAIN}
+          EXPOSED_MIS_HOST=${EXPOSED_MIS_HOST}
+          EXPOSED_MIS_PORT=${EXPOSED_MIS_PORT}
+          TRUST_DOMAIN=${TRUST_DOMAIN}
           WFM_SPIFFE_ID=${WFM_SPIFFE_ID}
           MIS_DISCOVERY_URL=${MIS_DISCOVERY_URL}
           MIS_TRUSTBUNDLE_URI=${MIS_TRUSTBUNDLE_URI}
@@ -201,8 +206,9 @@ jobs:
 
           cat > scripts/mis.env <<EOF
           CI=true
-          MIS_TRUSTDOMAIN=${EXPOSED_MIS_HOST}
+          EXPOSED_MIS_HOST=${EXPOSED_MIS_HOST}
           EXPOSED_MIS_PORT=${EXPOSED_MIS_PORT}
+          TRUST_DOMAIN=${TRUST_DOMAIN}
           MIS_TRUSTDOMAIN=${MIS_TRUSTDOMAIN}
           MIS_IPADDRESS=${RUNNER_IP}
           MIS_TRUSTBUNDLEURI=${MIS_TRUSTBUNDLEURI}
@@ -340,32 +346,39 @@ jobs:
             --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}\t{{.Image}}"
 
       - name: MIS - Generate X.509 SVIDs (svid-gen.sh --automated, Installed Mode)
-        working-directory: /home/runner/sandbox/scripts/lib/mis
         run: |
           set -euo pipefail
+          cd "${SVID_DIR}"
+          echo "📂 Working directory: $(pwd)"
 
           echo "🪪 WFM SVID"
           sudo -E bash ./svid-gen.sh --automated \
             --principal wfm \
             --spiffe-id "${WFM_SPIFFE_ID}" \
             --dns symphony.machine
-          sudo test -d ./x509svid-wfm
+          sudo test -d "${SVID_DIR}/x509svid-wfm"
 
           echo "🪪 Helm-capable client SVID"
           sudo -E bash ./svid-gen.sh --automated \
             --principal wfm-client \
             --spiffe-id "${HELM_CLIENT_SPIFFE_ID}"
-          sudo rm -rf ./x509svid-wfm-helm-client
-          sudo mv ./x509svid-wfmclient ./x509svid-wfm-helm-client
+          sudo rm -rf "${SVID_DIR}/x509svid-wfm-helm-client"
+          sudo mv "${SVID_DIR}/x509svid-wfmclient" "${SVID_DIR}/x509svid-wfm-helm-client"
 
           echo "🪪 Compose-capable client SVID"
           sudo -E bash ./svid-gen.sh --automated \
             --principal wfm-client \
             --spiffe-id "${DOCKER_CLIENT_SPIFFE_ID}"
-          sudo rm -rf ./x509svid-wfm-docker-client
-          sudo mv ./x509svid-wfmclient ./x509svid-wfm-docker-client
+          sudo rm -rf "${SVID_DIR}/x509svid-wfm-docker-client"
+          sudo mv "${SVID_DIR}/x509svid-wfmclient" "${SVID_DIR}/x509svid-wfm-docker-client"
 
-         
+          echo "📋 Generated SVIDs:"
+          for d in x509svid-wfm x509svid-wfm-helm-client x509svid-wfm-docker-client; do
+            sudo test -f "${SVID_DIR}/$d/payload-cert.pem" || { echo "::error::Missing ${SVID_DIR}/$d/payload-cert.pem"; exit 1; }
+            sudo test -f "${SVID_DIR}/$d/payload-key.pem"  || { echo "::error::Missing ${SVID_DIR}/$d/payload-key.pem"; exit 1; }
+            echo "--- $d ---"
+            sudo openssl x509 -in "${SVID_DIR}/$d/payload-cert.pem" -noout -subject -dates -ext subjectAltName
+          done
 
       # ── Symphony: SVID, MIS trust anchor, and SBI authorization list ──
       - name: WFM - Install SVID, MIS CA and authorized-clients.json
@@ -549,7 +562,7 @@ jobs:
           wait "$K3S_PKG_PID"    || { echo "::error::${APP_PACKAGE_NAME_K3S} upload failed"; exit 1; }
           wait "$DOCKER_PKG_PID" || { echo "::error::${APP_PACKAGE_NAME_DOCKER} upload failed"; exit 1; }
           echo "✅ All packages uploaded successfully"
-      
+
       - name: List all packages and devices
         working-directory: scripts
         run: |
@@ -561,7 +574,7 @@ jobs:
             echo "Could not retrieve Symphony logs"
           echo "::endgroup::"
 
-      # ── Device agents: SVIDs +  ──
+      # ── Device agents: SVIDs + authorized.json ──
       - name: WFM-Client - Setup
         working-directory: scripts
         run: |
@@ -592,8 +605,32 @@ jobs:
             }
           done
 
-          
-          sudo ls -la  "$CONFIG_DIR" "$CONFIG_DIR/helm-identity" "$CONFIG_DIR/mis"
+          echo "📝 Authorizing the WFM SPIFFE ID in authorized.json"
+          HELM_AUTHORIZED_DIR="$HOME/sandbox/helmchart/authorized"
+          DC_AUTHORIZED_DIR="$HOME/sandbox/docker-compose/config"
+          HELM_AUTHORIZED_FILE="$HELM_AUTHORIZED_DIR/authorized.json"
+          DC_AUTHORIZED_FILE="$DC_AUTHORIZED_DIR/authorized.json"
+          sudo mkdir -p "$HELM_AUTHORIZED_DIR" "$DC_AUTHORIZED_DIR"
+
+          echo "[]" | jq --arg w "${WFM_SPIFFE_ID}" '. + [$w] | unique' > /tmp/dev-authz.json
+          sudo cp /tmp/dev-authz.json "$HELM_AUTHORIZED_FILE"
+          sudo cp /tmp/dev-authz.json "$DC_AUTHORIZED_FILE"
+          rm -f /tmp/dev-authz.json
+
+          sudo chmod 644 "$HELM_AUTHORIZED_FILE" "$DC_AUTHORIZED_FILE"
+
+          for authz_file in "$HELM_AUTHORIZED_FILE" "$DC_AUTHORIZED_FILE"; do
+            echo "📄 $authz_file:"
+            sudo cat "$authz_file"
+            sudo jq empty "$authz_file" || {
+              echo "::error::$authz_file is invalid JSON"
+              exit 1
+            }
+            sudo jq -r '.[]' "$authz_file"
+          done
+
+          sudo ls -la "$HELM_AUTHORIZED_DIR" "$DC_AUTHORIZED_DIR" \
+            "$CONFIG_DIR" "$CONFIG_DIR/helm-identity" "$CONFIG_DIR/mis"
 
       - name: WFM-Client (Helm-capable device) - Start
         working-directory: scripts
@@ -603,7 +640,31 @@ jobs:
           echo "📋 PRE-START AUTHORIZATION CHECK"
           echo "========================================="
 
-      
+          AUTHORIZED_DIR="$HOME/sandbox/helmchart/authorized"
+          AUTHORIZED_FILE="$AUTHORIZED_DIR/authorized.json"
+
+          sudo ls -ld "$AUTHORIZED_DIR"
+          sudo ls -l "$AUTHORIZED_FILE"
+          realpath "$AUTHORIZED_FILE"
+
+          sudo jq empty "$AUTHORIZED_FILE" || {
+            echo "::error::Invalid JSON in $AUTHORIZED_FILE"
+            exit 1
+          }
+
+          echo "Authorized SPIFFE IDs:"
+          sudo jq -r '.[]' "$AUTHORIZED_FILE"
+          echo "Expected WFM SPIFFE ID: $WFM_SPIFFE_ID"
+
+          sudo jq -e \
+            --arg id "$WFM_SPIFFE_ID" \
+            'index($id) != null' \
+            "$AUTHORIZED_FILE" >/dev/null \
+            && echo "✅ WFM SPIFFE ID found" \
+            || {
+              echo "::error::WFM SPIFFE ID missing in $AUTHORIZED_FILE"
+              exit 1
+            }
 
           sudo -E bash ./device-agent.sh k3s start-k3s
 
@@ -643,6 +704,7 @@ jobs:
             "$CONFIG_DIR/compose-identity/"
           sudo cp "${MIS_CERTS_DIR}/https-ca.crt" "$CONFIG_DIR/mis/"
           sudo cp "${MIS_CERTS_DIR}/trust-bundle.json" "$CONFIG_DIR/mis/"
+          # authorized.json (WFM SPIFFE ID) was written in the K3s setup step and is shared.
 
           sudo -E bash ./device-agent.sh docker start-docker
 
@@ -972,7 +1034,7 @@ jobs:
                   echo "Attempt $ATTEMPT/30: $REMAINING deployment(s) still pending removal..."
                   sleep 2
 
-                  if [ "$ATTEMPT" -eq 30 ]; then
+                  if [ $ATTEMPT -eq 30 ]; then
                     echo "⚠️ Some deployments may still be pending after 60 seconds"
                     sudo -E bash ./wfm-cli.sh list-deployments 2>/dev/null || true
                   fi

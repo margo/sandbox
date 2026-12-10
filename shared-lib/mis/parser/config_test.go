@@ -19,61 +19,55 @@ func writeTempFile(t *testing.T, dir, name string, content []byte) string {
 	return path
 }
 
-// Fixtures – replace with real PEM bytes that pass your validators.
+// Fixtures replace with real PEM bytes that pass your validators.
 // These are intentionally kept as constants so tests are self-contained.
 var (
 	validCertPEM = []byte(`-----BEGIN CERTIFICATE-----
-MIIBmjCCAT+gAwIBAgIQS+xxM/ZIy+evT75FOSTx+jAKBggqhkjOPQQDAjAUMRIw
-EAYDVQQKEwltYXJnby5vcmcwHhcNMjYwOTEwMTM1MTIxWhcNMjYxMjA5MTM1MTIx
-WjAUMRIwEAYDVQQKEwltYXJnby5vcmcwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNC
-AASOl2/mbxKjkrQ8dsmahX4ct+3J64a7aEogoBMDGwm6GIrUOzwMF1CTP7EXqajC
-sE4fq0uYQDRK87vCtKKYoQ6Vo3MwcTAOBgNVHQ8BAf8EBAMCB4AwHQYDVR0lBBYw
-FAYIKwYBBQUHAwEGCCsGAQUFBwMCMAwGA1UdEwEB/wQCMAAwMgYDVR0RBCswKYYn
-c3BpZmZlOi8vbWFyZ28ub3JnL21hcmdvL3dmbS9zeW1waG9ueS0xMAoGCCqGSM49
-BAMCA0kAMEYCIQD6BvCAFB1p6qIhaNab5Tcr1mZrMIAPVYmI5KRHsfuywAIhAIx1
-2B3ZnapZMXdimq0gZT+uXB2g50MMAn9Yp+NCmHjX
+MIICPjCCAeWgAwIBAgIRANOrI/RtLySB09a9+3SAfY4wCgYIKoZIzj0EAwIwgZsx
+CzAJBgNVBAYTAklOMRAwDgYDVQQIDAdIYXJ5YW5hMREwDwYDVQQHDAhHdXJ1Z3Jh
+bTESMBAGA1UECgwJQ2FwZ2VtaW5pMRswGQYDVQQLDBJNYXJnbyBTYW5kYm94IFRl
+YW0xEjAQBgNVBAMMCW1hcmdvLm9yZzEiMCAGCSqGSIb3DQEJARYTYWRtaW5AY2Fw
+Z2VtaW5pLmNvbTAeFw0yNjEyMTAwNzE2NTZaFw0zNjEyMDcwNzE2NTZaMBQxEjAQ
+BgNVBAoTCW1hcmdvLm9yZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABA8KwOPn
+DFUI6mrXQ56RWZRQmu9NH1UZNTyB5vSdCpkXbThU3ap9K7Ksk0EefXLZDx2mv0mQ
+try4l5dFSe4AMnWjgY8wgYwwDgYDVR0PAQH/BAQDAgeAMB0GA1UdJQQWMBQGCCsG
+AQUFBwMBBggrBgEFBQcDAjAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFBhiFRTA
+T1eGIXh+H6N409ZVfqu4MCwGA1UdEQQlMCOGIXNwaWZmZTovL21hcmdvLm9yZy9t
+YXJnby93Zm0vd2ZtMTAKBggqhkjOPQQDAgNHADBEAiAbHvTpqdXtb57qlcD+kpCV
+O7ELeDwfxqCeSAb5zI+/IQIgJWk4hDHwX82QtHeFkIoeQMyb+VUvxYqNa2KiLd6h
+4+c=
 -----END CERTIFICATE-----
 `)
 	validKeyPEM = []byte(`-----BEGIN EC PRIVATE KEY-----
-MHcCAQEEIMa5hiTGl5Nh2AJqCcr6LaUzdMGVqQMh14PfEIMSSSABoAoGCCqGSM49
-AwEHoUQDQgAEjpdv5m8So5K0PHbJmoV+HLftyeuGu2hKIKATAxsJuhiK1Ds8DBdQ
-kz+xF6mowrBOH6tLmEA0SvO7wrSimKEOlQ==
+MHcCAQEEIA6pNB5Q6BnSWBf2XjLnYH/aF4iiqeBCFoKS7WsUdgIWoAoGCCqGSM49
+AwEHoUQDQgAEDwrA4+cMVQjqatdDnpFZlFCa700fVRk1PIHm9J0KmRdtOFTdqn0r
+sqyTQR59ctkPHaa/SZC2vLiXl0VJ7gAydQ==
 -----END EC PRIVATE KEY-----
 `)
+
+	differentValidKeyPEM = []byte(`-----BEGIN EC PRIVATE KEY-----
+MHcCAQEEIO9NkIq6IeLrX2tMDZxinoe+NvDLDGnXPWe4D+6YCvSeoAoGCCqGSM49
+AwEHoUQDQgAEu4eBlhXLhq+2Xmw0OH175YxdJMqakYPkSmBKUttSpc9gwi1Zh5PQ
+8yK+WtckfPAk5uEbpawTTXqv78R4a4CyRA==
+-----END EC PRIVATE KEY-----
+`)
+
 	validCAPEM = []byte(`-----BEGIN CERTIFICATE-----
-MIIGKTCCBBGgAwIBAgIUbWUeu5ORZV7nWDURJSdbXdCUXiUwDQYJKoZIhvcNAQEL
-BQAwgZsxCzAJBgNVBAYTAklOMRAwDgYDVQQIDAdIYXJ5YW5hMREwDwYDVQQHDAhH
-dXJ1Z3JhbTESMBAGA1UECgwJQ2FwZ2VtaW5pMRswGQYDVQQLDBJNYXJnbyBTYW5k
-Ym94IFRlYW0xEjAQBgNVBAMMCW1hcmdvLm9yZzEiMCAGCSqGSIb3DQEJARYTYWRt
-aW5AY2FwZ2VtaW5pLmNvbTAeFw0yNjA5MTAxMzQ5MTBaFw0zNjA5MDcxMzQ5MTBa
-MIGbMQswCQYDVQQGEwJJTjEQMA4GA1UECAwHSGFyeWFuYTERMA8GA1UEBwwIR3Vy
-dWdyYW0xEjAQBgNVBAoMCUNhcGdlbWluaTEbMBkGA1UECwwSTWFyZ28gU2FuZGJv
-eCBUZWFtMRIwEAYDVQQDDAltYXJnby5vcmcxIjAgBgkqhkiG9w0BCQEWE2FkbWlu
-QGNhcGdlbWluaS5jb20wggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQCN
-PRn/Qziw+KrPpncm6bfG11fbTlYmRQbp1IoUGxQSvY3zK4qMa+kYVptNcHrRiv9Y
-pkRGqf/LxAYPknQtpbK41Ifn59z7BSFrn2/r60ElKha3tauR+Fch/peEZ8se88wC
-Of6Gm2LPjSSmsJjWU5v0o86XVXz7rp/7xcJUJ+NSAKorWs9eyd0+oPRUZCQp7n+K
-sws5zvWAHTGxd8rTsh2XWXfkIIUI1J8AVJsGdIvMKGDUBkEW0FWSub+v4xZezcBu
-ztdccBJCVMZyCZ0L0UReiSlFCya7q78jCkpRBbyDYbCd8wUac4syusHpcJN07t9X
-T5zz15r/A3SHuJ9QGPrGGnisqzoQbDXR116sc9sn5GvF0Qgs1XajB6s2Lk8HqkKk
-cYYRvPu/V6yQpF61u8D1V7Zfu+dLsZwXThmxyCnzcs15IkymQpRjBCCBJocoYHyt
-I8zxeamDEuPQT1fhTJDvDnLTXhziqyzMYVoKtLD+ds/YAwBoWaGbiaRzbAciprpY
-DsQCRVnAKCmLnRvAiD/7Uzh/qNytz1KJ4vQiUTD53mCr9B4hm2dsPsXCLpjxdXjT
-Ts7pqZL1Syq9XLFRsY5nZq3oksSdCp+boZLc7xvAAcFfg5pzkqs9PYlCiSbYx6S1
-kaSAP5KctTLTEFI2GBHbPA/tVxxuylf6TlSQxBFMEwIDAQABo2MwYTAfBgNVHSME
-GDAWgBSNGm14DgSwIgyBx4x8xZVgPzIBbzAPBgNVHRMBAf8EBTADAQH/MA4GA1Ud
-DwEB/wQEAwIBBjAdBgNVHQ4EFgQUjRpteA4EsCIMgceMfMWVYD8yAW8wDQYJKoZI
-hvcNAQELBQADggIBAEZRe4sHKr9RDFd9hCuBXLSeWFhDhLbxgOFHjCOEXdQCaZAR
-i3scuV+fEbhYsxi0IaCTttTxQli5cR6D05jfXoFycL9oWAwPNrj2eE6jRODe8yjj
-bHWpPZxiaAxLh9/GlzR8Sj/NHgYpleWr/oSNYg3kyxSXdQyBASD1lJTHj4dHvtfT
-Y99JFwkeLhZ5y3lihte1WOK4zAP2EgOdSdUn22S9znvfCX0eRLS8OSpFf7ITZqfl
-EzY8Fg1SYmV++wVq4zCaYSCcIE8IpC8MZnQDHMMguhPyNi6CtEJfYkKts4f/A92c
-ijIO7o+BDmtbCeM17VizjeH40te4aiVPxK5qQIcWhs4vyUE0O4vZq0aoBchmwNfV
-kjfp5Y7DFSSXkRBUvjUOqgEbOHLnSxazuY0CHsKGItJZ06besDajCXz0jrJdo8Ij
-E8d2Gcf+pE9zBkU32e+V6h07KXNPYS/eRLHszX0Lbo783hKWYqY7fXs40bu1nksn
-bcFBlwMUNmPxHAIxAD3VYLLM80jNVKKMJiubR8p/3nI0HRsB01FUJFd0Jsd7wxzc
-Da0vtZns/6k8sa+UW/LjLTnqDsMNRK3f1+Lq+chsaPhQSIjJfzBZn6AXGpFxBWT4
-gUsr2t4uQ5TMhU+mGQq7AYLCrOgFiAp+1uU+FqhEHwm2XJt7jISDBpf/eMMv
+MIICnTCCAkOgAwIBAgIUYzOOBneFf1qMWtsUQ57zay3wKWMwCgYIKoZIzj0EAwIw
+gZsxCzAJBgNVBAYTAklOMRAwDgYDVQQIDAdIYXJ5YW5hMREwDwYDVQQHDAhHdXJ1
+Z3JhbTESMBAGA1UECgwJQ2FwZ2VtaW5pMRswGQYDVQQLDBJNYXJnbyBTYW5kYm94
+IFRlYW0xEjAQBgNVBAMMCW1hcmdvLm9yZzEiMCAGCSqGSIb3DQEJARYTYWRtaW5A
+Y2FwZ2VtaW5pLmNvbTAeFw0yNjEyMTAwNTQ1MjJaFw0zNjEyMDcwNTQ1MjJaMIGb
+MQswCQYDVQQGEwJJTjEQMA4GA1UECAwHSGFyeWFuYTERMA8GA1UEBwwIR3VydWdy
+YW0xEjAQBgNVBAoMCUNhcGdlbWluaTEbMBkGA1UECwwSTWFyZ28gU2FuZGJveCBU
+ZWFtMRIwEAYDVQQDDAltYXJnby5vcmcxIjAgBgkqhkiG9w0BCQEWE2FkbWluQGNh
+cGdlbWluaS5jb20wWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQaheSTs4T0nbix
+PHUPYrGTIY9lHNltcg0Bd6ngvxhlWKk5sCanLZ5Dd8RS1Co4MtvsK4L4SMUy3Mip
+1GhPVJEso2MwYTAfBgNVHSMEGDAWgBQYYhUUwE9XhiF4fh+jeNPWVX6ruDAPBgNV
+HRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQUGGIVFMBPV4Yh
+eH4fo3jT1lV+q7gwCgYIKoZIzj0EAwIDSAAwRQIgc3ArB2fVn3YPR1+1D9V6yx/T
+9ut8sSrkvTBCR2E6ZMgCIQDx0YlO56NLY32a5XF9mLeA9CjIZUXECX97n1jELgws
+EQ==
 -----END CERTIFICATE-----
 `)
 	validTrustBundle = []byte(
@@ -95,16 +89,15 @@ func buildValidInput(t *testing.T, dir string) MIAFInput {
 	t.Helper()
 	return MIAFInput{
 		X509: MIAFx509Input{
-			CertPath: writeTempFile(t, dir, "cert.pem", validCertPEM),
-			KeyPath:  writeTempFile(t, dir, "key.pem", validKeyPEM),
+			SVIDWithIntermediatePath: writeTempFile(t, dir, "cert.pem", validCertPEM),
+			KeyPath:                  writeTempFile(t, dir, "key.pem", validKeyPEM),
 		},
 		MIS: MISInput{
-			Endpoint:    "https://mis.example.org",
-			CAPath:      writeTempFile(t, dir, "ca.pem", validCAPEM),
-			TrustDomain: "example.org",
+			DiscoveryDocumentURL: "https://mis.example.org",
+			TrustAnchorPath:      writeTempFile(t, dir, "ca.pem", validCAPEM),
 			TrustBundle: &TrustBundleInput{
-				URI:  "https://mis.example.org/bundle",
-				Path: writeTempFile(t, dir, "bundle.json", validTrustBundle),
+				URI:        "https://mis.example.org/bundle",
+				StaticPath: writeTempFile(t, dir, "bundle.json", validTrustBundle),
 			},
 		},
 		AuthzPath: writeTempFile(t, dir, "authz.json", validSpiffeIDs),
@@ -122,9 +115,9 @@ func TestParseMIAFConfig_ValidInput_ReturnsPopulatedConfig(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, validCertPEM, got.X509.CertPEM)
 	assert.Equal(t, validKeyPEM, got.X509.KeyPEM)
-	assert.Equal(t, "https://mis.example.org", got.MIS.Endpoint)
-	assert.Equal(t, validCAPEM, got.MIS.CAPEM)
-	assert.Equal(t, "example.org", got.MIS.TrustDomain)
+	assert.Equal(t, "https://mis.example.org", got.MIS.DiscoveryDocumentURL)
+	assert.Equal(t, validCAPEM, got.MIS.TrustAnchorPEM)
+	assert.Equal(t, "margo.org", got.MIS.TrustDomain) // adjust to match cert fixture
 	require.NotNil(t, got.MIS.TrustBundle)
 	assert.Equal(t, "https://mis.example.org/bundle", got.MIS.TrustBundle.URI)
 	assert.Equal(t, validTrustBundle, got.MIS.TrustBundle.BundleJSON)
@@ -134,7 +127,7 @@ func TestParseMIAFConfig_ValidInput_ReturnsPopulatedConfig(t *testing.T) {
 func TestParseMIAFConfig_OptionalX509Paths_Omitted(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
-	input.X509.CertPath = ""
+	input.X509.SVIDWithIntermediatePath = ""
 	input.X509.KeyPath = ""
 
 	got, err := ParseMIAFConfig(input, "wfm")
@@ -159,8 +152,8 @@ func TestParseMIAFConfig_TrustBundleWithoutPath_URIPassedThrough(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
 	input.MIS.TrustBundle = &TrustBundleInput{
-		URI:  "https://mis.example.org/bundle",
-		Path: "", // no local file
+		URI:        "https://mis.example.org/bundle",
+		StaticPath: "", // no local file
 	}
 
 	got, err := ParseMIAFConfig(input, "wfm")
@@ -190,12 +183,12 @@ func TestParseMIAFConfig_AuthzFileWithBlankEntries_FiltersThemOut(t *testing.T) 
 func TestParseMIAFConfig_EndpointPassedThrough(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
-	input.MIS.Endpoint = "grpc://custom-endpoint:8443"
+	input.MIS.DiscoveryDocumentURL = "grpc://custom-endpoint:8443"
 
 	got, err := ParseMIAFConfig(input, "wfm")
 
 	require.NoError(t, err)
-	assert.Equal(t, "grpc://custom-endpoint:8443", got.MIS.Endpoint)
+	assert.Equal(t, "grpc://custom-endpoint:8443", got.MIS.DiscoveryDocumentURL)
 }
 
 // ── X.509 certificate errors ──────────────────────────────────────────────────
@@ -203,36 +196,41 @@ func TestParseMIAFConfig_EndpointPassedThrough(t *testing.T) {
 func TestParseMIAFConfig_CertPathNotFound_ReturnsError(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
-	input.X509.CertPath = filepath.Join(dir, "nonexistent.pem")
+	input.X509.SVIDWithIntermediatePath = filepath.Join(dir, "nonexistent.pem")
 
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.x509.certPath")
+	assert.Contains(t, err.Error(), "miaf.x509.svidWithIntermediatePath")
 }
 
 func TestParseMIAFConfig_CertFileEmpty_ReturnsError(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
-	input.X509.CertPath = writeTempFile(t, dir, "empty_cert.pem", []byte("   "))
+	input.X509.SVIDWithIntermediatePath = writeTempFile(t, dir, "empty_cert.pem", []byte("   "))
 
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.x509.certPath")
+	assert.Contains(t, err.Error(), "miaf.x509.svidWithIntermediatePath")
 	assert.Contains(t, err.Error(), "must not be empty")
 }
 
 func TestParseMIAFConfig_CertFileInvalidPEM_ReturnsError(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
-	input.X509.CertPath = writeTempFile(t, dir, "bad_cert.pem", []byte("not-a-cert"))
+	input.X509.SVIDWithIntermediatePath = writeTempFile(
+		t,
+		dir,
+		"bad_cert.pem",
+		[]byte("not-a-cert"),
+	)
 
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.x509.certPath")
-	assert.Contains(t, err.Error(), "not a valid x509 SVID certificate")
+	assert.Contains(t, err.Error(), "miaf.x509.svidWithIntermediatePath")
+	assert.Contains(t, err.Error(), "contains no valid PEM block")
 }
 
 // ── X.509 private key errors ──────────────────────────────────────────────────
@@ -277,50 +275,36 @@ func TestParseMIAFConfig_KeyFileInvalidPEM_ReturnsError(t *testing.T) {
 func TestParseMIAFConfig_CAPathNotFound_ReturnsError(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
-	input.MIS.CAPath = filepath.Join(dir, "nonexistent_ca.pem")
+	input.MIS.TrustAnchorPath = filepath.Join(dir, "nonexistent_ca.pem")
 
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.mis.caPath")
+	assert.Contains(t, err.Error(), "miaf.mis.trustAnchorPath")
 }
 
 func TestParseMIAFConfig_CAFileEmpty_ReturnsError(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
-	input.MIS.CAPath = writeTempFile(t, dir, "empty_ca.pem", []byte("  "))
+	input.MIS.TrustAnchorPath = writeTempFile(t, dir, "empty_ca.pem", []byte("  "))
 
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.mis.caPath")
+	assert.Contains(t, err.Error(), "miaf.mis.trustAnchorPath")
 	assert.Contains(t, err.Error(), "must not be empty")
 }
 
 func TestParseMIAFConfig_CAFileInvalidPEM_ReturnsError(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
-	input.MIS.CAPath = writeTempFile(t, dir, "bad_ca.pem", []byte("not-a-ca"))
+	input.MIS.TrustAnchorPath = writeTempFile(t, dir, "bad_ca.pem", []byte("not-a-ca"))
 
 	_, err := ParseMIAFConfig(input, "wfm")
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.mis.caPath")
+	assert.Contains(t, err.Error(), "miaf.mis.trustAnchorPath")
 	assert.Contains(t, err.Error(), "must be a valid ca certificate")
-}
-
-// ── trust domain errors ───────────────────────────────────────────────────────
-
-func TestParseMIAFConfig_InvalidTrustDomain_ReturnsError(t *testing.T) {
-	dir := t.TempDir()
-	input := buildValidInput(t, dir)
-	input.MIS.TrustDomain = "INVALID DOMAIN!"
-
-	_, err := ParseMIAFConfig(input, "wfm")
-
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "miaf.mis.trustDomain")
-	assert.Contains(t, err.Error(), "must be valid")
 }
 
 // ── trust bundle errors ───────────────────────────────────────────────────────
@@ -328,7 +312,7 @@ func TestParseMIAFConfig_InvalidTrustDomain_ReturnsError(t *testing.T) {
 func TestParseMIAFConfig_TrustBundlePathNotFound_ReturnsError(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
-	input.MIS.TrustBundle.Path = filepath.Join(dir, "nonexistent_bundle.json")
+	input.MIS.TrustBundle.StaticPath = filepath.Join(dir, "nonexistent_bundle.json")
 
 	_, err := ParseMIAFConfig(input, "wfm")
 
@@ -339,7 +323,7 @@ func TestParseMIAFConfig_TrustBundlePathNotFound_ReturnsError(t *testing.T) {
 func TestParseMIAFConfig_TrustBundleFileEmpty_ReturnsError(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
-	input.MIS.TrustBundle.Path = writeTempFile(t, dir, "empty_bundle.json", []byte("  "))
+	input.MIS.TrustBundle.StaticPath = writeTempFile(t, dir, "empty_bundle.json", []byte("  "))
 
 	_, err := ParseMIAFConfig(input, "wfm")
 
@@ -351,7 +335,7 @@ func TestParseMIAFConfig_TrustBundleFileEmpty_ReturnsError(t *testing.T) {
 func TestParseMIAFConfig_TrustBundleInvalidJSON_ReturnsError(t *testing.T) {
 	dir := t.TempDir()
 	input := buildValidInput(t, dir)
-	input.MIS.TrustBundle.Path = writeTempFile(t, dir, "bad_bundle.json", []byte("not-json"))
+	input.MIS.TrustBundle.StaticPath = writeTempFile(t, dir, "bad_bundle.json", []byte("not-json"))
 
 	_, err := ParseMIAFConfig(input, "wfm")
 
@@ -435,7 +419,6 @@ func TestParseMIAFConfig_PrincipalVariants(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
-			// Use cert matching the principal under test; adjust fixture as needed.
 			input := buildValidInput(t, dir)
 
 			_, err := ParseMIAFConfig(input, tc.principal)
@@ -447,4 +430,73 @@ func TestParseMIAFConfig_PrincipalVariants(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestParseMIAFConfig_TrustDomainDerivedFromCert(t *testing.T) {
+	dir := t.TempDir()
+	input := buildValidInput(t, dir)
+
+	got, err := ParseMIAFConfig(input, "wfm")
+
+	require.NoError(t, err)
+	// Trust domain must come from the SPIFFE URI in the cert, not from any input field
+	assert.NotEmpty(t, got.MIS.TrustDomain)
+	assert.Equal(t, "margo.org", got.MIS.TrustDomain) // adjust to match cert fixture
+}
+
+func TestParseMIAFConfig_NoCertPath_TrustDomainEmpty(t *testing.T) {
+	dir := t.TempDir()
+	input := buildValidInput(t, dir)
+	input.X509.SVIDWithIntermediatePath = ""
+	input.X509.KeyPath = ""
+
+	got, err := ParseMIAFConfig(input, "wfm")
+
+	require.NoError(t, err)
+	assert.Empty(t, got.MIS.TrustDomain)
+}
+
+func TestParseMIAFConfig_ValidTrustPins_Accepted(t *testing.T) {
+	dir := t.TempDir()
+	input := buildValidInput(t, dir)
+	// A valid base64-encoded SHA-256 SPKI pin (32 bytes base64)
+	input.MIS.TrustPins = []string{"sha256/cjiyqSPwiwq80fHGSYRouCcY0p9EI5I9uO2670/wmwI="}
+
+	got, err := ParseMIAFConfig(input, "wfm")
+
+	require.NoError(t, err)
+	assert.Equal(t, input.MIS.TrustPins, got.MIS.TrustPins)
+}
+
+func TestParseMIAFConfig_InvalidTrustPin_ReturnsError(t *testing.T) {
+	dir := t.TempDir()
+	input := buildValidInput(t, dir)
+	input.MIS.TrustPins = []string{"not-a-valid-pin!!"}
+
+	_, err := ParseMIAFConfig(input, "wfm")
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "miaf.mis.trustPins")
+}
+
+func TestParseMIAFConfig_CertKeyMismatch_ReturnsError(t *testing.T) {
+	dir := t.TempDir()
+	input := buildValidInput(t, dir)
+	// Write a different valid key that doesn't match the cert
+	input.X509.KeyPath = writeTempFile(t, dir, "mismatch_key.pem", differentValidKeyPEM)
+
+	_, err := ParseMIAFConfig(input, "wfm")
+
+	require.Error(t, err)
+}
+
+func TestParseMIAFConfig_NonWFMPrincipal_AuthzPathIgnored(t *testing.T) {
+	dir := t.TempDir()
+	input := buildValidInput(t, dir)
+	input.AuthzPath = ""                     // would fail for wfm, but not for wfm-client
+	input.X509.SVIDWithIntermediatePath = "" // To skip checking of SVID in certificate
+	got, err := ParseMIAFConfig(input, "wfm-client")
+
+	require.NoError(t, err)
+	assert.Empty(t, got.AuthorizedSPIFFEIDs)
 }

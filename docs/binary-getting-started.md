@@ -1,8 +1,8 @@
-# 🚀 Device Agent - Binary Getting Started Guide
+# 🚀 Workload Fleet Management Client - Binary Getting Started Guide
 
 This guide explains how to setup, configure, and run the `device-agent` binary.
 
-The `device-agent` is responsible for managing and executing workloads on a device. It applies configurations and runs workloads based on the provided setup.
+The WFM Client (`device-agent` binary) is responsible for managing and executing workloads on a device. It applies configurations and runs workloads based on the provided setup.
 
 ---
 
@@ -25,23 +25,23 @@ Ensure the following before proceeding:
 - The required backend service (e.g., WFM) is running
 - Observability stack is available as part of the Margo ecosystem (e.g., OTEL Collector, Grafana, Jaeger, Prometheus, etc.)
 
-For MIS startup instructions, see [Build and Run MIS](./setup-guide.md#build-and-run-mis) for the sandbox deployment or [Run locally](../mis/README.md#run-locally) for the MIS binary.
+For MIS startup instructions, see [MIS Setup Guide](./setup-guides/mis-setup-guide.md) for the sandbox deployment or [Run locally](../mis/README.md#run-locally) for the MIS binary.
 
-👉 Note: Device-agent is not strictly dependent on the observability stack, but skipping it may result in non-compliance with Margo device requirements.
+👉 Note: The WFM Client is not strictly dependent on the observability stack, but skipping it may result in non-compliance with Margo device requirements.
 
 ---
 
 ## 📌 Minimum Requirements
 
-The device-agent is lightweight and can run on low-resource systems.
+The WFM Client is lightweight and can run on low-resource systems.
 
 Approximate runtime footprint:
 
-- CPU: ~1–2 vCPU
-- Memory: ~200–500 MB
+- CPU: ~1-2 vCPU
+- Memory: ~200-500 MB
 - Disk: ~500 MB
 
-👉 Note: These values are recommended for running the device-agent in a stable environment.  
+👉 Note: These values are recommended for running the WFM Client in a stable environment.  
 If other components (e.g., WFM) are running on the same machine, additional resources should be allocated accordingly.
 
 ---
@@ -50,7 +50,7 @@ If other components (e.g., WFM) are running on the same machine, additional reso
 
 ### ✅ Step 1: Obtain Device Identity (X.509 SVID)
 
-The device-agent requires an X.509 SVID issued by a MIS. Choose the path that matches your setup.
+The WFM Client requires an X.509 SVID issued by a MIS. Choose the path that matches your setup.
 
 ---
 
@@ -66,7 +66,7 @@ Once you have the files, place them as follows:
 ./config/mis/https-ca.crt            ← MIS HTTPS CA certificate
 ```
 
-> ⚠️ Ensure the MIS endpoint is reachable from the machine where the device-agent will run.
+> ⚠️ Ensure the MIS endpoint is reachable from the machine where the WFM Client will run.
 
 ---
 
@@ -81,7 +81,7 @@ If you are using the MIS deployed via the sandbox (running as a Docker container
 The script will guide you through:
 
 1. **Trust Domain** — e.g. `margo.org`
-2. **Principal** — select `2) WFM Client` for a device agent identity
+2. **Principal** — select `2) WFM Client` for a WFM Client identity
 3. **WFM ID** — identifies the Workflow Manager this device belongs to
 4. **WFM Client ID** — uniquely identifies this device within the WFM
 5. **TTL** — validity period in seconds (default: 90 days / `7776000`)
@@ -128,13 +128,13 @@ Also copy the MIS HTTPS CA certificate (generated during MIS PKI setup — see `
 cp <path-to-mis-pki>/certs/https-ca.crt ./config/mis/https-ca.crt
 ```
 
-> See `[MIS mint x509 documentation](../mis/README.md#mint-x509)` for full flag details.
+> See [MIS mint x509 documentation](../mis/README.md#mint-x509) for full flag details.
 
 ---
 
 ### ✅ Step 2: Configure `config.yaml`
 
-The `device-agent` uses a `config.yaml` file to define its runtime behavior. The `miaf` section controls identity and MIS trust settings.
+The WFM Client uses a `config.yaml` file to define its runtime behavior. The `miaf` section controls identity and MIS trust settings.
 
 #### Configuration Modes
 
@@ -149,11 +149,13 @@ The agent connects to MIS to fetch and refresh the SPIFFE trust bundle dynamical
 ```yaml
 miaf:
   x509:
-    certPath: "./config/identity/payload-cert.pem"
+    svidWithIntermediatePath: "./config/identity/payload-cert.pem"
     keyPath: "./config/identity/payload-key.pem"
   mis:
-    endpoint: "https://<mis-host>:<port>"
-    caPath: "./config/mis/https-ca.crt"
+    trustAnchorPath: "./config/mis/https-ca.crt"
+    trustBundle:
+      staticPath: "./config/mis/trust-bundle.json"
+    discoveryDocumentURL: "https://<mis-host>:<port>/.well-known/margo"
     cacheInterval: 60
 ```
 
@@ -161,17 +163,16 @@ miaf:
 
 ##### Mode 2: Static Trust Bundle (No MIS Endpoint)
 
-Use a pre-fetched trust bundle from disk. `trustDomain` is required in this mode.
+Use a pre-fetched trust bundle from disk. No MIS URL is set, so no trust anchor or pin is needed. The trust domain is read from the SVID.
 
 ```yaml
 miaf:
   x509:
-    certPath: "./config/identity/payload-cert.pem"
+    svidWithIntermediatePath: "./config/identity/payload-cert.pem"
     keyPath: "./config/identity/payload-key.pem"
   mis:
-    trustDomain: "margo.org"
     trustBundle:
-      path: "./config/mis/trust-bundle.json"
+      staticPath: "./config/mis/trust-bundle.json"
 ```
 
 ---
@@ -183,15 +184,15 @@ Combines a local trust bundle with a live MIS endpoint for refreshes.
 ```yaml
 miaf:
   x509:
-    certPath: "./config/identity/payload-cert.pem"
+    svidWithIntermediatePath: "./config/identity/payload-cert.pem"
     keyPath: "./config/identity/payload-key.pem"
   mis:
-    endpoint: "https://<mis-host>:<port>"
-    caPath: "./config/mis/https-ca.crt"
-    cacheInterval: 60
+    trustAnchorPath: "./config/mis/https-ca.crt"
     trustBundle:
-      uri: "/.well-known/spiffe/bundle.json"
-      path: "./config/mis/trust-bundle.json"
+      staticPath: "./config/mis/trust-bundle.json"
+      uri: "https://<mis-host>:<port>/.well-known/spiffe/bundle.json"
+    discoveryDocumentURL: "https://<mis-host>:<port>/.well-known/margo"
+    cacheInterval: 60
 ```
 
 ---
@@ -201,12 +202,11 @@ miaf:
 | Rule | Details |
 |------|---------|
 | `miaf` block | Mandatory — must not be omitted |
-| `x509.certPath` + `x509.keyPath` | Always required |
-| `mis.endpoint` + `mis.caPath` | Must be provided together — one without the other is invalid |
-| `trustBundle.path` | Makes `endpoint`, `caPath`, and `trustBundle.uri` optional |
-| Without `trustBundle.path` | `endpoint` + `caPath` are required |
-| `trustDomain` | Required when no `endpoint` + `caPath` (static mode) |
-| `trustBundle.uri` | If provided, `endpoint` + `caPath` must also be present |
+| `x509.svidWithIntermediatePath` + `x509.keyPath` | Always required |
+| `mis.trustBundle.staticPath` | Always required |
+| `mis.trustAnchorPath` or `mis.trustPins` | Required when `discoveryDocumentURL` or `trustBundle.uri` is set. Use `trustAnchorPath` for domain names and `trustPins` for IP addresses |
+| `mis.discoveryDocumentURL` and `mis.trustBundle.uri` | Optional. Set either or both |
+| `mis.trustDomain` | Removed. The trust domain is read from the SVID |
 
 Also configure the runtime and WFM connection in `config.yaml`:
 
@@ -278,7 +278,7 @@ root     7978 ... ./device-agent --config config/config.yaml
 ## ⚠️ Important Notes
 
 - The `miaf` block is mandatory — the agent will not start without it
-- `mis.endpoint` and `mis.caPath` must always be configured together
+- `mis.trustAnchorPath` or `mis.trustPins` is required whenever `discoveryDocumentURL` or `trustBundle.uri` is set
 - Ensure the MIS endpoint is reachable from the device-agent machine
 - Missing or incorrect certificate paths will cause startup failure
 - Use logs for debugging issues

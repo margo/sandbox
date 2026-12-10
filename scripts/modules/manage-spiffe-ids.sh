@@ -173,7 +173,7 @@ _spiffe_add_entries() {
       echo "   💡 Tip: Only one WFM SPIFFE ID is expected. Adding multiple is discouraged."
       ;;
     wfmclient)
-      echo "   Example: spiffe://margo.org/margo/wfm/wfm/client/docker-client  spiffe://margo.org/margo/wfm/wfm/client/helm-client"
+      echo "   Example: spiffe://margo.org/margo/wfm/wfm1/client/compose-client  spiffe://margo.org/margo/wfm/wfm1/client/helm-client"
       echo "   💡 Tip: Multiple WFM client SPIFFE IDs are supported and encouraged."
       ;;
     *)
@@ -291,7 +291,7 @@ _spiffe_remove_entries() {
 
   case "$role" in
     wfmclient)
-      echo "   Example: spiffe://margo.org/margo/wfm/wfm/client/docker-client  spiffe://margo.org/margo/wfm/wfm/client/helm-client"
+      echo "   Example: spiffe://margo.org/margo/wfm/wfm1/client/compose-client  spiffe://margo.org/margo/wfm/wfm1/client/helm-client"
       echo "   💡 Tip: You can remove multiple WFM client SPIFFE IDs at once."
       ;;
     *)

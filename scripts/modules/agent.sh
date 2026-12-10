@@ -323,8 +323,7 @@ build_start_device_agent_k3s_service() {
     # Validate required configuration files
     for file in \
         "$CLIENT_CONFIG/helm-identity/payload-cert.pem" \
-        "$CLIENT_CONFIG/helm-identity/payload-key.pem" \
-        "$CLIENT_CONFIG/mis/https-ca.crt" ; do
+        "$CLIENT_CONFIG/helm-identity/payload-key.pem" ; do
 
         if [ ! -f "$file" ]; then
             echo "❌ Required configuration file not found: $file"
@@ -334,12 +333,22 @@ build_start_device_agent_k3s_service() {
     
     kubectl delete secret workload-fleet-management-client-certs --namespace=default 2>/dev/null || true
     # Recreate the device-agent configuration secret
+    local secret_args=(
+        --from-file=payload-cert.pem="$CLIENT_CONFIG/helm-identity/payload-cert.pem"
+        --from-file=payload-key.pem="$CLIENT_CONFIG/helm-identity/payload-key.pem"
+        --from-file=trust-bundle.json="$CLIENT_CONFIG/mis/trust-bundle.json"
+        --from-file=harbor.crt="$HOME/certs/harbor.crt"
+    )
+
+    # https-ca.crt is optional
+    if [ -f "$CLIENT_CONFIG/mis/https-ca.crt" ]; then
+        secret_args+=(--from-file=https-ca.crt="$CLIENT_CONFIG/mis/https-ca.crt")
+    else
+        echo "ℹ️ https-ca.crt not found, creating secret without it"
+    fi
+
     kubectl create secret generic workload-fleet-management-client-certs \
-        --from-file=payload-cert.pem="$CLIENT_CONFIG/helm-identity/payload-cert.pem" \
-        --from-file=payload-key.pem="$CLIENT_CONFIG/helm-identity/payload-key.pem" \
-        --from-file=https-ca.crt="$CLIENT_CONFIG/mis/https-ca.crt" \
-        --from-file=trust-bundle.json="$CLIENT_CONFIG/mis/trust-bundle.json" \
-        --from-file=harbor.crt="$HOME/certs/harbor.crt" \
+        "${secret_args[@]}" \
         --namespace=default
 
     if [ $? -eq 0 ]; then

@@ -5,8 +5,6 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INVOKE_DIR="$PWD"   # directory the user launched the script from
 
-
-
 # Load environment
 load_mis_env() {
   local env_file="$SCRIPT_DIR/mis.env"
@@ -21,9 +19,12 @@ load_mis_env() {
 }
 load_mis_env || true
 
-GITHUB_USER="${GITHUB_USER:-}"
-GITHUB_TOKEN="${GITHUB_TOKEN:-}"
 SANDBOX_REPO_BRANCH="${SANDBOX_REPO_BRANCH:-main}"
+# Set MIS_IPADDRESS: use exported value if present, otherwise first IP from hostname -I
+MIS_IPADDRESS="${MIS_IPADDRESS:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
+EXPOSED_MIS_HOST="mis.${MIS_TRUSTDOMAIN:-margo.org}"
+MIS_TRUSTBUNDLEURI="${MIS_TRUSTBUNDLEURI}"
+EXPOSED_MIS_PORT="${EXPOSED_MIS_PORT:-9443}"
 
 # ----------------------------
 # GHCR Image References
@@ -149,7 +150,7 @@ cleanup_basic_utilities() {
   rm -f /tmp/go.tar.gz /tmp/resp.json /tmp/headers.txt get-docker.sh 2>/dev/null && echo "✅ Removed temporary files"
 
   # Clear exported variables
-  unset EXPOSED_MIS_HOST EXPOSED_MIS_PORT
+  # unset EXPOSED_MIS_HOST EXPOSED_MIS_PORT
 
   # Note: Not removing curl as it might be needed by system
   echo "⚠️ Basic utilities (curl) left installed as they may be system dependencies"
@@ -203,9 +204,9 @@ invoke_pki_gen() {
 
   if [[ ! -x "$script_path" ]]; then
       echo "Warning: Script is not executable. Attempting to run with bash..."
-      bash "$script_path" --automated --dns ${EXPOSED_MIS_HOST}
+      bash "$script_path" --automated --dns ${EXPOSED_MIS_HOST} --ip-address ${MIS_IPADDRESS}
   else
-      "$script_path" --automated --dns ${EXPOSED_MIS_HOST}
+      "$script_path" --automated --dns ${EXPOSED_MIS_HOST} --ip-address ${MIS_IPADDRESS}
   fi
 }
 
@@ -213,21 +214,49 @@ invoke_pki_gen() {
 # ----------------------------
 # MIS Installation 
 # ----------------------------
+
 install_mis() {
-    setup_mis_deployment
-  update_config "$EXPOSED_MIS_HOST" "$EXPOSED_MIS_PORT" "$deploy_dir/configuration.json"
+  setup_mis_deployment
+  update_config "${MIS_TRUSTDOMAIN}" "${MIS_IPADDRESS}" "${EXPOSED_MIS_PORT}" "${MIS_TRUSTBUNDLEURI}" "$deploy_dir/configuration.json"
   start_mis_deployment
 }
 
 update_config() {
-    local host="$1"
-    local port="$2"
-    local config_path="$3"
+    local trust_domain="$1"
+    local advertised_ip="$2"
+    local port="$3"
+    local trust_bundle_uri="$4"
+    local config_path="$5"
 
     # Validate inputs
-    if [[ -z "$host" || -z "$port" || -z "$config_path" ]]; then
+    if [[ -z "$trust_domain" || -z "$advertised_ip" || -z "$port" || -z "$trust_bundle_uri" || -z "$config_path" ]]; then
         echo "Error: Missing arguments."
-        echo "Usage: update_config <host> <port> <config_path>"
+        echo "Usage: update_config <trust_domain> <ip> <port> <trust_bundle_uri> <config_path>"
+        return 1
+    fi
+
+    # Validate trust domain (e.g., margo.org, lab.example.com)
+    local domain_regex='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$'
+    if [[ ! "$trust_domain" =~ $domain_regex ]]; then
+        echo "Error: Invalid trust domain '$trust_domain'. Expected format: example.com"
+        return 1
+    fi
+
+    # Validate advertised IPv4 address (e.g., 10.139.2.60)
+    local ip_regex='^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$'
+    if [[ ! "$advertised_ip" =~ $ip_regex ]]; then
+        echo "Error: Invalid IP address '$advertised_ip'. Expected format: IPv4 (e.g., 10.139.2.60)"
+        return 1
+    fi
+
+    # Validate port (numeric, 1-65535)
+    local port_regex='^[0-9]{1,5}$'
+    if [[ ! "$port" =~ $port_regex ]]; then
+        echo "Error: Invalid port '$port'. Expected a numeric value."
+        return 1
+    fi
+    if (( 10#$port < 1 || 10#$port > 65535 )); then
+        echo "Error: Port '$port' is out of range (1-65535)."
         return 1
     fi
 
@@ -243,30 +272,29 @@ update_config() {
         return 1
     fi
 
-    # Extract trust domain by stripping the first subdomain (e.g., mis.margo.org -> margo.org)
-    local trust_domain
-    trust_domain=$(echo "$host" | cut -d'.' -f2-)
-
     # Update the config file using jq
     local tmp_file
     tmp_file=$(mktemp)
 
-    jq --arg port ":${port}" \
-       --arg trust_domain "$trust_domain" \
-       '.https.addr = $port | .trustDomain = $trust_domain' \
-       "$config_path" > "$tmp_file" && mv "$tmp_file" "$config_path"
-
-    if [[ $? -eq 0 ]]; then
+    if jq --arg trust_domain "$trust_domain" \
+          --arg advertised "${advertised_ip}:${port}" \
+          --arg addr ":${port}" \
+          --arg port "${port}" \
+          --arg trust_bundle_uri "$trust_bundle_uri" \
+          '.trustDomain = $trust_domain | .https.advertisedAddress = $advertised | .https.addr = $addr | .trustBundleURI = $trust_bundle_uri' \
+          "$config_path" > "$tmp_file"; then
+        mv "$tmp_file" "$config_path"
         echo "Configuration updated successfully:"
-        echo "  https.addr   => :${port}"
-        echo "  trustDomain  => ${trust_domain}"
+        echo "  https.advertisedAddress => ${advertised_ip}:${port}"
+        echo "  https.addr              => :${port}"
+        echo "  trustDomain             => ${trust_domain}"
+        echo "  trustBundleURI          => ${trust_bundle_uri}"
     else
         echo "Error: Failed to update configuration."
         rm -f "$tmp_file"
         return 1
     fi
 }
-
 
 start_mis_deployment() {
 
@@ -312,6 +340,37 @@ start_mis_deployment() {
     fi
 
     echo "[INFO] Margo Identity Service started successfully."
+    print_principal_setup_notice
+}
+
+# ----------------------------
+# Principal Setup Notice
+# ----------------------------
+print_principal_setup_notice() {
+  local disc_domain="https://${EXPOSED_MIS_HOST}:${EXPOSED_MIS_PORT}/.well-known/margo"
+  local disc_ip="https://${MIS_IPADDRESS}:${EXPOSED_MIS_PORT}/.well-known/margo"
+  local bundle_domain="https://${EXPOSED_MIS_HOST}:${EXPOSED_MIS_PORT}/${MIS_TRUSTBUNDLEURI}"
+  local bundle_ip="https://${MIS_IPADDRESS}:${EXPOSED_MIS_PORT}/${MIS_TRUSTBUNDLEURI}"
+
+  echo ""
+  echo "╔══════════════════════════════════════════════════════════════════════════╗"
+  echo "║                    📋  PRINCIPAL SETUP NOTICE                            ║"
+  echo "╠══════════════════════════════════════════════════════════════════════════╣"
+  echo "║  An operator can set up a principal using any of the following methods:  ║"
+  echo "║                                                                          ║"
+  echo "║  1. Discovery Document URL                                               ║"
+  echo "║     (domain) : ${disc_domain}"
+  echo "║     (IP)     : ${disc_ip}"
+  echo "║                                                                          ║"
+  echo "║  2. Trust Bundle URI                                                     ║"
+  echo "║     (domain) : ${bundle_domain}"
+  echo "║     (IP)     : ${bundle_ip}"
+  echo "║                                                                          ║"
+  echo "║  TLS verification:                                                       ║"
+  echo "║   • Domain URLs : use '${certs_dir}/https-ca.crt'                        ║"
+  echo "║   • IP URLs     : use '${certs_dir}/https-ca-trust-pin.txt' (SPKI pin)   ║"
+  echo "╚══════════════════════════════════════════════════════════════════════════╝"
+  echo ""
 }
 
 setup_mis_image() {
@@ -356,6 +415,160 @@ generate_svid() {
 
 
 # ----------------------------
+# Static Trust Bundle Download
+# ----------------------------
+download_trust_bundle() {
+  local host="$EXPOSED_MIS_HOST"
+  local port="$EXPOSED_MIS_PORT"
+  local ca_cert="$certs_dir/https-ca.crt"
+  local output_file="$certs_dir/trust-bundle.json"
+  local discovery_url="https://${host}:${port}/.well-known/margo"
+  local max_retries=10
+  local retry_delay=5
+
+  # --- Pre-flight checks ---
+  if ! command -v curl &>/dev/null; then
+    echo "[ERROR] ❌ 'curl' is required but not found in PATH. Please install curl and retry."
+    return 1
+  fi
+
+  if ! command -v jq &>/dev/null; then
+    echo "[ERROR] ❌ 'jq' is required but not found in PATH. Please install jq and retry."
+    return 1
+  fi
+
+  if [[ -z "$host" || -z "$port" ]]; then
+    echo "[ERROR] ❌ EXPOSED_MIS_HOST and EXPOSED_MIS_PORT must be set. Check mis.env."
+    return 1
+  fi
+
+  if [[ ! -d "$certs_dir" ]]; then
+    echo "[ERROR] ❌ Certs directory not found at '$certs_dir'. Run 'Factory Bootstrap' and 'MIS Install' first."
+    return 1
+  fi
+
+  # Determine curl TLS option: prefer CA cert, fall back to -k
+  local curl_tls_opt
+  if [[ -f "$ca_cert" ]]; then
+    echo "[INFO] 🔒 Using CA certificate for TLS verification: $ca_cert"
+    curl_tls_opt="--cacert $ca_cert"
+  else
+    echo "[WARN] ⚠️  https-ca.crt not found at '$ca_cert'. Falling back to -k (insecure)."
+    curl_tls_opt="-k"
+  fi
+
+  # Warn if trust-bundle.json already exists
+  if [[ -f "$output_file" ]]; then
+    echo "[WARN] ⚠️  Existing trust-bundle.json found at '$output_file'. It will be overwritten."
+  fi
+
+  # --- Step 1: Fetch discovery document with retry ---
+  echo "[INFO] 🌐 Fetching MIS discovery document from: $discovery_url"
+  local discovery_response
+  local attempt=1
+
+  while true; do
+    local http_code
+    local body
+    body=$(curl -s -o /tmp/mis_discovery_body.json -w "%{http_code}" \
+      $curl_tls_opt \
+      --connect-timeout 5 \
+      "$discovery_url" 2>/dev/null) || true
+    http_code="$body"
+
+    if [[ "$http_code" == "200" ]]; then
+      discovery_response=$(cat /tmp/mis_discovery_body.json)
+      echo "[INFO] ✅ Discovery document received (HTTP 200)."
+      break
+    fi
+
+    if [[ "$attempt" -ge "$max_retries" ]]; then
+      echo "[ERROR] ❌ Failed to reach '$discovery_url' after $max_retries attempts (last HTTP status: $http_code). Aborting."
+      rm -f /tmp/mis_discovery_body.json
+      return 1
+    fi
+
+    echo "[WARN] ⏳ Attempt $attempt/$max_retries failed (HTTP status: $http_code). Retrying in ${retry_delay}s..."
+    sleep "$retry_delay"
+    (( attempt++ ))
+  done
+
+  rm -f /tmp/mis_discovery_body.json
+
+  # --- Step 2: Parse trustBundleUri from discovery response ---
+  local trust_bundle_uri
+  trust_bundle_uri=$(echo "$discovery_response" | jq -r '.trustBundleUri // empty')
+
+  if [[ -z "$trust_bundle_uri" ]]; then
+    echo "[ERROR] ❌ 'trustBundleUri' not found in discovery response. Response was:"
+    echo "$discovery_response"
+    return 1
+  fi
+
+  echo "[INFO] 🔗 Trust Bundle URI: $trust_bundle_uri"
+
+  # --- Step 3: Fetch trust bundle with retry ---
+  echo "[INFO] 📥 Fetching trust bundle from: $trust_bundle_uri"
+  attempt=1
+
+  while true; do
+    local http_code
+    http_code=$(curl -s -o /tmp/mis_trust_bundle.json -w "%{http_code}" \
+      $curl_tls_opt \
+      --connect-timeout 5 \
+      "$trust_bundle_uri" 2>/dev/null) || true
+
+    if [[ "$http_code" == "200" ]]; then
+      echo "[INFO] ✅ Trust bundle received (HTTP 200)."
+      break
+    fi
+
+    if [[ "$attempt" -ge "$max_retries" ]]; then
+      echo "[ERROR] ❌ Failed to fetch trust bundle from '$trust_bundle_uri' after $max_retries attempts (last HTTP status: $http_code). Aborting."
+      rm -f /tmp/mis_trust_bundle.json
+      return 1
+    fi
+
+    echo "[WARN] ⏳ Attempt $attempt/$max_retries failed (HTTP status: $http_code). Retrying in ${retry_delay}s..."
+    sleep "$retry_delay"
+    (( attempt++ ))
+  done
+
+  # --- Step 4: Validate it is a JWK Set (must contain "keys" array) ---
+  if ! jq -e '.keys | arrays' /tmp/mis_trust_bundle.json >/dev/null 2>&1; then
+    echo "[ERROR] ❌ Response from '$trust_bundle_uri' does not appear to be a valid JWK Set (missing 'keys' array). Aborting."
+    echo "[ERROR]    Response body:"
+    cat /tmp/mis_trust_bundle.json
+    rm -f /tmp/mis_trust_bundle.json
+    return 1
+  fi
+
+  # --- Step 5: Save to certs directory ---
+  mv /tmp/mis_trust_bundle.json "$output_file"
+  echo "[INFO] 💾 Trust bundle saved to: $output_file"
+
+  # --- Step 6: User notice ---
+  echo ""
+  echo "╔══════════════════════════════════════════════════════════════════════════╗"
+  echo "║                        📋  DEPLOYMENT NOTICE                           ║"
+  echo "╠══════════════════════════════════════════════════════════════════════════╣"
+  echo "║  The following files in '$certs_dir'"
+  echo "║  are required when deploying a WFM or WFM Client:                      ║"
+  echo "║                                                                          ║"
+  echo "║   • https-ca.crt        — HTTPS CA certificate for MIS TLS trust       ║"
+  echo "║   • https-ca-trust-pin.txt — CA trust pin for certificate pinning       ║"
+  echo "║   • trust-bundle.json   — SPIFFE trust bundle (JWK Set) used      ║"
+  echo "║                           as a fallback trust source                    ║"
+  echo "║                                                                          ║"
+  echo "║  Provide these to your WFM / WFM Client configuration so they can:     ║"
+  echo "║   ✔ Contact MIS over HTTPS with proper TLS verification                ║"
+  echo "║   ✔ Bootstrap trust using the static trust bundle as a fallback        ║"
+  echo "╚══════════════════════════════════════════════════════════════════════════╝"
+  echo ""
+} 
+
+
+# ----------------------------
 # MIS Uninstallation 
 # ----------------------------
 
@@ -392,7 +605,7 @@ uninstall_mis(){
 show_menu() {
   clear
   load_mis_env || true
-  validate_mis_host 
+  validate_mis_host $EXPOSED_MIS_HOST 
   echo "Choose an option:"
   echo "1) PreRequisites: Setup"
   echo "2) PreRequisites: Cleanup"
@@ -400,8 +613,9 @@ show_menu() {
   echo "4) Margo Identity Service: Install"
   echo "5) Margo Identity Service: Uninstall"
   echo "6) Generate SVID"
-  echo "7) Exit"
-  read -p "Enter choice [1-7]: " choice
+  echo "7) Obtain Static Trust Bundle"
+  echo "8) Exit"
+  read -p "Enter choice [1-8]: " choice
   case $choice in
     1) install_prerequisites ;;
     2) uninstall_prerequisites ;;
@@ -409,7 +623,8 @@ show_menu() {
     4) install_mis ;;
     5) uninstall_mis ;;
     6) generate_svid ;;
-    7) echo "👋 Goodbye!"; exit 0 ;;
+    7) download_trust_bundle ;;
+    8) echo "👋 Goodbye!"; exit 0 ;;
     *) echo "⚠️ Invalid choice"; sleep 2 ;;
   esac
 
@@ -430,7 +645,7 @@ if [[ -z "$1" ]]; then
   main_loop
 else
   load_mis_env || true
-  validate_mis_host 
+  validate_mis_host $EXPOSED_MIS_HOST
   case "$1" in
     install) install_prerequisites ;;
     uninstall) uninstall_prerequisites ;;
@@ -438,11 +653,10 @@ else
     mis-install) install_mis ;;
     mis-uninstall) uninstall_mis ;;
     generate-svid) generate_svid ;;
+    download-trust-bundle) download_trust_bundle ;;
     *)
-      echo "Usage: $0 {install|uninstall|setup-factory|mis-install|mis-uninstall|generate-svid}"
+      echo "Usage: $0 {install|uninstall|setup-factory|mis-install|mis-uninstall|generate-svid|download-trust-bundle}"
       exit 1
       ;;
   esac
 fi
-
- 

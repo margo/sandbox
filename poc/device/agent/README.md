@@ -35,7 +35,7 @@ Key components (see source):
 
 - `main.go` — application bootstrap, component wiring and lifecycle management
 - `database/database.go` — in-memory state store with on-disk persistence, subscriptions, MIAF state and sync metadata
-- `onboarding.go` — capability reporting and device-client settings
+- `onboarding.go` — capability reporting and WFM Client settings
 - `stateSync.go` — polls desired state, validates manifest versions, and fetches deployment bundles or individual deployments
 - `deployment.go` — evaluates device constraints and deploys, updates or removes workloads through runtime clients
 - `monitor.go` — polls Helm release state and emits component status updates
@@ -91,7 +91,7 @@ vim config/config.yaml
 
 - `logging.level` — zap log level.
 - `database.dataDir` — directory used for persisted device, trust-bundle, desired-state and deployment data.
-- `miaf` — the device client's MIAF identity and authorization configuration. `x509.certPath` and `x509.keyPath` point to the device client's X.509-SVID certificate and private key. `mis.endpoint` and `mis.caPath` configure HTTPS access to the Margo Identity Service. Alternatively, `mis.trustBundle.path` and `mis.trustDomain` can be used with an operator-provided SPIFFE trust bundle. `mis.cacheInterval` is the fallback refresh interval in seconds. `authzPath` points to the authorized-WFM list.
+- `miaf` — the WFM Client's MIAF identity and trust configuration. `x509.svidWithIntermediatePath` and `x509.keyPath` point to the WFM Client's X.509-SVID with its intermediate chain and private key. `mis.discoveryDocumentURL` is the MIS discovery document URL. `mis.trustAnchorPath` (CA certificate) or `mis.trustPins` (SPKI pins) provides the initial HTTPS trust for MIS. Use `trustAnchorPath` for domain names and `trustPins` for IP addresses. `mis.trustBundle.staticPath` is the static SPIFFE trust bundle and is always required. `mis.trustBundle.uri` is the direct Trust Bundle URI. `mis.cacheInterval` is the refresh interval in seconds.
 - `wfm.sbiUrl` — the WFM SBI endpoint.
 - `stateSeeking.interval` — desired-state polling interval in seconds.
 - `runtimes` — enabled runtime clients. The checked-in example enables Kubernetes/Helm; Docker Compose can be enabled by adding a `DOCKER` entry with its Docker socket URL.
@@ -108,13 +108,14 @@ database:
   dataDir: "/var/lib/margo/device-agent/data"
 miaf:
   x509:
-    certPath: "./config/identity/payload-cert.pem"
+    svidWithIntermediatePath: "./config/identity/payload-cert.pem"
     keyPath: "./config/identity/payload-key.pem"
   mis:
-    endpoint: "https://mis.margo.org:9443"
-    caPath: "./config/mis/https-ca.crt"
+    trustAnchorPath: "./config/mis/https-ca.crt"
+    trustBundle:
+      staticPath: "./config/mis/trust-bundle.json"
+    discoveryDocumentURL: "https://mis.margo.org:9443/.well-known/margo"
     cacheInterval: 60
-  authzPath: "./config/authorized.json"
 wfm:
   sbiUrl: "https://symphony.machine:8084/v1alpha2/margo"
 stateSeeking:
@@ -126,16 +127,6 @@ runtimes:
 capabilities:
   readFromFile: ./config/capabilities.json
 ```
-
-### Authorized WFM identities
-
-`config/authorized.json` is a JSON array of SPIFFE IDs for WFMs that are allowed to communicate with this device client. For example:
-
-```json
-["spiffe://margo.org/margo/wfm/wfm"]
-```
-
-An operator can minimally update this file by adding or removing an authorized WFM SPIFFE ID. The agent watches the file, validates every ID as a Margo WFM identity, and keeps the previous list if an update is invalid. Each ID must belong to the configured MIAF trust domain.
 
 ### Device capabilities
 
@@ -181,7 +172,6 @@ poc/device/agent/
 ├─ trustbundle.go
 ├─ watcher.go
 ├─ config/
-│  ├─ authorized.json
 │  ├─ config.yaml
 │  └─ capabilities.json
 ├─ database/
@@ -285,8 +275,8 @@ Debugging tips
 
 The agent uses the [Margo Identity and Authorization Framework (MIAF)](https://docs.margo.org/specification/identity/identity-framework) for WFM communication. MIAF uses a SPIFFE ID carried in an X.509-SVID, mutual TLS for peer authentication, a SPIFFE trust bundle for certificate validation, and local policy based on the peer's verified SPIFFE ID for authorization.
 
-- The device client's X.509-SVID and private key are configured under `miaf.x509`.
-- The trust bundle is retrieved from the MIS using `miaf.mis.endpoint` and `miaf.mis.caPath`, or loaded from the configured operator-provided bundle. The agent validates and caches the bundle and refreshes it periodically; a positive `spiffe_refresh_hint` in the bundle can change the effective refresh interval.
-- `miaf.authzPath` is the local allow-list of WFM SPIFFE IDs. It is validated at startup and revalidated when the file changes.
-- The WFM client is configured with the MIAF mTLS transport. The old request-signing, OAuth helper and standalone `tlsHelper` configuration are no longer part of this agent's configuration and must not be added to `config.yaml`.
+- The WFM Client's X.509-SVID and private key are configured under `miaf.x509`.
+- The trust bundle is retrieved from the MIS using `miaf.mis.discoveryDocumentURL` and `miaf.mis.trustAnchorPath` or `miaf.mis.trustPins`, and falls back to the static bundle at `miaf.mis.trustBundle.staticPath`. The agent validates and caches the bundle and refreshes it periodically; a positive `spiffe_refresh_hint` in the bundle can change the effective refresh interval.
+- A WFM Client is authorized to connect to WFM to which its identity is paired. WFM Client's SPIFFE ID contains WFM's SPIFFE ID as well, which is used to identify and authorize connection to WFM.
+- The WFM Client is configured with the MIAF mTLS transport. The old request-signing, OAuth helper and standalone `tlsHelper` configuration are no longer part of this agent's configuration and must not be added to `config.yaml`.
 - Use an `https://` WFM endpoint and keep the SVID key, MIS CA certificate, trust bundle and authorization file protected. Plain HTTP is not a supported MIAF deployment mode.

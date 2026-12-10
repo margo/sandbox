@@ -1,6 +1,7 @@
 {
   "trustDomain": "margo.org",
   "refreshHint": 500,
+  "defaultSVIDTTL": 604800,
   "trustBundleURI": ".well-known/spiffe/bundle.json",
   "log": {
     "level": "info"
@@ -10,6 +11,7 @@
     "key": "./certs/ca.key"
   },
   "https": {
+    "advertisedAddress": "10.139.2.60:9443",
     "addr": ":9443",
     "ca": "./certs/https-ca.crt",
     "cert": "./certs/https-server.crt",

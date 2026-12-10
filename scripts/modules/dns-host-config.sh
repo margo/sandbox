@@ -37,6 +37,90 @@ get_ip_from_hosts() {
     printf '%s\n' "$ip"
 }
 
+#------------------------------------------------------------------------------
+# Returns 0 if the given string is an IP literal (IPv4 or IPv6), else 1.
+#------------------------------------------------------------------------------
+is_ip_literal() {
+    local host="$1"
+
+    if [[ "$host" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+        return 0
+    fi
+
+    # IPv6 literals always contain ':'
+    if [[ "$host" == *:* ]]; then
+        return 0
+    fi
+
+    return 1
+}
+
+#------------------------------------------------------------------------------
+# Extracts the host (without scheme, userinfo, port, or path) from a URL.
+# Prints the host, or nothing if no host can be extracted.
+#------------------------------------------------------------------------------
+extract_host_from_url() {
+    local url="$1"
+    local rest="$url"
+    local host
+
+    # Strip scheme (e.g. https://)
+    rest="${rest#*://}"
+
+    # Strip path, query, and fragment
+    rest="${rest%%/*}"
+    rest="${rest%%\?*}"
+    rest="${rest%%#*}"
+
+    # Strip userinfo (e.g. user:pass@)
+    if [[ "$rest" == *@* ]]; then
+        rest="${rest##*@}"
+    fi
+
+    if [[ "$rest" == \[* ]]; then
+        # Bracketed IPv6 literal, e.g. [2001:db8::1]:8443
+        host="${rest#[}"
+        host="${host%%]*}"
+    else
+        # Strip port
+        host="${rest%%:*}"
+    fi
+
+    printf '%s\n' "$host"
+}
+
+#------------------------------------------------------------------------------
+# Prints the unique MIS domain names (one per line) derived from
+# MIS_DISCOVERY_URL and MIS_TRUSTBUNDLE_URI. IP-based URLs and unset
+# variables are ignored.
+#------------------------------------------------------------------------------
+get_mis_domain_hosts() {
+    local url
+    local host
+    local -A seen=()
+
+    for url in "${MIS_DISCOVERY_URL:-}" "${MIS_TRUSTBUNDLE_URI:-}"; do
+        if [[ -z "$url" ]]; then
+            continue
+        fi
+
+        host=$(extract_host_from_url "$url")
+
+        if [[ -z "$host" ]]; then
+            continue
+        fi
+
+        if is_ip_literal "$host"; then
+            continue
+        fi
+
+        if [[ -z "${seen[$host]:-}" ]]; then
+            seen["$host"]=1
+            printf '%s\n' "$host"
+        fi
+    done
+}
+
 configure_coredns_hosts() {
     set -euo pipefail
 
@@ -46,11 +130,15 @@ configure_coredns_hosts() {
     # Use defaults if env variables are not exported
     local harbor_host="${EXPOSED_HARBOR_HOST:-harbor.machine}"
     local symphony_host="${WFM_HOST:-symphony.machine}"
-    local mis_host="${EXPOSED_MIS_HOST:-mis.margo.org}"
 
     local harbor_ip
     local symphony_ip
-    local mis_host_ip
+    local mis_domain
+    local mis_domain_ip
+    local mis_ip_list=""
+    local zone_list
+    local hosts_entries
+    local -a mis_domains=()
 
     echo "[INFO] Validating dependencies..."
 
@@ -61,13 +149,30 @@ configure_coredns_hosts() {
         fi
     done
 
-    echo "[INFO] Reading IP addresses from /etc/hosts for ($harbor_host, $symphony_host, $mis_host)..."
+    echo "[INFO] Determining MIS domain entries from MIS_DISCOVERY_URL / MIS_TRUSTBUNDLE_URI..."
+
+    mapfile -t mis_domains < <(get_mis_domain_hosts)
+
+    echo "[INFO] Reading IP addresses from /etc/hosts for ($harbor_host, $symphony_host)..."
 
     harbor_ip=$(get_ip_from_hosts "$harbor_host") || return 1
     symphony_ip=$(get_ip_from_hosts "$symphony_host") || return 1
-    mis_host_ip=$(get_ip_from_hosts "$mis_host") || return 1
 
-    echo "[INFO] Resolved IPs — $harbor_host: $harbor_ip | $symphony_host: $symphony_ip | $mis_host: $mis_host_ip"
+    zone_list="${symphony_host}:53 ${harbor_host}:53"
+    hosts_entries="${harbor_ip} ${harbor_host}"$'\n'"          ${symphony_ip} ${symphony_host}"
+
+    if (( ${#mis_domains[@]} == 0 )); then
+        echo "[INFO] No MIS domain names found; skipping MIS CoreDNS entries."
+    else
+        for mis_domain in "${mis_domains[@]}"; do
+            mis_domain_ip=$(get_ip_from_hosts "$mis_domain") || return 1
+            zone_list+=" ${mis_domain}:53"
+            hosts_entries+=$'\n'"          ${mis_domain_ip} ${mis_domain}"
+            mis_ip_list+=" | ${mis_domain}: ${mis_domain_ip}"
+        done
+    fi
+
+    echo "[INFO] Resolved IPs — $harbor_host: $harbor_ip | $symphony_host: $symphony_ip${mis_ip_list}"
 
     echo "[INFO] Generating $yaml_file..."
 
@@ -79,11 +184,9 @@ metadata:
   namespace: ${namespace}
 data:
   custom.server: |
-    ${symphony_host}:53 ${harbor_host}:53 ${mis_host}:53 {
+    ${zone_list} {
         hosts {
-          ${harbor_ip} ${harbor_host}
-          ${symphony_ip} ${symphony_host}
-          ${mis_host_ip} ${mis_host}
+          ${hosts_entries}
           fallthrough
         }
         cache 30
@@ -118,5 +221,5 @@ EOF
     fi
 
     echo "[INFO] CoreDNS restarted and running successfully."
-    echo "[INFO] Custom host entries are now active for: $harbor_host, $symphony_host, $mis_host"
+    echo "[INFO] Custom host entries are now active for: $zone_list"
 }

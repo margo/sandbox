@@ -6,6 +6,6 @@ import (
 )
 
 type MISIface interface {
-	GetDiscoveryDocument() *generatedCode.DiscoveryDocument
+	GetDiscoveryDocument(isValidIP bool) *generatedCode.DiscoveryDocument
 	GetTrustBundle() (*spiffebundle.Bundle, error)
 }

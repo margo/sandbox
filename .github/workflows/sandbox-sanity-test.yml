@@ -85,7 +85,7 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        
+
       - name: Environment - Detect runner IP and derive SPIFFE IDs
         run: |
           RUNNER_IP=$(hostname -I | awk '{print $1}')

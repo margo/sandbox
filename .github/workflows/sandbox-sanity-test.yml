@@ -20,9 +20,9 @@ on:
         required: false
         default: "development"
       sandbox_repo_branch_override:
-        description: "Override SANDBOX_REPO_BRANCH (empty = the branch this run is on)"
+        description: "Override SANDBOX_REPO_BRANCH"
         required: false
-        default: ""
+        default: "development"
 
 permissions:
   contents: read

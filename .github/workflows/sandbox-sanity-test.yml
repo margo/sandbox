@@ -332,25 +332,8 @@ jobs:
           sudo rm -rf ./x509svid-wfm-docker-client
           sudo mv ./x509svid-wfmclient ./x509svid-wfm-docker-client
 
-          echo "📋 Generated SVIDs:"
-          for d in x509svid-wfm x509svid-wfm-helm-client x509svid-wfm-docker-client; do
-            # Installed Mode may write the CSR-signed cert into a svidCert/ subdir
-            if sudo test ! -f "$d/payload-cert.pem" && sudo test -d "$d/svidCert"; then
-              sudo mv "$d/svidCert/"* "$d/"
-              sudo rmdir "$d/svidCert"
-            fi
-            sudo test -f "$d/payload-cert.pem" || { echo "❌ Missing $d/payload-cert.pem"; exit 1; }
-            sudo test -f "$d/payload-key.pem"  || { echo "❌ Missing $d/payload-key.pem"; exit 1; }
-            echo "--- $d ---"
-            sudo openssl x509 -in "$d/payload-cert.pem" -noout -subject -dates -ext subjectAltName
-          done
 
-      # ── Symphony: SVID, MIS trust anchor + trust bundle, and SBI authorization list ──
-      # Paths are relative to $HOME/symphony/api, matching symphony-api-margo.json:
-      #   certProvider.cert -> ./certificates/payload-cert.pem
-      #   certProvider.key  -> ./certificates/payload-key.pem
-      #   miaf.mis.caPath   -> ./mis/https-ca.crt
-      #   miaf.authzPath    -> ./mis/authorized-clients.json
+      # ── Symphony: SVID, MIS trust anchor + trust bundle, and SBI authorization list
       - name: WFM - Install SVID, MIS CA and authorized-clients.json
         run: |
           set -euo pipefail

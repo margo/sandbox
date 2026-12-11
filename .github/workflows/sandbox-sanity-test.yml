@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       symphony_branch_override:
-        description:"Override SYMPHONY_BRANCH"
+        description: "Override SYMPHONY_BRANCH"
         required: false
         default: "development"
       sandbox_repo_branch_override:
@@ -376,8 +376,8 @@ jobs:
 
           echo "📋 Generated SVIDs:"
           for d in x509svid-wfm x509svid-wfm-helm-client x509svid-wfm-docker-client; do
-            # Installed Mode may write the CSR-signed cert into a svidCert/ subdir this was fixed as script
-            # written for the fallback case
+            # Installed Mode may write the CSR-signed cert into a svidCert/ subdir;
+            # this was handled, below script added for the fallback case.
             if sudo test ! -f "${SVID_DIR}/$d/payload-cert.pem" \
               && sudo test -d "${SVID_DIR}/$d/svidCert"; then
               sudo mv "${SVID_DIR}/$d/svidCert/"* "${SVID_DIR}/$d/"

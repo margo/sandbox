@@ -156,7 +156,7 @@ get_device_id_by_role() {
 }
 
 # Get workload target ID by deployment technology key
-get_workload_target_id_by_deployment_type() {
+get_workload_target_id_by_deployment_key() {
   local deployment_type="$1"
 
   if [ -z "$deployment_type" ]; then

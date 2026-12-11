@@ -155,8 +155,8 @@ get_device_id_by_role() {
   fi
 }
 
-# Get device ID by supportedDeploymentTypes
-get_device_id_by_deployment_type() {
+# Get workload target ID by deployment technology key
+get_workload_target_id_by_deployment_type() {
   local deployment_type="$1"
 
   if [ -z "$deployment_type" ]; then
@@ -164,34 +164,38 @@ get_device_id_by_deployment_type() {
     return 1
   fi
 
+  local deployment_key="$deployment_type"
+  if [[ "$deployment_key" != margo.org/deployment/* ]]; then
+    deployment_key="margo.org/deployment/${deployment_type}"
+  fi
+
   if ! check_maestro_cli; then
     echo "❌ Maestro CLI not available"
     return 1
   fi
 
-  local devices=$(${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices -o json 2>/dev/null)
-
-  if [ $? -ne 0 ] || [ -z "$devices" ]; then
+  local devices
+  if ! devices=$(${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list devices -o json 2>/dev/null) || [ -z "$devices" ]; then
     echo "❌ Failed to get device list"
     return 1
   fi
 
   if command -v jq >/dev/null 2>&1; then
-    # 1. Correct path: .spec.capabilities.properties.supportedDeploymentTypes[]
+    # 1. Match against .spec.profile.characteristics[].key (e.g., "margo.org/deployment/compose")
     # 2. Iterate through all Data[] items, not just Data[0]
-    local device_id=$(echo "$devices" | jq -r --arg deployment_type "$deployment_type" '
-      .Data[] |
-      .items[] |
-      select(.spec.capabilities.properties.supportedDeploymentTypes[]? == $deployment_type) |
+    local workload_target_id=$(echo "$devices" | jq -r --arg deployment_key "$deployment_key" '
+      .Data[]? |
+      .items[]? |
+      select(any(.spec.profile.characteristics[]?; .key? == $deployment_key)) |
       .id
     ' | head -1)
 
-    if [ -z "$device_id" ] || [ "$device_id" = "null" ]; then
-      echo "❌ No device found with deployment type(s): $deployment_type"
+    if [ -z "$workload_target_id" ] || [ "$workload_target_id" = "null" ]; then
+      echo "❌ No workload target found with deployment type(s): $deployment_type"
       return 1
     fi
 
-    echo "$device_id"
+    echo "$workload_target_id"
     return 0
   else
     echo "❌ jq is required but not installed"

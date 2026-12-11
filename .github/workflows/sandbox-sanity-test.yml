@@ -288,8 +288,6 @@ jobs:
           wait "$CLIENT_PID"
           wait "$MIS_PID"
 
-          # mis.sh (CI mode) hard-codes mis:ci-test and checks it exists locally, so
-          # alias the csr-enabled7 build to that name; both tags are the same image.
           docker image inspect "${MIS_IMAGE_REF}" >/dev/null
           docker tag "${MIS_IMAGE_REF}" mis:ci-test
           MIS_IMAGE_ID=$(docker image inspect -f '{{.Id}}' "${MIS_IMAGE_REF}" \
@@ -363,9 +361,6 @@ jobs:
           }
           sudo jq empty "${MIS_CERTS_DIR}/trust-bundle.json"
 
-          echo "Trust bundle response:"
-          sudo curl -sS --cacert "${MIS_CERTS_DIR}/https-ca.crt" -H "Accept: application/json" \
-            "${MIS_TRUSTBUNDLE_URI}" | head -c 500 || true
           echo ""
           docker ps --filter "name=margo-identity-service" \
             --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}\t{{.Image}}"

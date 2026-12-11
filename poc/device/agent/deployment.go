@@ -210,6 +210,7 @@ func (dm *DeploymentManager) checkDeviceEligibility(
 	matcher := matcher.New()
 	ok, reason, err := matcher.IsTargetEligible(
 		&dm.deviceProfile.Profile,
+		desiredState.Spec.DeploymentProfile.Key,
 		desiredState.Spec.DeploymentProfile.PlacementConstraints,
 	)
 

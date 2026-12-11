@@ -14,7 +14,7 @@ type TargetProfile struct {
 // deployment technology requirements and application match expressions.
 type MatcherIface interface {
 	// IsTargetEligible evaluates a single device profile against:
-	// 1. Mandatory deployment technology key (e.g. "margo.org/deployment/helm")
+	// 1. Equivalent of an Exists expression of deploymentKey against the profile's characteristics
 	// 2. Application placementConstraints groups (OR across groups, AND within each group's matchExpressions).
 	// If placementConstraints is empty or nil, only deploymentKey is evaluated.
 	// Returns:
@@ -23,6 +23,7 @@ type MatcherIface interface {
 	//   - err: non-nil only on fatal evaluation errors (e.g., malformed JSON Pointer)
 	IsTargetEligible(
 		profile *sbi.Profile,
+		deploymentKey string,
 		placementConstraints *[]sbi.PlacementConstraints,
 	) (bool, string, error)
 }

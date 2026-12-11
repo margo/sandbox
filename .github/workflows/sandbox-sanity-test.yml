@@ -16,8 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       symphony_branch_override:
-        description: >-
-          Override SYMPHONY_BRANCH
+        description:"Override SYMPHONY_BRANCH"
         required: false
         default: "development"
       sandbox_repo_branch_override:
@@ -27,10 +26,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   sandbox-e2e-functional-test-job:
@@ -49,13 +44,7 @@ jobs:
       CI: "true"
       TARGET_ARCH: ${{ matrix.arch }}
       SYMPHONY_BRANCH: ${{ github.event.inputs.symphony_branch_override || 'development' }}
-      SANDBOX_REPO_BRANCH: >-
-        ${{ github.event.inputs.sandbox_repo_branch_override ||
-            (github.event_name == 'pull_request' &&
-             github.event.pull_request.head.repo.full_name == github.repository &&
-             github.head_ref) ||
-            (github.event_name != 'pull_request' && github.ref_name) ||
-            'development' }}
+      SANDBOX_REPO_BRANCH: ${{ github.event.inputs.sandbox_repo_branch_override || 'development' }}
 
       # Ports
       EXPOSED_HARBOR_PORT: 8443
@@ -216,12 +205,6 @@ jobs:
           RUNNER_IP=${RUNNER_IP}
           MIS_IMAGE_REF=${MIS_IMAGE_REF}
           EOF
-
-          if [ -n "${GITHUB_USER}" ] && [ -n "${GITHUB_TOKEN}" ]; then
-            for f in scripts/wfm.env scripts/device-agent.env scripts/mis.env; do
-              printf 'GITHUB_USER=%s\nGITHUB_TOKEN=%s\n' "${GITHUB_USER}" "${GITHUB_TOKEN}" >> "$f"
-            done
-          fi
 
           # Guard: the scripts must no longer depend on the removed TRUST_DOMAIN variable.
           if grep -rnw "TRUST_DOMAIN" scripts/*.sh scripts/lib 2>/dev/null; then

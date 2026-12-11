@@ -38,6 +38,8 @@ func sampleProfile(t *testing.T) sbi.Profile {
 	return profile
 }
 
+const helmKey = "margo.org/deployment/helm"
+
 // ---------------------------------------------------------------------------
 // 1. Mandatory Deployment Key Matching
 // ---------------------------------------------------------------------------
@@ -46,32 +48,55 @@ func TestDeploymentKeyMatching(t *testing.T) {
 	m := matcher.New()
 	p := sampleProfile(t)
 
-	t.Run("Supported deployment technology passes", func(t *testing.T) {
-		ok, reason, err := m.IsTargetEligible(&p, nil)
+	t.Run("Matching deployment technology key passes", func(t *testing.T) {
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, nil)
 		require.NoError(t, err)
 		assert.True(t, ok)
-		assert.Equal(t, " no placement constraints defined, device is eligible", reason)
+		assert.Empty(t, reason)
 	})
 
-	t.Run("Unsupported deployment technology fails", func(t *testing.T) {
-
-		p.Characteristics[0].Key = "margo.org/deployment/custom" // change to unsupported key
-		ok, reason, err := m.IsTargetEligible(&p, nil)
+	t.Run("Target with helm fails when deployment profile key is compose", func(t *testing.T) {
+		ok, reason, err := m.IsTargetEligible(&p, "margo.org/deployment/compose", nil)
 		require.NoError(t, err)
 		assert.False(t, ok)
-		assert.Contains(t, reason, "device does not support required deployment technology")
+		assert.Contains(t, reason, `characteristic key "margo.org/deployment/compose" not found`)
 	})
 
-	t.Run("Empty deployment technology key is skipped", func(t *testing.T) {
-		p.Characteristics[0].Key = "" // empty key
-		ok, reason, err := m.IsTargetEligible(&p, nil)
+	t.Run("Keys in placementConstraints do not determine deployment technology", func(t *testing.T) {
+		customProfile := sbi.Profile{
+			Characteristics: []sbi.Characteristic{
+				{Key: "margo.org/deployment/compose", Properties: map[string]any{}},
+			},
+		}
+		exprs := []sbi.MatchExpression{
+			{
+				Key:      "margo.org/deployment/compose",
+				Operator: sbi.MatchExpressionOperatorExists,
+			},
+		}
+		ok, reason, err := m.IsTargetEligible(&customProfile, "xyz", toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
-		assert.Contains(t, reason, "device does not support required deployment technology")
+		assert.Contains(t, reason, `characteristic key "xyz" not found`)
+	})
+
+	t.Run("Empty deployment technology key fails", func(t *testing.T) {
+		ok, reason, err := m.IsTargetEligible(&p, "", nil)
+		require.NoError(t, err)
+		assert.False(t, ok)
+		assert.Contains(t, reason, "deployment profile key is required")
+	})
+
+	t.Run("Empty placementConstraints slice passes when deployment key exists", func(t *testing.T) {
+		empty := []sbi.PlacementConstraints{}
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, &empty)
+		require.NoError(t, err)
+		assert.True(t, ok)
+		assert.Empty(t, reason)
 	})
 
 	t.Run("Nil profile returns false", func(t *testing.T) {
-		ok, reason, err := m.IsTargetEligible(nil, nil)
+		ok, reason, err := m.IsTargetEligible(nil, helmKey, nil)
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "profile is nil")
@@ -93,7 +118,7 @@ func TestExistsAndDoesNotExist(t *testing.T) {
 				Operator: sbi.MatchExpressionOperatorExists,
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -105,7 +130,7 @@ func TestExistsAndDoesNotExist(t *testing.T) {
 				Operator: sbi.MatchExpressionOperatorExists,
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "not found")
@@ -119,7 +144,7 @@ func TestExistsAndDoesNotExist(t *testing.T) {
 				Operator: sbi.MatchExpressionOperatorExists,
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -132,7 +157,7 @@ func TestExistsAndDoesNotExist(t *testing.T) {
 				Operator: sbi.MatchExpressionOperatorExists,
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "not found")
@@ -147,7 +172,7 @@ func TestExistsAndDoesNotExist(t *testing.T) {
 				Values:   vals("invalid"),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "values MUST be omitted for Exists")
@@ -160,7 +185,7 @@ func TestExistsAndDoesNotExist(t *testing.T) {
 				Operator: sbi.MatchExpressionOperatorDoesNotExist,
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -172,7 +197,7 @@ func TestExistsAndDoesNotExist(t *testing.T) {
 				Operator: sbi.MatchExpressionOperatorDoesNotExist,
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "is present")
@@ -186,7 +211,7 @@ func TestExistsAndDoesNotExist(t *testing.T) {
 				Operator: sbi.MatchExpressionOperatorDoesNotExist,
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -199,7 +224,7 @@ func TestExistsAndDoesNotExist(t *testing.T) {
 				Operator: sbi.MatchExpressionOperatorDoesNotExist,
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -222,7 +247,7 @@ func TestInAndNotIn(t *testing.T) {
 				Values:   vals("arm64", "amd64"),
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -236,7 +261,7 @@ func TestInAndNotIn(t *testing.T) {
 				Values:   vals("arm64", "riscv64"),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "not found in match expression values")
@@ -251,7 +276,7 @@ func TestInAndNotIn(t *testing.T) {
 				Values:   vals("CANFD", "CAN1.0"),
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -265,7 +290,7 @@ func TestInAndNotIn(t *testing.T) {
 				Values:   vals("amd64"),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "array of objects")
@@ -280,7 +305,7 @@ func TestInAndNotIn(t *testing.T) {
 				Values:   vals(true, false),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "exactly one boolean")
@@ -295,7 +320,7 @@ func TestInAndNotIn(t *testing.T) {
 				Values:   vals(true),
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -309,7 +334,7 @@ func TestInAndNotIn(t *testing.T) {
 				Values:   vals("arm64", "riscv64"),
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -323,7 +348,7 @@ func TestInAndNotIn(t *testing.T) {
 				Values:   vals("amd64", "arm64"),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "is present in match expression values")
@@ -338,7 +363,7 @@ func TestInAndNotIn(t *testing.T) {
 				Values:   vals("val"),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "not found")
@@ -362,7 +387,7 @@ func TestComparisonOperators(t *testing.T) {
 				Values:   vals(4.0),
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -376,7 +401,7 @@ func TestComparisonOperators(t *testing.T) {
 				Values:   vals(8.0),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "not greater than")
@@ -391,7 +416,7 @@ func TestComparisonOperators(t *testing.T) {
 				Values:   vals(8.0),
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -405,7 +430,7 @@ func TestComparisonOperators(t *testing.T) {
 				Values:   vals(16.0),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "not greater than or equal to")
@@ -420,7 +445,7 @@ func TestComparisonOperators(t *testing.T) {
 				Values:   vals(32.0),
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -434,7 +459,7 @@ func TestComparisonOperators(t *testing.T) {
 				Values:   vals(16.0),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "not less than")
@@ -449,7 +474,7 @@ func TestComparisonOperators(t *testing.T) {
 				Values:   vals(16.0),
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -463,7 +488,7 @@ func TestComparisonOperators(t *testing.T) {
 				Values:   vals(4.0),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "non-numeric type")
@@ -505,7 +530,7 @@ func TestContainsAllAndContainsAny(t *testing.T) {
 				},
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -534,7 +559,7 @@ func TestContainsAllAndContainsAny(t *testing.T) {
 				},
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "no element of")
@@ -562,7 +587,7 @@ func TestContainsAllAndContainsAny(t *testing.T) {
 				},
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -589,7 +614,7 @@ func TestContainsAllAndContainsAny(t *testing.T) {
 				},
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "no element of")
@@ -612,7 +637,7 @@ func TestContainsAllAndContainsAny(t *testing.T) {
 				},
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "values MUST be omitted for ContainsAll")
@@ -627,7 +652,7 @@ func TestContainsAllAndContainsAny(t *testing.T) {
 				ItemSelector: nil,
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "itemSelector with at least one matchExpression is required")
@@ -664,7 +689,7 @@ func TestCharacteristicsGroups(t *testing.T) {
 			},
 		}
 
-		ok, _, err := m.IsTargetEligible(&p, groups)
+		ok, _, err := m.IsTargetEligible(&p, helmKey, groups)
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -691,7 +716,7 @@ func TestCharacteristicsGroups(t *testing.T) {
 			},
 		}
 
-		ok, reason, err := m.IsTargetEligible(&p, groups)
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, groups)
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.NotEmpty(t, reason)
@@ -722,16 +747,14 @@ func TestSelectEligibleTargets(t *testing.T) {
 	t.Run("Filters targets by deployment key", func(t *testing.T) {
 		var eligible []matcher.TargetProfile
 		for _, target := range targets {
-			ok, _, err := m.IsTargetEligible(&target.Profile, nil)
+			ok, _, err := m.IsTargetEligible(&target.Profile, helmKey, nil)
 			require.NoError(t, err)
 			if ok {
 				eligible = append(eligible, target)
 			}
 		}
-		require.Len(t, eligible, 2)
+		require.Len(t, eligible, 1)
 		assert.Equal(t, "target-1", eligible[0].TargetID)
-		assert.Equal(t, "target-2", eligible[1].TargetID)
-
 	})
 
 	t.Run("Filters targets by match expressions", func(t *testing.T) {
@@ -745,13 +768,14 @@ func TestSelectEligibleTargets(t *testing.T) {
 		}
 		var eligible []matcher.TargetProfile
 		for _, target := range targets {
-			ok, _, err := m.IsTargetEligible(&target.Profile, toPlacementConstraints(exprs))
+			ok, _, err := m.IsTargetEligible(&target.Profile, "margo.org/deployment/compose", toPlacementConstraints(exprs))
 			require.NoError(t, err)
 			if ok {
 				eligible = append(eligible, target)
 			}
 		}
-		require.Len(t, eligible, 2)
+		require.Len(t, eligible, 1)
+		assert.Equal(t, "target-2", eligible[0].TargetID)
 	})
 }
 
@@ -770,7 +794,7 @@ func TestInvalidPointerError(t *testing.T) {
 			Operator: sbi.MatchExpressionOperatorExists,
 		},
 	}
-	_, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+	_, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "must start with '/'")
 }
@@ -792,7 +816,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				Values:   vals(16.0, 32.0),
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -806,7 +830,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				Values:   nil,
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "values is required for In")
@@ -821,7 +845,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				Values:   vals(32.0, "stringVal"),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "values MUST be the same data type")
@@ -836,7 +860,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				Values:   vals("stringVal", 32.0),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "values MUST be the same data type")
@@ -851,7 +875,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				Values:   nil,
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "values is required for Gt")
@@ -866,7 +890,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				Values:   vals(10.0, 20.0),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "MUST contain exactly one number")
@@ -885,7 +909,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				},
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "not found")
@@ -904,7 +928,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				},
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "non-array type")
@@ -923,7 +947,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				},
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "array of scalars")
@@ -955,7 +979,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				},
 			},
 		}
-		ok, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
@@ -976,7 +1000,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				},
 			},
 		}
-		_, _, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		_, _, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "unsupported item selector operator")
 	})
@@ -990,7 +1014,7 @@ func TestEdgeCasesAndValidation(t *testing.T) {
 				Values:   vals(4.0),
 			},
 		}
-		ok, reason, err := m.IsTargetEligible(&p, toPlacementConstraints(exprs))
+		ok, reason, err := m.IsTargetEligible(&p, helmKey, toPlacementConstraints(exprs))
 		require.NoError(t, err)
 		assert.False(t, ok)
 		assert.Contains(t, reason, "property pointer is required")

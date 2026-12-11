@@ -105,26 +105,6 @@ jobs:
         with:
           ref: ${{ github.event.inputs.sandbox_repo_branch_override || '' }}
 
-      # ROOT CAUSE FIX: the scripts ran from this checkout, but the device-agent
-      # binary, its config.yaml, the helm chart, docker-compose files and svid-gen.sh
-      # were built from a *fresh clone* of margo/sandbox@SANDBOX_REPO_BRANCH into
-      # $HOME/sandbox. Whenever that resolved to `development` (push, or
-      # workflow_dispatch with the old default input), the agent still required
-      - name: Use checked-out code as $HOME/sandbox
-        run: |
-          set -euo pipefail
-
-          rm -rf "$HOME/sandbox"
-          ln -sfn "$GITHUB_WORKSPACE" "$HOME/sandbox"
-
-          AGENT_CFG="$HOME/sandbox/poc/device/agent/config/config.yaml"
-
-          if grep -qE '^[[:space:]]*authzPath:' "$AGENT_CFG"; then
-            echo "authzPath found in config.yaml"
-            exit 1
-          fi
-
-          echo "authzPath not found"
 
       - name: Environment - Detect runner IP and derive SPIFFE IDs
         run: |

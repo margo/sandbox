@@ -156,7 +156,7 @@ get_device_id_by_role() {
 }
 
 # Get workload target ID by deployment technology key
-get_workload_target_id_by_deployment_type() {
+get_workload_target_id_by_deployment_key() {
   local deployment_type="$1"
 
   if [ -z "$deployment_type" ]; then
@@ -179,10 +179,6 @@ get_workload_target_id_by_deployment_type() {
     echo "❌ Failed to get device list"
     return 1
   fi
-
-  # Strip any non-JSON prefix lines if maestro prints a banner before '{' or '['
-  local json_payload
-  json_payload=$(echo "$devices" | sed -n '/^[[:space:]]*[\[{]/,$p')
 
   if command -v jq >/dev/null 2>&1; then
     # 1. Match against .spec.profile.characteristics[].key (e.g., "margo.org/deployment/compose")

@@ -65,7 +65,7 @@ jobs:
       # NBI port: plain TLS, no client cert. wfm-cli.sh/maestro MUST use this port.
       SYMPHONY_NBI_PORT: 8082
 
-      # Optional auth
+      echo "Usage: $0 {list-packages|list-devices|list-deployments|list-all-non-interactive|upload|upload-app-non-interactive|delete-package|delete-package-non-interactive|deploy|deploy-non-interactive|delete-instance|delete-instance-non-interactive|get-package-id-by-name|get-device-id-by-role|get-workload-target-id-by-deployment-key}"
       GITHUB_USER: ""
       GITHUB_TOKEN: ""
 
@@ -842,7 +842,7 @@ jobs:
               sudo -E bash ./wfm-cli.sh get-package-id-by-name "${pkg_name}" 2>&1
             ) || true
             device_raw=$(
-              sudo -E bash ./wfm-cli.sh get-device-id-by-deployment-type "${dev_type}" 2>&1
+              sudo -E bash ./wfm-cli.sh get-workload-target-id-by-deployment-key "${dev_type}" 2>&1
             ) || true
             package_id=$(echo "$package_raw" | tail -n1 | tr -d '\r\n[:space:]')
             device_id=$(echo "$device_raw" | tail -n1 | tr -d '\r\n[:space:]')

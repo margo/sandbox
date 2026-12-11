@@ -105,10 +105,19 @@ jobs:
       - name: Use checked-out code as $HOME/sandbox
         run: |
           set -euo pipefail
+
           rm -rf "$HOME/sandbox"
           ln -sfn "$GITHUB_WORKSPACE" "$HOME/sandbox"
+
           AGENT_CFG="$HOME/sandbox/poc/device/agent/config/config.yaml"
-          grep -qE '^[[:space:]]*authzPath:' "$AGENT_CFG" && exit 1
+
+          if grep -qE '^[[:space:]]*authzPath:' "$AGENT_CFG"; then
+            echo "authzPath found in config.yaml"
+            exit 1
+          fi
+
+          echo "authzPath not found"
+          
 
       - name: Environment - Detect runner IP and derive SPIFFE IDs
         run: |

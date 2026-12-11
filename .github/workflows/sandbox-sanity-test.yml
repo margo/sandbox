@@ -54,7 +54,6 @@ jobs:
       # NBI port: plain TLS, no client cert. wfm-cli.sh/maestro MUST use this port.
       SYMPHONY_NBI_PORT: 8082
 
-      echo "Usage: $0 {list-packages|list-devices|list-deployments|list-all-non-interactive|upload|upload-app-non-interactive|delete-package|delete-package-non-interactive|deploy|deploy-non-interactive|delete-instance|delete-instance-non-interactive|get-package-id-by-name|get-device-id-by-role|get-workload-target-id-by-deployment-key}"
       GITHUB_USER: ""
       GITHUB_TOKEN: ""
 

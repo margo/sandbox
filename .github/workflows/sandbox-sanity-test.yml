@@ -16,7 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       symphony_branch_override:
-        description: "Override SYMPHONY_BRANCH (must be the Symphony branch paired with the sandbox branch)"
+        description: >-
+          Override SYMPHONY_BRANCH (must be the Symphony branch paired with the
+          sandbox branch)
         required: false
         default: "development"
       sandbox_repo_branch_override:
@@ -48,7 +50,13 @@ jobs:
       CI: "true"
       TARGET_ARCH: ${{ matrix.arch }}
       SYMPHONY_BRANCH: ${{ github.event.inputs.symphony_branch_override || 'development' }}
-      SANDBOX_REPO_BRANCH: ${{ github.event.inputs.sandbox_repo_branch_override || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref) || (github.event_name != 'pull_request' && github.ref_name) || 'development' }}
+      SANDBOX_REPO_BRANCH: >-
+        ${{ github.event.inputs.sandbox_repo_branch_override ||
+            (github.event_name == 'pull_request' &&
+             github.event.pull_request.head.repo.full_name == github.repository &&
+             github.head_ref) ||
+            (github.event_name != 'pull_request' && github.ref_name) ||
+            'development' }}
 
       # Ports
       EXPOSED_HARBOR_PORT: 8443
@@ -117,7 +125,6 @@ jobs:
           fi
 
           echo "authzPath not found"
-          
 
       - name: Environment - Detect runner IP and derive SPIFFE IDs
         run: |
@@ -154,8 +161,9 @@ jobs:
             sudo chmod a+r /etc/apt/keyrings/docker.asc
             codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
             arch=$(dpkg --print-architecture)
-            printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu %s stable\n' \
-              "$arch" "$codename" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+            printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] %s %s stable\n' \
+              "$arch" "https://download.docker.com/linux/ubuntu" "$codename" \
+              | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
             sudo apt-get update
           ) &
           pids+=($!)
@@ -238,7 +246,8 @@ jobs:
 
           # Guard: the scripts must no longer depend on the removed TRUST_DOMAIN variable.
           if grep -rnw "TRUST_DOMAIN" scripts/*.sh scripts/lib 2>/dev/null; then
-            echo "::warning::Scripts above still reference TRUST_DOMAIN; they now only receive MIS_TRUSTDOMAIN"
+            echo "::warning::Scripts above still reference TRUST_DOMAIN; they" \
+              "now only receive MIS_TRUSTDOMAIN"
           fi
 
           echo "✅ All config files generated (SANDBOX_REPO_BRANCH=${SANDBOX_REPO_BRANCH})"
@@ -303,7 +312,9 @@ jobs:
           # alias the csr-enabled7 build to that name; both tags are the same image.
           docker image inspect "${MIS_IMAGE_REF}" >/dev/null
           docker tag "${MIS_IMAGE_REF}" mis:ci-test
-          echo "✅ All images built successfully (MIS: ${MIS_IMAGE_REF} -> $(docker image inspect -f '{{.Id}}' "${MIS_IMAGE_REF}" | cut -c1-19))"
+          MIS_IMAGE_ID=$(docker image inspect -f '{{.Id}}' "${MIS_IMAGE_REF}" \
+            | cut -c1-19)
+          echo "✅ All images built successfully (MIS: ${MIS_IMAGE_REF} -> ${MIS_IMAGE_ID})"
 
           # Import WFM-Client into K3s
           docker save workload-fleet-management-client:ci-test | sudo k3s ctr images import -
@@ -348,15 +359,18 @@ jobs:
 
           if [ "$DISCOVERY_READY" != true ]; then
             echo "::error::MIS discovery endpoint did not become ready in time"
-            sudo curl -v --cacert "${MIS_CERTS_DIR}/https-ca.crt" "${MIS_DISCOVERY_URL}" 2>&1 || true
+            sudo curl -v --cacert "${MIS_CERTS_DIR}/https-ca.crt" \
+              "${MIS_DISCOVERY_URL}" 2>&1 || true
             docker logs margo-identity-service --tail=50 || true
             exit 1
           fi
 
-          RUNNING_MIS_IMAGE=$(docker inspect -f '{{.Image}}' margo-identity-service 2>/dev/null || true)
+          RUNNING_MIS_IMAGE=$(docker inspect -f '{{.Image}}' \
+            margo-identity-service 2>/dev/null || true)
           EXPECTED_MIS_IMAGE=$(docker image inspect -f '{{.Id}}' "${MIS_IMAGE_REF}")
           if [ "$RUNNING_MIS_IMAGE" != "$EXPECTED_MIS_IMAGE" ]; then
-            echo "::error::margo-identity-service is not running ${MIS_IMAGE_REF} (running: ${RUNNING_MIS_IMAGE:-none})"
+            echo "::error::margo-identity-service is not running ${MIS_IMAGE_REF}" \
+              "(running: ${RUNNING_MIS_IMAGE:-none})"
             exit 1
           fi
           echo "✅ MIS container is running ${MIS_IMAGE_REF}"
@@ -406,14 +420,22 @@ jobs:
           echo "📋 Generated SVIDs:"
           for d in x509svid-wfm x509svid-wfm-helm-client x509svid-wfm-docker-client; do
             # Installed Mode may write the CSR-signed cert into a svidCert/ subdir
-            if sudo test ! -f "${SVID_DIR}/$d/payload-cert.pem" && sudo test -d "${SVID_DIR}/$d/svidCert"; then
+            if sudo test ! -f "${SVID_DIR}/$d/payload-cert.pem" \
+              && sudo test -d "${SVID_DIR}/$d/svidCert"; then
               sudo mv "${SVID_DIR}/$d/svidCert/"* "${SVID_DIR}/$d/"
               sudo rmdir "${SVID_DIR}/$d/svidCert"
             fi
-            sudo test -f "${SVID_DIR}/$d/payload-cert.pem" || { echo "::error::Missing ${SVID_DIR}/$d/payload-cert.pem"; exit 1; }
-            sudo test -f "${SVID_DIR}/$d/payload-key.pem"  || { echo "::error::Missing ${SVID_DIR}/$d/payload-key.pem"; exit 1; }
+            sudo test -f "${SVID_DIR}/$d/payload-cert.pem" || {
+              echo "::error::Missing ${SVID_DIR}/$d/payload-cert.pem"
+              exit 1
+            }
+            sudo test -f "${SVID_DIR}/$d/payload-key.pem" || {
+              echo "::error::Missing ${SVID_DIR}/$d/payload-key.pem"
+              exit 1
+            }
             echo "--- $d ---"
-            sudo openssl x509 -in "${SVID_DIR}/$d/payload-cert.pem" -noout -subject -dates -ext subjectAltName
+            sudo openssl x509 -in "${SVID_DIR}/$d/payload-cert.pem" \
+              -noout -subject -dates -ext subjectAltName
           done
 
       # ── Symphony: SVID, MIS trust anchor, and SBI authorization list ──
@@ -629,8 +651,14 @@ jobs:
           DOCKER_PKG_PID=$!
 
           FAILED=0
-          wait "$K3S_PKG_PID"    || { echo "::error::${APP_PACKAGE_NAME_K3S} upload failed"; FAILED=1; }
-          wait "$DOCKER_PKG_PID" || { echo "::error::${APP_PACKAGE_NAME_DOCKER} upload failed"; FAILED=1; }
+          wait "$K3S_PKG_PID" || {
+            echo "::error::${APP_PACKAGE_NAME_K3S} upload failed"
+            FAILED=1
+          }
+          wait "$DOCKER_PKG_PID" || {
+            echo "::error::${APP_PACKAGE_NAME_DOCKER} upload failed"
+            FAILED=1
+          }
 
           if [ "$FAILED" -ne 0 ]; then
             dump_onboarding_diagnostics
@@ -835,8 +863,12 @@ jobs:
 
             echo "📋 Deploying to ${label}..."
             local package_raw device_raw package_id device_id
-            package_raw=$(sudo -E bash ./wfm-cli.sh get-package-id-by-name "${pkg_name}" 2>&1) || true
-            device_raw=$(sudo -E bash ./wfm-cli.sh get-device-id-by-deployment-type "${dev_type}" 2>&1) || true
+            package_raw=$(
+              sudo -E bash ./wfm-cli.sh get-package-id-by-name "${pkg_name}" 2>&1
+            ) || true
+            device_raw=$(
+              sudo -E bash ./wfm-cli.sh get-device-id-by-deployment-type "${dev_type}" 2>&1
+            ) || true
             package_id=$(echo "$package_raw" | tail -n1 | tr -d '\r\n[:space:]')
             device_id=$(echo "$device_raw" | tail -n1 | tr -d '\r\n[:space:]')
 
@@ -850,12 +882,16 @@ jobs:
             echo "📦 ${label} package ID: $package_id"
 
             local deploy_output deployment_id
-            deploy_output=$(sudo -E bash ./wfm-cli.sh deploy-non-interactive "$package_id" "$device_id" 2>&1) || {
+            deploy_output=$(
+              sudo -E bash ./wfm-cli.sh deploy-non-interactive \
+                "$package_id" "$device_id" 2>&1
+            ) || {
               echo "::error::${label}: deploy-non-interactive failed"
               echo "$deploy_output"
               return 1
             }
-            deployment_id=$(echo "$deploy_output" | grep -oP 'deploymentId \K[a-f0-9-]+' | head -1 || true)
+            deployment_id=$(echo "$deploy_output" \
+              | grep -oP 'deploymentId \K[a-f0-9-]+' | head -1 || true)
             if [ -z "$deployment_id" ]; then
               echo "::error::${label}: deploy-non-interactive returned no deploymentId"
               echo "$deploy_output"

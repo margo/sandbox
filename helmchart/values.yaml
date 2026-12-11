@@ -19,6 +19,15 @@ rbac:
 secrets:
   create: true
 
+  # Keys projected from the secret into /config.
+  # Override this list when a key is absent (for example, https-ca.crt).
+  items:
+    - key: payload-cert.pem
+      path: identity/payload-cert.pem
+    - key: payload-key.pem
+      path: identity/payload-key.pem
+    - key: trust-bundle.json
+      path: mis/trust-bundle.json
 
 # Persistence configuration
 # If enabled, workload-fleet-management-client data (/data directory) will survive pod restarts

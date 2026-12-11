@@ -3,7 +3,6 @@ package matcher
 import (
 	"fmt"
 
-	"github.com/margo/sandbox/poc/device/agent/constant"
 	"github.com/margo/sandbox/standard/generatedCode/wfm/sbi"
 )
 
@@ -15,25 +14,37 @@ func New() MatcherIface {
 type deviceMatcher struct{}
 
 // IsTargetEligible evaluates a single device profile against:
-// 1. Mandatory deployment technology key (e.g., "margo.org/deployment/helm")
+// 1. Equivalent of an Exists expression of deploymentKey against the profile's characteristics
 // 2. Application placement constraints groups (OR across groups, AND within each group's matchExpressions).
 func (m *deviceMatcher) IsTargetEligible(
 	profile *sbi.Profile,
+	deploymentKey string,
 	placementConstraints *[]sbi.PlacementConstraints,
 ) (bool, string, error) {
 	if profile == nil {
 		return false, "device profile is nil", nil
 	}
 
-	// 1. Mandatory deployment technology check
+	if deploymentKey == "" {
+		return false, "deployment profile key is required", nil
+	}
 
-	if !hasCharacteristicsKey(profile) {
-		return false, "device does not support required deployment technology", nil
+	// 1. Evaluate the equivalent of an Exists expression for the deployment profile key
+	// against the target's reported characteristics (no white- or black-box filtering).
+	ok, reason, err := m.evaluateSingleMatchExpression(profile, &sbi.MatchExpression{
+		Key:      deploymentKey,
+		Operator: sbi.MatchExpressionOperatorExists,
+	})
+	if err != nil {
+		return false, "", err
+	}
+	if !ok {
+		return false, reason, nil
 	}
 
 	// 2. If no placement constraints defined, device is eligible
-	if placementConstraints == nil {
-		return true, " no placement constraints defined, device is eligible", nil
+	if placementConstraints == nil || len(*placementConstraints) == 0 {
+		return true, "", nil
 	}
 
 	// 3. Evaluate placement constraints groups (OR logic across groups, AND logic within each group)
@@ -57,17 +68,6 @@ func (m *deviceMatcher) IsTargetEligible(
 	}
 
 	return false, lastReason, nil
-}
-
-// hasCharacteristicsKey checks if the profile contains a characteristic with the given key.
-func hasCharacteristicsKey(profile *sbi.Profile) bool {
-	for _, c := range profile.Characteristics {
-		if c.Key == constant.AppDeploymentProfileKeyCompose ||
-			c.Key == constant.AppDeploymentProfileKeyHelm {
-			return true
-		}
-	}
-	return false
 }
 
 // findCharacteristic returns the characteristic with the given key, or nil if not found.
@@ -119,7 +119,7 @@ func (m *deviceMatcher) evaluateSingleMatchExpression(
 			return ok, reason, nil
 		default:
 			return false, fmt.Sprintf(
-				"characteristic key %q not found in device profile",
+				"characteristic key %q not found in workload target profile",
 				me.Key,
 			), nil
 		}

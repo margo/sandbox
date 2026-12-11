@@ -289,7 +289,8 @@ jobs:
 
           if [ "$DISCOVERY_READY" != true ]; then
             echo "❌ MIS discovery endpoint did not become ready in time"
-            sudo curl -v --cacert "${MIS_CERTS_DIR}/https-ca.crt" "${MIS_DISCOVERY_URL}" 2>&1 || true
+            sudo curl -v --cacert "${MIS_CERTS_DIR}/https-ca.crt" \
+              "${MIS_DISCOVERY_URL}" 2>&1 || true
             docker logs margo-identity-service --tail=50 || true
             exit 1
           fi

@@ -62,7 +62,7 @@ func main() {
     // 2. Application requirements
     deploymentKey := "margo.org/deployment/helm"
     prop := "/totalCores"
-    characteristics := []clModels.Characteristics{
+    placementConstraints := []clModels.PlacementConstraints{
         {
             MatchExpressions: []clModels.MatchExpression{
                 {
@@ -76,7 +76,7 @@ func main() {
     }
 
     // 3. Evaluate eligibility
-    eligible, reason, err := engine.IsTargetEligible(&profile, deploymentKey, characteristics)
+    eligible, reason, err := engine.IsTargetEligible(&profile, deploymentKey, &placementConstraints)
     if err != nil {
         log.Fatalf("Fatal evaluation error: %v", err)
     }
@@ -108,7 +108,7 @@ type MatcherIface interface {
     IsTargetEligible(
         profile *clModels.Profile,
         deploymentKey string,
-        characteristics []clModels.Characteristics,
+        placementConstraints *[]clModels.PlacementConstraints,
     ) (bool, string, error)
 }
 ```

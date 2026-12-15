@@ -1,0 +1,4 @@
+# defaults file for roles/install_docker
+---
+# Optional override. If empty, the user that invoked ansible-playbook (SUDO_USER) is added.
+docker_users: []

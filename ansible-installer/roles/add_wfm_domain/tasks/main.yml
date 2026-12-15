@@ -1,0 +1,9 @@
+# tasks file for roles/add_wfm_domain
+---
+- name: Manage /etc/hosts entry for {{ wfm_domain }} & {{ harbor_domain }}
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} ANSIBLE MANAGED WFM HOSTS"
+    block: |
+      {{ hostvars['wfm'].ansible_host }} {{ wfm_domain }}
+      {{ hostvars['wfm'].ansible_host }} {{ wfm_domain }}

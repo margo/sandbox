@@ -1,0 +1,7 @@
+# tasks file for roles/add_mis_domain
+---
+- name: Manage /etc/hosts entry for {{ mis_domain }}
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} ANSIBLE MANAGED MIS HOST"
+    block: "{{ hostvars['mis'].ansible_host }} {{ mis_domain }}"

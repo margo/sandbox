@@ -1,0 +1,41 @@
+# tasks file for roles/generate_pki
+---
+- name: Detect host IP address when mis_ip_address is not set
+  ansible.builtin.command: hostname -I
+  register: hostname_ip_result
+  when: (mis_ip_address | default('') | trim | length) == 0
+  changed_when: false
+
+- name: Resolve effective MIS IP address
+  ansible.builtin.set_fact:
+    mis_ip_address_effective: >-
+      {{ (mis_ip_address | default('') | trim)
+         if (mis_ip_address | default('') | trim | length) > 0
+         else (hostname_ip_result.stdout.split() | first) }}
+
+- name: Validate effective MIS IP address is IPv4
+  ansible.builtin.assert:
+    that:
+      - mis_ip_address_effective is match('^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$')
+    fail_msg: "Invalid IPv4 address for mis_ip_address: {{ mis_ip_address_effective }}"
+    success_msg: "Using MIS IP address: {{ mis_ip_address_effective }}"
+
+- name: Generate MIS PKI material using pki_gen.sh
+  ansible.builtin.command:
+    argv:
+      - bash
+      - "{{ mis_pki_gen_script }}"
+      - --automated
+      - --dns
+      - "{{ mis_domain }}"
+      - --ip-address
+      - "{{ mis_ip_address_effective }}"
+  args:
+    chdir: "{{ mis_deploy_dir }}"
+    creates: "{{ mis_certs_dir }}/https-ca-trust-pin.txt"
+  register: pki_gen_result
+
+- name: Show pki_gen.sh output
+  ansible.builtin.debug:
+    msg: "{{ pki_gen_result.stdout_lines | default(['pki_gen.sh skipped: certificates already exist in ' ~ mis_certs_dir]) }}"
+

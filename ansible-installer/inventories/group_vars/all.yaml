@@ -1,0 +1,63 @@
+sandbox_branch: "feature/pr4"
+symphony_branch: main
+
+wfm_domain: symphony.machine
+harbor_domain: harbor.machine
+
+
+supported_operating_systems:
+  Ubuntu:
+    - "24.04"
+
+supported_architectures:
+  x86_64: amd64
+  aarch64: arm64
+
+basic_utilities_packages:
+  Ubuntu:
+    - git
+    - curl
+    - dos2unix
+    - build-essential
+    - gcc
+    - libc6-dev
+    - make
+
+go_version: "1.25.10"
+go_install_dir: /usr/local
+go_download_url: "https://go.dev/dl/go{{ go_version }}.linux-{{ go_arch }}.tar.gz"
+go_tarball: "/tmp/go{{ go_version }}.linux-{{ go_arch }}.tar.gz"
+
+
+
+docker_ce_version: "5:29.1.2-1~ubuntu.24.04~noble"
+containerd_version: "1.7.27-1"
+docker_buildx_version: "0.23.0-1~ubuntu.24.04~noble"
+docker_compose_version: "5.0.0-1~ubuntu.24.04~noble"
+docker_gpg_url: "https://download.docker.com/linux/ubuntu/gpg"
+docker_repo_url: "https://download.docker.com/linux/ubuntu"
+docker_legacy_packages:
+  - docker.io
+  - docker-doc
+  - docker-compose
+  - docker-compose-v2
+  - podman-docker
+  - containerd
+  - runc
+
+
+sandbox_repo_url: "https://github.com/margo/sandbox.git"
+sandbox_clone_dir: "{{ ansible_env.HOME }}/sandbox"
+
+mis_source_dir: "{{ sandbox_clone_dir }}/mis"
+mis_pki_gen_script: "{{ sandbox_clone_dir }}/scripts/lib/mis/pki_gen.sh"
+
+trust_bundle_max_retries: 10
+trust_bundle_retry_delay: 5
+trust_bundle_connect_timeout: 5
+trust_bundle_output_file: "{{ mis_certs_dir }}/trust-bundle.json"
+trust_bundle_ca_cert: "{{ mis_certs_dir }}/https-ca.crt"
+trust_bundle_discovery_url: "https://{{ mis_domain }}:{{ mis_port }}/.well-known/margo"
+
+symphony_repo_url: "https://github.com/margo/symphony.git"
+symphony_clone_dir: "{{ ansible_env.HOME }}/symphony"

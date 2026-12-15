@@ -1,0 +1,61 @@
+# tasks file for roles/install_go
+---
+- name: Map host architecture to Go architecture
+  ansible.builtin.set_fact:
+    go_arch: "{{ supported_architectures[ansible_facts['architecture']] }}"
+
+- name: Check installed Go version
+  ansible.builtin.command: "{{ go_install_dir }}/go/bin/go version"
+  register: go_installed
+  changed_when: false
+  failed_when: false
+
+- name: Set flag when the required Go version is already installed
+  ansible.builtin.set_fact:
+    go_version_matches: "{{ ('go' ~ go_version ~ ' ') in (go_installed.stdout | default('')) }}"
+
+- name: Remove existing Go installation when version differs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ go_install_dir }}/go"
+    - /usr/bin/go
+  when: not go_version_matches
+
+- name: Download Go tarball
+  ansible.builtin.get_url:
+    url: "{{ go_download_url }}"
+    dest: "{{ go_tarball }}"
+    mode: "0644"
+  when: not go_version_matches
+
+- name: Extract Go into install directory
+  ansible.builtin.unarchive:
+    src: "{{ go_tarball }}"
+    dest: "{{ go_install_dir }}"
+    remote_src: true
+  when: not go_version_matches
+
+- name: Remove Go tarball
+  ansible.builtin.file:
+    path: "{{ go_tarball }}"
+    state: absent
+  when: not go_version_matches
+
+- name: Link go and gofmt into /usr/local/bin (available under sudo)
+  ansible.builtin.file:
+    src: "{{ go_install_dir }}/go/bin/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+    force: true
+  loop:
+    - go
+    - gofmt
+
+- name: Add Go to PATH for login shells
+  ansible.builtin.copy:
+    dest: /etc/profile.d/go.sh
+    mode: "0644"
+    content: |
+      export PATH=$PATH:{{ go_install_dir }}/go/bin

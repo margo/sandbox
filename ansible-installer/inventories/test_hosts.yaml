@@ -1,0 +1,6 @@
+all:
+  hosts:
+    mis:
+      ansible_host: 0.0.0.0
+      ansible_connection: local
+      ansible_user: pshar138

@@ -1,0 +1,11 @@
+# tasks file for roles/clone_symphony
+---
+- name: Clone symphony repository into home directory
+  ansible.builtin.git:
+    repo: "{{ symphony_repo_url }}"
+    dest: "{{ symphony_clone_dir }}"
+    version: "{{ symphony_branch }}"
+    depth: 1
+    single_branch: true
+    update: true
+  become: false

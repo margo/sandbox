@@ -1,0 +1,37 @@
+---
+- name: Install MIS
+  hosts: mis
+  become: false
+  gather_facts: true
+
+  pre_tasks:
+    - name: Validate host prerequisites
+      ansible.builtin.import_role:
+        name: preflight
+      tags: always
+
+  roles:
+    - role: add_mis_domain
+      tags: [mis_prerequisites]
+      become: true
+    - role: basic_utilities
+      become: true
+      tags: [mis_prerequisites]
+    - role: install_go
+      become: true
+      tags: [mis_prerequisites]
+    - role: install_docker
+      become: true
+      tags: [mis_prerequisites]
+    - role: clone_sandbox
+      tags: [prepare_mis]
+    - role: prepare_mis
+      tags: [prepare_mis]
+    - role: generate_pki
+      tags: [prepare_mis]
+    - role: start_mis
+      tags: [mis_install]
+    - role: download_trust_bundle
+      tags: [mis_install, download_trust_bundle]
+    # Print MIS related information
+    # TODO: Place a interactive script to Generate SVID, Rotate TrustBundle, and other things with MIS.

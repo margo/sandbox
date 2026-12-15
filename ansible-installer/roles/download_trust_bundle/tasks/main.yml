@@ -1,0 +1,138 @@
+# tasks file for roles/download_trust_bundle
+---
+- name: Check that certs directory exists
+  ansible.builtin.stat:
+    path: "{{ mis_certs_dir }}"
+  register: certs_dir_stat
+
+- name: Fail if certs directory is missing
+  ansible.builtin.fail:
+    msg: "Certs directory not found at '{{ mis_certs_dir }}'. Run generate_pki and start_mis first."
+  when: not certs_dir_stat.stat.exists
+
+- name: Check whether https-ca.crt exists
+  ansible.builtin.stat:
+    path: "{{ trust_bundle_ca_cert }}"
+  register: ca_cert_stat
+
+- name: Warn that TLS verification will be skipped
+  ansible.builtin.debug:
+    msg: "[WARN] https-ca.crt not found at '{{ trust_bundle_ca_cert }}'. TLS verification is disabled."
+  when: not ca_cert_stat.stat.exists
+
+- name: Set TLS verification options
+  ansible.builtin.set_fact:
+    trust_bundle_validate_certs: "{{ ca_cert_stat.stat.exists }}"
+    trust_bundle_ca_path: "{{ trust_bundle_ca_cert if ca_cert_stat.stat.exists else omit }}"
+
+- name: Warn if trust-bundle.json already exists
+  ansible.builtin.debug:
+    msg: "[WARN] Existing trust-bundle.json found at '{{ trust_bundle_output_file }}'. It will be overwritten."
+  when: (trust_bundle_output_file is file) or (lookup('ansible.builtin.fileglob', trust_bundle_output_file) | length > 0)
+
+- name: Fetch MIS discovery document
+  ansible.builtin.uri:
+    url: "{{ trust_bundle_discovery_url }}"
+    method: GET
+    return_content: true
+    status_code: 200
+    validate_certs: "{{ trust_bundle_validate_certs }}"
+    ca_path: "{{ trust_bundle_ca_path | default(omit) }}"
+    timeout: "{{ trust_bundle_connect_timeout }}"
+    use_netrc: false
+  register: discovery_result
+  until: discovery_result.status == 200
+  retries: "{{ trust_bundle_max_retries - 1 }}"
+  delay: "{{ trust_bundle_retry_delay }}"
+  failed_when: false
+
+- name: Debug discovery result
+  ansible.builtin.debug:
+    var: discovery_result
+
+- name: Fail if discovery document could not be fetched
+  ansible.builtin.fail:
+    msg: "Failed to reach '{{ trust_bundle_discovery_url }}' after {{ trust_bundle_max_retries }} attempts (last HTTP status: {{ discovery_result.status | default('n/a') }})."
+  when: discovery_result.status | default(0) != 200
+
+- name: Parse trustBundleUri from discovery document
+  ansible.builtin.set_fact:
+    trust_bundle_uri: "{{ discovery_result.json.trustBundleUri | default('') }}"
+
+- name: Fail if trustBundleUri is missing
+  ansible.builtin.fail:
+    msg: "'trustBundleUri' not found in discovery response: {{ discovery_result.content }}"
+  when: trust_bundle_uri | length == 0
+
+- name: Show trust bundle URI
+  ansible.builtin.debug:
+    msg: "[INFO] Trust Bundle URI: {{ trust_bundle_uri }}"
+
+- name: Fetch trust bundle into a temporary file
+  ansible.builtin.uri:
+    url: "{{ trust_bundle_uri }}"
+    method: GET
+    dest: "{{ trust_bundle_output_file }}.tmp"
+    status_code: 200
+    validate_certs: "{{ trust_bundle_validate_certs }}"
+    ca_path: "{{ trust_bundle_ca_path | default(omit) }}"
+    timeout: "{{ trust_bundle_connect_timeout }}"
+    mode: "0644"
+    use_netrc: false
+  register: bundle_result
+  until: bundle_result.status is defined and bundle_result.status == 200
+  retries: "{{ trust_bundle_max_retries - 1 }}"
+  delay: "{{ trust_bundle_retry_delay }}"
+  failed_when: false
+
+- name: Fail if trust bundle could not be fetched
+  ansible.builtin.fail:
+    msg: "Failed to fetch trust bundle from '{{ trust_bundle_uri }}' after {{ trust_bundle_max_retries }} attempts (last HTTP status: {{ bundle_result.status | default('n/a') }})."
+  when: bundle_result.status | default(0) != 200
+
+- name: Read downloaded trust bundle
+  ansible.builtin.slurp:
+    src: "{{ trust_bundle_output_file }}.tmp"
+  register: bundle_raw
+
+- name: Validate trust bundle is a JWK Set
+  ansible.builtin.assert:
+    that:
+      - (bundle_raw.content | b64decode | from_json).keys is defined
+      - (bundle_raw.content | b64decode | from_json).keys is iterable
+      - (bundle_raw.content | b64decode | from_json).keys is not string
+    fail_msg: "Response from '{{ trust_bundle_uri }}' is not a valid JWK Set (missing 'keys' array)."
+  failed_when: false
+  register: bundle_validation
+
+- name: Remove temporary file and fail if validation failed
+  ansible.builtin.file:
+    path: "{{ trust_bundle_output_file }}.tmp"
+    state: absent
+  when: bundle_validation is failed
+
+- name: Abort when trust bundle is invalid
+  ansible.builtin.fail:
+    msg: "{{ bundle_validation.msg }}"
+  when: bundle_validation is failed
+
+- name: Move validated trust bundle into place
+  ansible.builtin.copy:
+    src: "{{ trust_bundle_output_file }}.tmp"
+    dest: "{{ trust_bundle_output_file }}"
+    remote_src: true
+    mode: "0644"
+
+- name: Remove temporary trust bundle file
+  ansible.builtin.file:
+    path: "{{ trust_bundle_output_file }}.tmp"
+    state: absent
+
+- name: Show deployment notice
+  ansible.builtin.debug:
+    msg:
+      - "[INFO] Trust bundle saved to: {{ trust_bundle_output_file }}"
+      - "DEPLOYMENT NOTICE: Provide these files to your WFM / WFM Client configuration:"
+      - "  - https-ca.crt: HTTPS CA certificate for MIS TLS trust"
+      - "  - https-ca-trust-pin.txt: CA trust pin for certificate pinning"
+      - "  - trust-bundle.json: SPIFFE trust bundle (JWK Set), used as a fallback trust source"

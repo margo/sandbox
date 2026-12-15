@@ -1,0 +1,9 @@
+# tasks file for roles/basic_utilities
+---
+- name: Install basic utilities for the detected OS
+  ansible.builtin.apt:
+    name: "{{ basic_utilities_packages[ansible_facts['distribution']] }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_facts['distribution'] in basic_utilities_packages

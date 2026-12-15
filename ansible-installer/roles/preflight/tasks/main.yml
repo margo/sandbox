@@ -1,0 +1,27 @@
+---
+- name: Verify supported operating system and version
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] in supported_operating_systems
+      - >-
+        ansible_facts['distribution_version'] in
+        supported_operating_systems.get(
+          ansible_facts['distribution'], []
+        )
+    fail_msg: >-
+      Unsupported operating system:
+      {{ ansible_facts['distribution'] }}
+      {{ ansible_facts['distribution_version'] }}.
+    success_msg: >-
+      Supported operating system detected:
+      {{ ansible_facts['distribution'] }}
+      {{ ansible_facts['distribution_version'] }}.
+
+- name: Verify supported architecture
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['architecture'] in supported_architectures
+    fail_msg: >-
+      Unsupported architecture: {{ ansible_facts['architecture'] }}.
+      Supported: {{ supported_architectures.keys() | join(', ') }}.
+    success_msg: "Supported architecture detected: {{ ansible_facts['architecture'] }}."

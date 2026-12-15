@@ -1,0 +1,14 @@
+all:
+  hosts:
+    mis:
+      ansible_host: 10.139.2.60
+      ansible_user: root
+    wfm:
+      ansible_host: 10.139.2.60
+      ansible_user: root
+    compose_client:
+      ansible_host: 10.139.2.230
+      ansible_user: root
+    helm_client:
+      ansible_host: 10.139.2.231
+      ansible_user: root

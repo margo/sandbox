@@ -1,0 +1,91 @@
+---
+- name: Map host architecture to Docker architecture
+  ansible.builtin.set_fact:
+    docker_arch: "{{ supported_architectures[ansible_facts['architecture']] }}"
+
+- name: Remove legacy Docker packages
+  ansible.builtin.apt:
+    name: "{{ docker_legacy_packages }}"
+    state: absent
+
+- name: Ensure apt keyrings directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Download Docker GPG key
+  ansible.builtin.get_url:
+    url: "{{ docker_gpg_url }}"
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Add Docker apt repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [arch={{ docker_arch }} signed-by=/etc/apt/keyrings/docker.asc]
+      {{ docker_repo_url }} {{ ansible_facts['distribution_release'] }} stable
+    filename: docker
+    state: present
+    update_cache: true
+
+- name: Install Docker Engine, Buildx, and Compose plugin
+  ansible.builtin.apt:
+    name:
+      - "docker-ce={{ docker_ce_version }}"
+      - "docker-ce-cli={{ docker_ce_version }}"
+      - "containerd.io={{ containerd_version }}"
+      - "docker-buildx-plugin={{ docker_buildx_version }}"
+      - "docker-compose-plugin={{ docker_compose_version }}"
+    state: present
+
+- name: Hold Docker packages at pinned versions
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop:
+    - docker-ce
+    - docker-ce-cli
+    - containerd.io
+    - docker-buildx-plugin
+    - docker-compose-plugin
+
+- name: Remove legacy standalone docker-compose binaries
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/local/bin/docker-compose
+    - /usr/bin/docker-compose
+
+- name: Enable and start Docker service
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Wait for Docker daemon to become ready
+  ansible.builtin.command: docker info
+  register: docker_info
+  changed_when: false
+  retries: 30
+  delay: 1
+  until: docker_info.rc == 0
+
+- name: Determine target users for the docker group
+  ansible.builtin.set_fact:
+    docker_target_users: >-
+      {{ docker_users if docker_users | length > 0
+         else [ansible_env.SUDO_USER | default(ansible_user_id)] }}
+
+- name: Add target users to the docker group
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+  loop: "{{ docker_target_users | reject('equalto', 'root') | list }}"
+  register: docker_group_result
+
+- name: Reset SSH connection
+  ansible.builtin.meta: reset_connection
+  when: docker_group_result is changed

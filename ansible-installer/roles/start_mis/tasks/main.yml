@@ -1,0 +1,22 @@
+# tasks file for roles/start_mis
+---
+- name: Start MIS using docker compose
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - "{{ mis_docker_compose_dest }}"
+      - up
+      - -d
+  args:
+    chdir: "{{ mis_deploy_dir }}"
+  environment:
+    mis_IMAGE_REF: "{{ mis_image_reference }}"
+    EXPOSED_MIS_PORT: "{{ mis_port | string }}"
+  register: start_mis_result
+  changed_when: "'Started' in start_mis_result.stderr or 'Created' in start_mis_result.stderr"
+
+- name: Show start_mis output
+  ansible.builtin.debug:
+    msg: "{{ (start_mis_result.stdout_lines + start_mis_result.stderr_lines) }}"

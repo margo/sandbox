@@ -1,0 +1,11 @@
+# tasks file for roles/clone_sandbox
+---
+- name: Clone sandbox repository into home directory
+  ansible.builtin.git:
+    repo: "{{ sandbox_repo_url }}"
+    dest: "{{ sandbox_clone_dir }}"
+    version: "{{ sandbox_branch }}"
+    depth: 1
+    single_branch: true
+    update: true
+  become: false

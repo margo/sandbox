@@ -1,0 +1,68 @@
+# tasks file for roles/prepare_mis
+# tasks file for roles/prepare_mis
+---
+- name: Create MIS deployment directory
+  ansible.builtin.file:
+    path: "{{ mis_deploy_dir }}"
+    state: directory
+    owner: "{{ ansible_user_id }}"
+    group: "{{ ansible_user_id }}"
+    mode: "0755"
+
+- name: Copy docker-compose.yaml to MIS deployment directory
+  ansible.builtin.copy:
+    src: "{{ mis_docker_compose_src }}"
+    dest: "{{ mis_deploy_dir }}/docker-compose.yaml"
+    remote_src: true
+    force: false
+    owner: "{{ ansible_user_id }}"
+    group: "{{ ansible_user_id }}"
+    mode: "0644"
+
+- name: Copy configuration.json to MIS deployment directory
+  ansible.builtin.copy:
+    src: "{{ mis_configuration_src }}"
+    dest: "{{ mis_deploy_dir }}/configuration.json"
+    remote_src: true
+    force: false
+    owner: "{{ ansible_user_id }}"
+    group: "{{ ansible_user_id }}"
+    mode: "0644"
+  
+- name: Detect host IP address when mis_ip_address is not set
+  ansible.builtin.command: hostname -I
+  register: hostname_ip_result
+  when: (mis_ip_address | default('') | trim | length) == 0
+  changed_when: false
+
+- name: Resolve MIS IP address for configuration
+  ansible.builtin.set_fact:
+    mis_ip_address_resolved: >-
+      {{ (mis_ip_address | default('') | trim)
+         if (mis_ip_address | default('') | trim | length) > 0
+         else (hostname_ip_result.stdout.split() | first) }}
+
+- name: Read MIS configuration.json
+  ansible.builtin.slurp:
+    src: "{{ mis_deploy_dir }}/configuration.json"
+  register: mis_configuration_raw
+
+- name: Parse MIS configuration.json
+  ansible.builtin.set_fact:
+    mis_configuration: "{{ mis_configuration_raw.content | b64decode | from_json }}"
+
+- name: Update MIS configuration.json values
+  ansible.builtin.copy:
+    dest: "{{ mis_deploy_dir }}/configuration.json"
+    content: >-
+      {{ mis_configuration | combine({
+           'trustDomain': trustdomain,
+           'trustBundleURI': serving_trustbundleuri,
+           'https': mis_configuration.https | combine({
+             'advertisedAddress': mis_ip_address_resolved ~ ':' ~ mis_port,
+             'addr': ':' ~ mis_port
+           })
+         }, recursive=True) | to_nice_json(indent=2) }}
+    owner: "{{ ansible_user_id }}"
+    group: "{{ ansible_user_id }}"
+    mode: "0644"

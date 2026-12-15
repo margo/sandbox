@@ -77,40 +77,40 @@ func NewDeviceSettings(
 
 func (da *DeviceClientSettings) ReportDeviceProfile(
 	ctx context.Context,
-	deviceProfile *types.DeviceProfile,
+	workloadTargetProfile *types.WorkloadTargetProfile,
 ) error {
-	if deviceProfile == nil {
-		return fmt.Errorf("device profile is nil, cannot report device profile")
+	if workloadTargetProfile == nil {
+		return fmt.Errorf("workloadTarget profile is nil, cannot report workloadTarget profile")
 	}
 
 	da.log.Infow(
-		"Starting device profile reporting",
-		"deviceClientId",
-		deviceProfile.WorkloadTargetId,
+		"starting workloadTarget profile reporting",
+		"workloadTargetId",
+		workloadTargetProfile.WorkloadTargetId,
 	)
 	err := da.apiClient.ReportDeviceProfile(
 		ctx,
-		deviceProfile.WorkloadTargetId,
-		deviceProfile.Profile,
+		workloadTargetProfile.WorkloadTargetId,
+		workloadTargetProfile.Profile,
 	)
 	if err != nil {
 		if pd, ok := sbi.AsProblemDetail(err); ok {
 			da.log.Errorw(
-				"WFM returned problem detail on device profile report",
-				"workloadTargetId", deviceProfile.WorkloadTargetId,
+				"WFM returned problem detail on workloadTarget profile report",
+				"workloadTargetId", workloadTargetProfile.WorkloadTargetId,
 				"type", pd.Type,
 				"status", pd.Status,
 				"detail", pd.Detail,
 				"retryable", pd.IsRetryable(),
 			)
-			return fmt.Errorf("WFM rejected device profile [%d] %s: %w", pd.Status, pd.Title, err)
+			return fmt.Errorf("WFM rejected workloadTarget profile [%d] %s: %w", pd.Status, pd.Title, err)
 		}
-		return fmt.Errorf("failed to report device profile: %w", err)
+		return fmt.Errorf("failed to report workloadTarget profile: %w", err)
 	}
 	da.log.Infow(
-		"Device profile reported successfully",
+		"workloadTarget profile reported successfully",
 		"workloadTargetId",
-		deviceProfile.WorkloadTargetId,
+		workloadTargetProfile.WorkloadTargetId,
 	)
 	return nil
 }

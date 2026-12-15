@@ -50,14 +50,14 @@ const (
 
 // Config struct
 type Config struct {
-	Logging       LoggingConfig                `yaml:"logging"       validate:"required"`
-	Database      DatabaseConfig               `yaml:"database"      validate:"required"`
-	MIAF          MIAFConfig                   `yaml:"miaf"          validate:"required"`
-	Wfm           WFMConfig                    `yaml:"wfm"           validate:"required"`
-	StateSeeking  StateSeekingConfig           `yaml:"stateSeeking"  validate:"required"`
-	Bundle        BundleConfig                 `yaml:"bundle"` // optional; defaults are used when omitted
-	DeviceProfile DeviceProfileDiscoveryConfig `yaml:"deviceProfile" validate:"required"`
-	Runtimes      []RuntimeInfo                `yaml:"runtimes"      validate:"required"`
+	Logging               LoggingConfig                        `yaml:"logging"       validate:"required"`
+	Database              DatabaseConfig                       `yaml:"database"      validate:"required"`
+	MIAF                  MIAFConfig                           `yaml:"miaf"          validate:"required"`
+	Wfm                   WFMConfig                            `yaml:"wfm"           validate:"required"`
+	StateSeeking          StateSeekingConfig                   `yaml:"stateSeeking"  validate:"required"`
+	Bundle                BundleConfig                         `yaml:"bundle"` // optional; defaults are used when omitted
+	WorkloadTargetProfile WorkloadTargetProfileDiscoveryConfig `yaml:"workloadTargetProfile" validate:"required"`
+	Runtimes              []RuntimeInfo                        `yaml:"runtimes"      validate:"required"`
 }
 
 type DatabaseConfig struct {
@@ -82,7 +82,7 @@ type WFMConfig struct {
 	SbiURL string `yaml:"sbiUrl" validate:"required"`
 }
 
-type DeviceProfileDiscoveryConfig struct {
+type WorkloadTargetProfileDiscoveryConfig struct {
 	ReadFromFile string `yaml:"readFromFile" validate:"required"`
 }
 
@@ -112,7 +112,7 @@ type RuntimeInfo struct {
 	Docker     *DockerConfig     `yaml:"docker,omitempty"`
 }
 
-type DeviceProfile struct {
+type WorkloadTargetProfile struct {
 	WorkloadTargetId string `json:"workloadTargetId"`
 	sbi.Profile
 }
@@ -131,15 +131,15 @@ func LoadConfig(configPath string) (*Config, error) {
 	return &config, validateConfig(&config)
 }
 
-func LoadDeviceProfile(deviceProfilePath string) (*DeviceProfile, error) {
-	data, err := os.ReadFile(filepath.Clean(deviceProfilePath))
+func LoadWorkloadTargetProfile(workloadTargetProfilePath string) (*WorkloadTargetProfile, error) {
+	data, err := os.ReadFile(filepath.Clean(workloadTargetProfilePath))
 	if err != nil {
-		return nil, fmt.Errorf("failed to read device profile file: %w", err)
+		return nil, fmt.Errorf("failed to read workloadTarget profile file: %w", err)
 	}
 
-	var dp DeviceProfile
+	var dp WorkloadTargetProfile
 	if err := json.Unmarshal(data, &dp); err != nil {
-		return nil, fmt.Errorf("failed to parse device profile: %w", err)
+		return nil, fmt.Errorf("failed to parse workloadTarget profile: %w", err)
 	}
 
 	return &dp, nil
@@ -172,8 +172,8 @@ func validateConfig(config *Config) error {
 		return fmt.Errorf("there are no runtimes defined in agent configuration")
 	}
 
-	if config.DeviceProfile.ReadFromFile == "" {
-		return fmt.Errorf("deviceProfile.readFromFile is required in configuration")
+	if config.WorkloadTargetProfile.ReadFromFile == "" {
+		return fmt.Errorf("workloadTargetProfile.readFromFile is required in configuration")
 	}
 
 	if config.MIAF.MIS.CacheInterval == 0 {

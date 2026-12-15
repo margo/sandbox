@@ -13,10 +13,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"regexp"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/margo/sandbox/poc/device/agent/database"
 	"github.com/margo/sandbox/poc/device/agent/operation"
@@ -36,20 +34,17 @@ import (
 // 3. State seeking/syncing with wfm
 // 4. Deployment status updates to the wfm
 type Agent struct {
-	log            *zap.SugaredLogger
-	auth           *DeviceClientSettings
-	deviceProfile  *types.DeviceProfile
-	config         types.Config
-	database       database.DatabaseIfc
-	syncer         StateSyncerIfc
-	deployer       DeploymentManagerIfc
-	monitor        DeploymentMonitorIfc
-	statusReporter StatusReporterIfc
-	tbCacher       TrustBundleCacherIfc
+	log                   *zap.SugaredLogger
+	auth                  *DeviceClientSettings
+	worklaodTargetProfile *types.WorkloadTargetProfile
+	config                types.Config
+	database              database.DatabaseIfc
+	syncer                StateSyncerIfc
+	deployer              DeploymentManagerIfc
+	monitor               DeploymentMonitorIfc
+	statusReporter        StatusReporterIfc
+	tbCacher              TrustBundleCacherIfc
 }
-
-// DeviceId pattern as defined in Margo Spec
-var validDeviceIdPattern = regexp.MustCompile(`^[A-Za-z0-9._~-]+(\/[A-Za-z0-9._~-]+)*$`)
 
 func NewAgent(configPath string) (*Agent, error) {
 	logger, _ := zap.NewDevelopment()
@@ -65,21 +60,21 @@ func NewAgent(configPath string) (*Agent, error) {
 	// Create database
 	db := database.NewDatabase(cfg.Database.DataDir, log)
 
-	deviceProfile, err := types.LoadDeviceProfile(cfg.DeviceProfile.ReadFromFile)
+	workloadTargetProfile, err := types.LoadWorkloadTargetProfile(cfg.WorkloadTargetProfile.ReadFromFile)
 	if err != nil {
 		log.Errorw(
-			"failed to load the device profile file, cannot proceed",
+			"failed to load workloadTarget profile file, cannot proceed",
 			"err",
 			err.Error(),
 		)
 		return nil, err
 	}
 
-	if !validDeviceIdPattern.MatchString(deviceProfile.WorkloadTargetId) {
+	if !validWorkloadTargetIDPattern.MatchString(workloadTargetProfile.WorkloadTargetId) {
 		return nil, fmt.Errorf(
-			"configured deviceId %s does not match the pattern %s defined in spec, please correct it to proceed",
-			deviceProfile.WorkloadTargetId,
-			validDeviceIdPattern.String(),
+			"configured workloadTargetId: %s does not match the pattern %s defined in spec, please correct it to proceed",
+			workloadTargetProfile.WorkloadTargetId,
+			validWorkloadTargetIDPattern.String(),
 		)
 	}
 
@@ -175,7 +170,7 @@ func NewAgent(configPath string) (*Agent, error) {
 		sbi.WithRequestEditorFn(PreflightLogger(100, log)),
 	)
 
-	wfmClient, err := wfm.NewSbiHTTPClient(wfmUrl, deviceProfile.WorkloadTargetId, clientOptions...)
+	wfmClient, err := wfm.NewSbiHTTPClient(wfmUrl, workloadTargetProfile.WorkloadTargetId, clientOptions...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create WFM client: %w", err)
 	}
@@ -188,12 +183,12 @@ func NewAgent(configPath string) (*Agent, error) {
 
 	log.Infow(
 		"Device details",
-		"workloadTargetId", deviceProfile.WorkloadTargetId,
+		"workloadTargetId", workloadTargetProfile.WorkloadTargetId,
 	)
 
 	// Create components
-	deployer := NewDeploymentManager(db, deviceProfile, helmClient, composeClient, log)
-	monitor := NewDeploymentMonitor(db, deviceProfile, helmClient, composeClient, log)
+	deployer := NewDeploymentManager(db, workloadTargetProfile, helmClient, composeClient, log)
+	monitor := NewDeploymentMonitor(db, workloadTargetProfile, helmClient, composeClient, log)
 	syncer := NewStateSyncer(
 		db,
 		wfmClient,
@@ -205,16 +200,16 @@ func NewAgent(configPath string) (*Agent, error) {
 	tbCacher := NewTrustBundleCacher(db, cfg.MIAF.MIS.CacheInterval, log)
 
 	return &Agent{
-		database:       db,
-		syncer:         syncer,
-		deployer:       deployer,
-		monitor:        monitor,
-		auth:           deviceSettings,
-		statusReporter: statusReporter,
-		log:            log,
-		config:         *cfg,
-		deviceProfile:  deviceProfile,
-		tbCacher:       tbCacher,
+		database:              db,
+		syncer:                syncer,
+		deployer:              deployer,
+		monitor:               monitor,
+		auth:                  deviceSettings,
+		statusReporter:        statusReporter,
+		log:                   log,
+		config:                *cfg,
+		worklaodTargetProfile: workloadTargetProfile,
+		tbCacher:              tbCacher,
 	}, nil
 }
 
@@ -273,22 +268,22 @@ func (a *Agent) Start() error {
 		}
 	}
 
-	// 2. Report device profiles until done successfully. Only then start rest of the flows
-	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		err := a.auth.ReportDeviceProfile(ctx, a.deviceProfile)
-		if err == nil {
-			// device profile reported successfully. Break from this loop.
-			break
+	a.log.Info("workload profile target reporting")
+	errChan := make(chan error)
+	profilewatcher := NewProfileWatcher(a.config.WorkloadTargetProfile.ReadFromFile, a.log, a.auth)
+
+	//Report workload target profiles until done successfully. Only then start rest of the flows
+	profilewatcher.ReportWorkloadTargetProfile(a.worklaodTargetProfile)
+
+	go profilewatcher.Start(errChan)
+	go func(log *zap.SugaredLogger, errChan chan error) {
+		err = <-errChan
+		if err != nil {
+			log.Errorf("failed to start profile watcher, err: %w", err)
 		}
-		a.log.Errorw(
-			"failed to report the device profile, will try again in 5 seconds",
-			"err",
-			err.Error(),
-		)
-		time.Sleep(5 * time.Second)
-	}
+	}(a.log, errChan)
+
+	defer profilewatcher.Stop()
 
 	// 3. Start all components
 	a.statusReporter.Start()
@@ -298,13 +293,14 @@ func (a *Agent) Start() error {
 
 	a.log.Infow(
 		"Workload Fleet Management Client started successfully",
-		"DeviceProfilesFile", a.config.DeviceProfile.ReadFromFile,
+		"WorkloadTargetProfilesFile", a.config.WorkloadTargetProfile.ReadFromFile,
 		"stateSeekingInterval", a.config.StateSeeking.Interval,
 		"bundleDeploymentThreshold", a.config.Bundle.DeploymentThreshold,
 		"bundleSizeThresholdMB", a.config.Bundle.SizeThresholdMB,
 		"trustBundleRefreshInterval", "", // Enter here --
 		"sbiUrl", a.config.Wfm.SbiURL,
 	)
+
 	return nil
 }
 

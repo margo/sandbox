@@ -303,7 +303,7 @@ func TestIsDeviceEligible_CapacityRequirements_CPU(t *testing.T) {
 			wantEligible: true,
 		},
 		{
-			name: "required architecture arm64, device has amd64 → not eligible",
+			name: "required architecture arm64, device has amd64 → eligible (architecture ignored in capacity check)",
 			device: withCPU(
 				buildDevice("dev-105", "Stark Industries", "MK-V", "SN-0105"),
 				4,
@@ -317,7 +317,7 @@ func TestIsDeviceEligible_CapacityRequirements_CPU(t *testing.T) {
 					},
 				},
 			}, nil),
-			wantEligible: false,
+			wantEligible: true,
 		},
 		{
 			name: "required architecture arm64, device has arm64 → eligible",
@@ -337,7 +337,7 @@ func TestIsDeviceEligible_CapacityRequirements_CPU(t *testing.T) {
 			wantEligible: true,
 		},
 		{
-			name: "multiple architectures required [amd64, arm64], device has only amd64 → not eligible",
+			name: "multiple architectures supported [amd64, arm64], device has amd64 → eligible (OR semantics)",
 			device: withCPU(
 				buildDevice("dev-107", "Stark Industries", "MK-VII", "SN-0107"),
 				4,
@@ -354,7 +354,7 @@ func TestIsDeviceEligible_CapacityRequirements_CPU(t *testing.T) {
 					},
 				},
 			}, nil),
-			wantEligible: false,
+			wantEligible: true,
 		},
 		{
 			name: "CapacityRequirements.Cpu is nil → eligible regardless of device CPU",
@@ -1388,10 +1388,7 @@ func TestIsDeviceEligible_MultipleEligibilityRules_WithCapacity(t *testing.T) {
 					),
 				},
 			),
-			// NOTE: capacity check uses reqAmd64 but device has arm64 → capacity fails first
-			// Adjust: capacity must pass for eligibility rules to be evaluated.
-			// Device has arm64, requirement is amd64 → NOT eligible (capacity fails).
-			wantEligible: false,
+			wantEligible: true,
 		},
 		{
 			// 5. Capacity passes. Multiple eligibility rules where one rule uses

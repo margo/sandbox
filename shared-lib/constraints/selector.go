@@ -64,7 +64,10 @@ func (ds *deviceSelector) IsDeviceEligible(
 		return true, "", nil
 	}
 
-	dc := capacity.New(*device)
+	dc, err := capacity.New(*device)
+	if err != nil {
+		return false, "", fmt.Errorf("failed to check device eligibility, err: %s", err.Error())
+	}
 	ok, reason, err := dc.CheckEligibility(checks.CapacityRequirements)
 	if err != nil {
 		// Handle error

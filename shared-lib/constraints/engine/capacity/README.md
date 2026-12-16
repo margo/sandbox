@@ -103,60 +103,13 @@ if !ok {
 
 ---
 
-### `HasEnoughCPUCores`
+### `CheckEligibilityWithAllocations`
 
 ```go
-HasEnoughCPUCores(arch *[]string, cores float32) bool
+CheckEligibilityWithAllocations(checks, allocated *clModels.CapacityRequirements) (bool, string, error)
 ```
 
-Checks whether the device has at least `cores` CPU cores. If `arch` is non-nil, only CPUs matching one of the specified architecture strings are considered. CPUs without a reported architecture are skipped when an architecture filter is active.
-
-**Example — any architecture:**
-
-```go
-ok := checker.HasEnoughCPUCores(nil, 4)
-```
-
-**Example — architecture-filtered:**
-
-```go
-archs := []string{"amd64", "arm64"}
-ok := checker.HasEnoughCPUCores(&archs, 2)
-```
-
----
-
-### `HasEnoughMemory`
-
-```go
-HasEnoughMemory(mem *string) (bool, error)
-```
-
-Checks whether the device's reported memory meets or exceeds the required amount. Values use binary unit suffixes (`Ki`, `Mi`, `Gi`). A `nil` or empty requirement always passes.
-
-**Example:**
-
-```go
-required := "2Gi"
-ok, err := checker.HasEnoughMemory(&required)
-```
-
----
-
-### `HasEnoughStorage`
-
-```go
-HasEnoughStorage(storage *string) (bool, error)
-```
-
-Checks whether the device's reported storage meets or exceeds the required amount. Values use binary unit suffixes (`Ki`, `Mi`, `Gi`, `Ti`, `Pi`, `Ei`). A `nil` or empty requirement always passes.
-
-**Example:**
-
-```go
-required := "100Gi"
-ok, err := checker.HasEnoughStorage(&required)
-```
+Validates a device against all capacity requirements while accounting for resources already claimed by active deployments (isolated CPU cores and exclusive L3 cache). Returns detailed failure reasons for CPU and cache mismatches.
 
 ---
 
@@ -164,7 +117,8 @@ ok, err := checker.HasEnoughStorage(&required)
 
 | Scenario | `reason` string |
 |----------|----------------|
-| CPU cores/arch not met | `"cpu requirement not fulfilled"` |
+| CPU cores not met | `"cpu requirement not fulfilled"` |
+| Cache not met | `"cache requirement not fulfilled"` |
 | Memory insufficient | `"mem requirement not fulfilled"` |
 | Storage insufficient | `"storage requirement not fulfilled"` |
 
@@ -175,9 +129,7 @@ ok, err := checker.HasEnoughStorage(&required)
 ```go
 // common.CapacityEligibilityCheckerIface
 type CapacityEligibilityCheckerIface interface {
-    HasEnoughCPUCores(arch *[]string, cores float32) bool
-    HasEnoughMemory(mem *string) (bool, error)
-    HasEnoughStorage(storage *string) (bool, error)
     CheckEligibility(checks *clModels.CapacityRequirements) (bool, string, error)
+    CheckEligibilityWithAllocations(checks, allocated *clModels.CapacityRequirements) (bool, string, error)
 }
 ```

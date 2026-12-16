@@ -1,14 +1,14 @@
 # Default owners for everything
-* @vireshnavalli @spulkit138 
+* @vireshnavalli @spulkit138 @rsinghp1
 
 # Infra and scripts directory (CI/CD)
-/scripts/ @nitparihar @sanjujunnuthula @rishabhrai9616
-/.github/ @nitparihar @sanjujunnuthula @rishabhrai9616
-/helmchart @nitparihar @sanjujunnuthula @rishabhrai9616
-/docker-compose @nitparihar @sanjujunnuthula @rishabhrai9616
+/scripts/ @nitparihar @sanjujunnuthula @rishabhrai9616 @rsinghp1 @vireshnavalli @spulkit138
+/.github/ @nitparihar @sanjujunnuthula @rishabhrai9616 @rsinghp1 @vireshnavalli @spulkit138
+/helmchart @nitparihar @sanjujunnuthula @rishabhrai9616 @rsinghp1 @vireshnavalli @spulkit138
+/docker-compose @nitparihar @sanjujunnuthula @rishabhrai9616 @rsinghp1 @vireshnavalli @spulkit138
 
 # All testing directories
-**/testing/ @nitparihar @sanjujunnuthula @rishabhrai9616
+**/testing/ @nitparihar @sanjujunnuthula @rishabhrai9616 @vireshnavalli @spulkit138 @rsinghp1
 
 # Root LICENSE file
 /LICENSE @ajcraig @phil-abb

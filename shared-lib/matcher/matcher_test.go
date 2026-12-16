@@ -62,23 +62,30 @@ func TestDeploymentKeyMatching(t *testing.T) {
 		assert.Contains(t, reason, `characteristic key "margo.org/deployment/compose" not found`)
 	})
 
-	t.Run("Keys in placementConstraints do not determine deployment technology", func(t *testing.T) {
-		customProfile := sbi.Profile{
-			Characteristics: []sbi.Characteristic{
-				{Key: "margo.org/deployment/compose", Properties: map[string]any{}},
-			},
-		}
-		exprs := []sbi.MatchExpression{
-			{
-				Key:      "margo.org/deployment/compose",
-				Operator: sbi.MatchExpressionOperatorExists,
-			},
-		}
-		ok, reason, err := m.IsTargetEligible(&customProfile, "xyz", toPlacementConstraints(exprs))
-		require.NoError(t, err)
-		assert.False(t, ok)
-		assert.Contains(t, reason, `characteristic key "xyz" not found`)
-	})
+	t.Run(
+		"Keys in placementConstraints do not determine deployment technology",
+		func(t *testing.T) {
+			customProfile := sbi.Profile{
+				Characteristics: []sbi.Characteristic{
+					{Key: "margo.org/deployment/compose", Properties: map[string]any{}},
+				},
+			}
+			exprs := []sbi.MatchExpression{
+				{
+					Key:      "margo.org/deployment/compose",
+					Operator: sbi.MatchExpressionOperatorExists,
+				},
+			}
+			ok, reason, err := m.IsTargetEligible(
+				&customProfile,
+				"xyz",
+				toPlacementConstraints(exprs),
+			)
+			require.NoError(t, err)
+			assert.False(t, ok)
+			assert.Contains(t, reason, `characteristic key "xyz" not found`)
+		},
+	)
 
 	t.Run("Empty deployment technology key fails", func(t *testing.T) {
 		ok, reason, err := m.IsTargetEligible(&p, "", nil)
@@ -768,7 +775,11 @@ func TestSelectEligibleTargets(t *testing.T) {
 		}
 		var eligible []matcher.TargetProfile
 		for _, target := range targets {
-			ok, _, err := m.IsTargetEligible(&target.Profile, "margo.org/deployment/compose", toPlacementConstraints(exprs))
+			ok, _, err := m.IsTargetEligible(
+				&target.Profile,
+				"margo.org/deployment/compose",
+				toPlacementConstraints(exprs),
+			)
 			require.NoError(t, err)
 			if ok {
 				eligible = append(eligible, target)

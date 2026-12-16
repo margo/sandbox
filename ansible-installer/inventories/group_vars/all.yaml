@@ -1,5 +1,5 @@
 sandbox_branch: "main"
-symphony_branch: main
+symphony_branch: "main"
 
 wfm_domain: symphony.machine
 harbor_domain: harbor.machine

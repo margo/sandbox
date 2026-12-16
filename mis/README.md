@@ -2,7 +2,7 @@
 
 `mis-cli` is a command-line tool for managing SPIFFE Verifiable Identity Documents (SVIDs) and running the MIS REST API server.
 
-MIS is an implementation of the Margo Identity and Authorization Framework (MIAF) MIS role. It issues X.509-SVIDs for a configured Trust Domain and publishes the Trust Domain discovery document and SPIFFE Trust Bundle over HTTPS. The normative HTTPS contract is the [Margo Trust Bundle API](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.3).
+MIS is an implementation of the Margo Identity and Authorization Framework (MIAF) MIS role. It issues X.509-SVIDs for a configured Trust Domain and publishes the Trust Domain discovery document and SPIFFE Trust Bundle over HTTPS. The normative HTTPS contract is the [Margo Trust Bundle API](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.4).
 
 ---
 
@@ -71,7 +71,7 @@ Issuance is intentionally separated from the normative retrieval API. MIAF defin
 
 ## Normative MIS API
 
-MIS implements the read-only HTTPS endpoints defined by the [Margo Trust Bundle API 1.0.0-rc.3](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.3):
+MIS implements the read-only HTTPS endpoints defined by the [Margo Trust Bundle API 1.0.0-rc.4](https://docs.margo.org/specification/identity/trust-bundle-api-1.0.0-rc.4):
 
 | Method | Path | Purpose |
 | --- | --- | --- |

@@ -1,0 +1,6 @@
+---
+# tasks file for roles/remove_sandbox_repo
+- name: Remove cloned sandbox directory 
+  ansible.builtin.file:
+    path: "{{ sandbox_clone_dir }}"
+    state: absent

@@ -1,5 +1,4 @@
 # tasks file for roles/prepare_mis
-# tasks file for roles/prepare_mis
 ---
 - name: Create MIS deployment directory
   ansible.builtin.file:

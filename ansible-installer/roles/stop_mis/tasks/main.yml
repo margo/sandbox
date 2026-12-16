@@ -1,0 +1,23 @@
+---
+# tasks file for roles/stop_mis
+
+- name: Stop MIS using docker compose
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - "{{ mis_docker_compose_dest }}"
+      - down
+  args:
+    chdir: "{{ mis_deploy_dir }}"
+  environment:
+    mis_IMAGE_REF: "{{ mis_image_reference }}"
+    EXPOSED_MIS_PORT: "{{ mis_port | string }}"
+  register: stop_mis_result
+  changed_when: "'Stopped' in stop_mis_result.stderr or 'Stopped' in stop_mis_result.stderr"
+
+- name: Show stop_mis output
+  ansible.builtin.debug:
+    msg: "{{ (stop_mis_result.stdout_lines + stop_mis_result.stderr_lines) }}"
+

@@ -1,0 +1,30 @@
+---
+- name: Uninstall MIS
+  hosts: mis
+  become: false
+  gather_facts: true
+
+  pre_tasks:
+    - name: Validate host prerequisites
+      ansible.builtin.import_role:
+        name: preflight
+      tags: always
+
+  roles:
+    - role: stop_mis
+      become: true
+      tags: [mis_uninstall]
+    - role: remove_mis_artifacts
+      tags: [mis_uninstall]
+    - role: remove_mis_domain
+      become: true
+      tags: [mis_uninstall]
+    - role: uninstall_docker
+      become: true
+      tags: [never, hard]
+    - role: uninstall_go
+      become: true
+      tags: [never, hard]
+    - role: uninstall_basic_utilities
+      become: true
+      tags: [never, hard]

@@ -1,0 +1,6 @@
+---
+# tasks file for roles/remove_symphony_repo
+- name: Remove cloned symphony directory 
+  ansible.builtin.file:
+    path: "{{ symphony_clone_dir }}"
+    state: absent

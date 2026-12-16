@@ -8,7 +8,7 @@ mis_ip_address: ""
 mis_registry: "ghcr.io"
 mis_registry_org: "margo"
 mis_image_name: "margo-identity-service"
-mis_image_tag: "feature-pr4"
+mis_image_tag: "latest"
 
 
 mis_image_reference: "{{ mis_registry }}/{{ mis_registry_org }}/{{ mis_image_name }}:{{ mis_image_tag }}"

@@ -5,7 +5,7 @@ set -e
 # Configuration
 TMP_SPEC="snapshot.spec.yaml"
 
-SPEC_URL="https://raw.githubusercontent.com/margo/specification/refs/heads/pre-draft/system-design/specification/identity/trust-bundle-api-1.0.0-rc.3.yaml"
+SPEC_URL="https://raw.githubusercontent.com/margo/specification/refs/heads/pre-draft/system-design/specification/identity/trust-bundle-api-1.0.0-rc.4.yaml"
 curl -sSL -o "$TMP_SPEC" \
   "$SPEC_URL"
 
@@ -53,7 +53,7 @@ check_prerequisites() {
 
 install_tools() {
     log_info "Installing oapi-codegen..."
-    go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
+    go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2
     export PATH="$PATH:$(go env GOPATH)/bin"
     log_success "oapi-codegen installed"
 }

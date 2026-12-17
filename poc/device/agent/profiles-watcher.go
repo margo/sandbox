@@ -18,6 +18,7 @@ var validWorkloadTargetIDPattern = regexp.MustCompile(`^[A-Za-z0-9._~-]+(\/[A-Za
 type ProfileWatcherIfc interface {
 	Start() error
 	Stop()
+	Report(profile *types.WorkloadTargetProfile) bool
 }
 
 type ProfileWatcher struct {
@@ -31,7 +32,7 @@ func NewProfileWatcher(
 	profilesFilePath string,
 	log *zap.SugaredLogger,
 	auth *DeviceClientSettings,
-) *ProfileWatcher {
+) ProfileWatcherIfc {
 	return &ProfileWatcher{
 		ProfilesFilePath: profilesFilePath,
 		log:              log,
@@ -39,40 +40,28 @@ func NewProfileWatcher(
 	}
 }
 
-func (pw *ProfileWatcher) Start(e chan error) {
+func (pw *ProfileWatcher) Start() error {
 	cancelFunc, changes, err := watcher.New(pw.ProfilesFilePath,
 		func(data []byte) (*types.WorkloadTargetProfile, error) {
 			var result types.WorkloadTargetProfile
 			err := json.Unmarshal(data, &result)
-			return &result, err
+			if err != nil {
+				return nil, fmt.Errorf("failed to unmarshal workload target profile: %w", err)
+			}
+			return &result, nil
 		}, 10)
 	if err != nil {
-		e <- err
-		return
+		return fmt.Errorf("failed to start profile watcher: %w", err)
 	}
 	pw.cancelFunc = cancelFunc
 
-	go func(log *zap.SugaredLogger) {
-		for v := range changes {
-			pw.log.Infow("workload profile updated", "profile", v)
-			// validate workload profile here
-			err = validateWorkloadProfile(v)
-			if err != nil {
-				pw.log.Errorw("failed to validate workload profile", "error", err)
-			}
-			log.Info("change detected in workload target profile characteristics")
+	go pw.syncLoop(changes)
 
-			pw.ReportWorkloadTargetProfile(v)
-
-			log.Info("workload target profile reported successfully")
-		}
-	}(pw.log)
-
+	return nil
 }
 
 func validateWorkloadProfile(profile *types.WorkloadTargetProfile) error {
 	// validate workload target id
-
 	if profile == nil {
 		return fmt.Errorf("workload profile is nil")
 	}
@@ -102,27 +91,56 @@ func validateWorkloadProfile(profile *types.WorkloadTargetProfile) error {
 	return nil
 }
 
-func (pcw *ProfileWatcher) Stop() {
-	if pcw.cancelFunc != nil {
-		pcw.cancelFunc()
+func (pw *ProfileWatcher) Stop() {
+	if pw.cancelFunc != nil {
+		pw.cancelFunc() // Closes the `changes` channel, cleanly stopping syncLoop
 	}
 }
 
-func (pw *ProfileWatcher) ReportWorkloadTargetProfile(workloadTargetProfile *types.WorkloadTargetProfile) {
+func (pw *ProfileWatcher) syncLoop(changes <-chan *types.WorkloadTargetProfile) {
+	var pending *types.WorkloadTargetProfile
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
 
 	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		err := pw.auth.ReportDeviceProfile(ctx, workloadTargetProfile)
-		if err == nil {
-			// device profile reported successfully. Break from this loop.
-			break
+		select {
+		case profile, ok := <-changes:
+			if !ok {
+				pw.log.Infow("Profile watcher stopped")
+				return
+			}
+			if err := validateWorkloadProfile(profile); err != nil {
+				pw.log.Errorw("Invalid workload target profile received; ignoring",
+					"error", err)
+				continue
+			}
+			pending = profile
+
+			if pw.Report(pending) {
+				pending = nil
+			}
+
+		case <-ticker.C:
+			// Only retry if there is a pending profile to report
+			pw.log.Infof("retrying reporting workload target profile characteristics")
+			if pending != nil && pw.Report(pending) {
+				pending = nil
+			}
 		}
-		pw.log.Errorw(
-			"failed to report the workload target profile, will try again in 5 seconds",
-			"err",
-			err.Error(),
-		)
-		time.Sleep(5 * time.Second)
 	}
+}
+
+func (pw *ProfileWatcher) Report(profile *types.WorkloadTargetProfile) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := pw.auth.ReportDeviceProfile(ctx, profile); err != nil {
+		pw.log.Errorw(
+			"failed to report the workload target profile",
+			"error", err,
+		)
+		return false
+	}
+	pw.log.Info("workload target profile reported successfully")
+	return true
 }

@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/margo/sandbox/poc/device/agent/database"
 	"github.com/margo/sandbox/poc/device/agent/operation"
@@ -44,6 +45,7 @@ type Agent struct {
 	monitor               DeploymentMonitorIfc
 	statusReporter        StatusReporterIfc
 	tbCacher              TrustBundleCacherIfc
+	profileWatcher        ProfileWatcherIfc
 }
 
 func NewAgent(configPath string) (*Agent, error) {
@@ -268,22 +270,27 @@ func (a *Agent) Start() error {
 		}
 	}
 
-	a.log.Info("workload profile target reporting")
-	errChan := make(chan error)
-	profilewatcher := NewProfileWatcher(a.config.WorkloadTargetProfile.ReadFromFile, a.log, a.auth)
-
+	a.profileWatcher = NewProfileWatcher(a.config.WorkloadTargetProfile.ReadFromFile, a.log, a.auth)
 	//Report workload target profiles until done successfully. Only then start rest of the flows
-	profilewatcher.ReportWorkloadTargetProfile(a.worklaodTargetProfile)
 
-	go profilewatcher.Start(errChan)
-	go func(log *zap.SugaredLogger, errChan chan error) {
-		err = <-errChan
-		if err != nil {
-			log.Errorf("failed to start profile watcher, err: %w", err)
+	for {
+		reported := a.profileWatcher.Report(a.worklaodTargetProfile)
+		if reported {
+			// device profile reported successfully. Break from this loop.
+			break
 		}
-	}(a.log, errChan)
+		a.log.Errorw(
+			"failed to report the device profile, will try again in 5 seconds",
+			"err",
+			err,
+		)
+		time.Sleep(5 * time.Second)
+	}
 
-	defer profilewatcher.Stop()
+	err = a.profileWatcher.Start()
+	if err != nil {
+		return fmt.Errorf("failed to start profile watcher: %w", err)
+	}
 
 	// 3. Start all components
 	a.statusReporter.Start()
@@ -345,6 +352,8 @@ func main() {
 	if err := agent.Start(); err != nil {
 		log.Fatal(err)
 	}
+
+	defer agent.profileWatcher.Stop()
 
 	// Wait for shutdown signal
 	sigChan := make(chan os.Signal, 1)

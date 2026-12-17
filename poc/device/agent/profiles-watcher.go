@@ -122,8 +122,8 @@ func (pw *ProfileWatcher) syncLoop(changes <-chan *types.WorkloadTargetProfile) 
 
 		case <-ticker.C:
 			// Only retry if there is a pending profile to report
-			pw.log.Infof("retrying reporting workload target profile characteristics")
 			if pending != nil && pw.Report(pending) {
+				pw.log.Infof("retrying reporting workload target profile characteristics")
 				pending = nil
 			}
 		}

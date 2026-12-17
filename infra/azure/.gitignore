@@ -1,0 +1,12 @@
+# Terraform working files and state (state contains the generated Windows password)
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfplan
+
+# Local variable files (use terraform.tfvars.example as a template)
+*.tfvars
+*.tfvars.json
+!terraform.tfvars.example

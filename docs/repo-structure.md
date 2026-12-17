@@ -14,6 +14,7 @@ sandbox/
 ├── docker-compose/ # Docker Compose files for the sandbox components
 ├── docs/           # Documentation related to the MARGO project
 ├── helmchart/      # Helm chart files for running the Workload Fleet Management Client
+├── infra/          # Terraform for the secure Azure development environment
 ├── mis/            # Margo Identity Service (MIS) implementation
 ├── non-standard/   # Sandbox enabling APIs/components not defined by MARGO
 ├── poc/            # Runnable implementations and code for the Code-first Sandbox

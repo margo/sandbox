@@ -1,28 +1,54 @@
-# tasks file for roles/uninstall_docker
 ---
-- name: Map host architecture to Docker architecture
-  ansible.builtin.set_fact:
-    docker_arch: "{{ supported_architectures[ansible_facts['architecture']] }}"
 - name: Get target users for the docker group
   ansible.builtin.set_fact:
     docker_target_users: >-
       {{ docker_users if docker_users | length > 0
          else [ansible_env.SUDO_USER | default(ansible_user_id)] }}
 
-- name: Stop and disable Docker service
+- name: Gather package facts
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Gather service facts
+  ansible.builtin.service_facts:
+
+- name: Stop and disable Docker services
   ansible.builtin.service:
-    name: docker
+    name: "{{ item }}"
     state: stopped
     enabled: false
-  failed_when: false
+  loop:
+    - docker.socket
+    - docker.service
+    - containerd.service
+  when: item in ansible_facts.services
+
+- name: Look up docker group
+  ansible.builtin.getent:
+    database: group
+    key: docker
+    fail_key: false
 
 - name: Remove target users from the docker group
-  ansible.builtin.user:
-    name: "{{ item }}"
-    groups: docker
-    remove: true
-    append: true
+  ansible.builtin.command: "gpasswd -d {{ item }} docker"
   loop: "{{ docker_target_users | reject('equalto', 'root') | list }}"
+  when:
+    - getent_group.docker is defined
+    - getent_group.docker is not none
+    - item in (getent_group.docker[2] | split(','))
+  changed_when: true
+
+- name: Unhold Docker packages
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: install
+  loop:
+    - docker-ce
+    - docker-ce-cli
+    - containerd.io
+    - docker-buildx-plugin
+    - docker-compose-plugin
+  when: item in ansible_facts.packages
 
 - name: Remove Docker packages
   ansible.builtin.apt:
@@ -37,14 +63,24 @@
     autoremove: true
 
 - name: Remove Docker apt repository
-  ansible.builtin.apt_repository:
-    repo: "deb [arch={{ docker_arch }} signed-by=/etc/apt/keyrings/docker.asc] {{ docker_repo_url }} {{ ansible_facts['distribution_release'] }} stable"
-    filename: docker
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/docker.list
     state: absent
+  register: docker_repo_removed
 
 - name: Remove Docker GPG key
   ansible.builtin.file:
     path: /etc/apt/keyrings/docker.asc
+    state: absent
+
+- name: Update apt cache after repository removal
+  ansible.builtin.apt:
+    update_cache: true
+  when: docker_repo_removed is changed
+
+- name: Remove docker group
+  ansible.builtin.group:
+    name: docker
     state: absent
 
 - name: Remove Docker data and configuration directories

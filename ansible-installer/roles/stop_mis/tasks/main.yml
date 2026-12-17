@@ -1,6 +1,15 @@
 ---
 # tasks file for roles/stop_mis
 
+- name: Check whether docker CLI is installed
+  ansible.builtin.command:
+    argv:
+      - docker
+      - --version
+  register: docker_cli_check
+  changed_when: false
+  failed_when: false
+
 - name: Check whether MIS container is running
   ansible.builtin.command:
     argv:
@@ -12,10 +21,15 @@
       - "{{ '{{' }}.Names{{ '}}' }}"
   register: mis_container_check
   changed_when: false
+  failed_when: false
+  when: docker_cli_check.rc == 0
 
 - name: Set MIS running flag
   ansible.builtin.set_fact:
-    mis_running: "{{ 'margo-identity-service' in (mis_container_check.stdout_lines | map('trim') | list) }}"
+    mis_running: >-
+      {{ docker_cli_check.rc == 0
+         and mis_container_check.rc | default(1) == 0
+         and 'margo-identity-service' in (mis_container_check.stdout_lines | default([]) | map('trim') | list) }}
 
 - name: Stop MIS using docker compose
   ansible.builtin.command:

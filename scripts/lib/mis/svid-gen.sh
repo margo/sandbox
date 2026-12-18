@@ -367,7 +367,7 @@ _run_interactive_installed() {
   copy_certs_to_host "$MODE_LABEL"
 
   log_section "Done [${MODE_LABEL} — Installed mode]"
-  log_info "X.509 SVID certificates are available at: $(pwd)/${HOST_OUTPUT_DIR}"
+  log_info "X.509 SVID certificates are available at: ${HOST_OUTPUT_DIR}"
 }
 
 # --- Interactive: Enrolled mode ---

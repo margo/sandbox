@@ -1,5 +1,5 @@
 # Start from official Golang image
-FROM golang:1.25.10
+FROM golang:1.26.12
 
 # Create working directory
 WORKDIR /app

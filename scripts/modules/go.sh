@@ -28,7 +28,7 @@ install_go() {
     sudo rm -rf /usr/local/go /usr/bin/go
     local ARCH
     ARCH="$(detect_arch "${GO_ARCH:-}")" || exit 1
-    wget "https://go.dev/dl/go1.25.10.linux-${ARCH}.tar.gz" -O go.tar.gz
+    wget "https://go.dev/dl/go1.26.12.linux-${ARCH}.tar.gz" -O go.tar.gz
     sudo tar -C /usr/local -xzf go.tar.gz
     rm go.tar.gz
     which go

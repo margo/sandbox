@@ -38,7 +38,7 @@ The MIAF-related entries in `config/config.yaml` require the following:
 - `config/identity/payload-cert.pem` is the SVID certificate.
 - `config/identity/payload-key.pem` is the private key for the SVID certificate. Protect this file appropriately.
 - `config/mis/https-ca.crt` is the CA certificate used to verify the MIS endpoint.
-- `config/profiles.json` contains the workload target profile characteristics array referenced by `deviceProfile.readFromFile`.
+- `config/profiles.json` contains the workload target profile characteristics array referenced by `workloadTargetProfile.readFromFile`.
 - `config/mis/trust-bundle.json` contains the static JWK set SPIFFE trust bundle, used as a fallback for Operator authentication when MIS trust-bundle discovery is unavailable.
 - `data/` is the persistent database directory and is mounted at `/var/lib/margo/device-agent/data`.
 

@@ -46,6 +46,11 @@ spec:
               mountPath: /config
               readOnly: true
 
+            # Workload target profile directory mounted from host for live updates.
+            - name: profile-volume
+              mountPath: /profile
+              readOnly: true
+
             # Persistent application data.
             - name: data-volume
               mountPath: /data
@@ -91,3 +96,9 @@ spec:
         - name: certs
           secret:
             secretName: {{ include "agentchart.certsecretname" . }}
+
+        # Workload target profile host directory.
+        - name: profile-volume
+          hostPath:
+            path: {{ required "profile.hostPath is required" .Values.profile.hostPath }}
+            type: DirectoryOrCreate

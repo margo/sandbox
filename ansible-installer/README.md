@@ -7,6 +7,7 @@ Ansible playbooks to install and uninstall Sandbox using ansible scripts.
 - Ansible installed on the control node
 - SSH access to target hosts (remote installs)
 - Run commands from the `ansible-installer` directory
+- `ansible-galaxy collection install -r requirements.yml`
 
 ## Inventories
 

@@ -29,8 +29,6 @@
       tags: [prepare_mis]
     - role: generate_pki
       tags: [prepare_mis]
-    - role: remove_sandbox_repo
-      tags: [prepare_mis]
     - role: start_mis
       tags: [mis_install]
     - role: download_trust_bundle

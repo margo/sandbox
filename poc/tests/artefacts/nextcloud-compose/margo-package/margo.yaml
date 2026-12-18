@@ -25,8 +25,8 @@ deploymentProfiles:
     components:
       - name: nextcloud-stack
         properties:
-          repository: {{NEXTCLOUD_COMPOSE_REPOSITORY}} # e.g., oci://<harbor-ip>:<harbor-port>/library/custom-otel-app
-          revision: {{NEXTCLOUD_COMPOSE_REVISION}}
+          repository: "{{NEXTCLOUD_COMPOSE_REPOSITORY}}" # e.g., oci://<harbor-ip>:<harbor-port>/library/nextcloud-compose
+          revision: "{{NEXTCLOUD_COMPOSE_REVISION}}"
           wait: true
           timeout: 5m0s
     placementConstraints:

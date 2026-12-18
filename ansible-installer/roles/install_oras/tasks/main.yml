@@ -1,0 +1,52 @@
+# tasks file for roles/install_oras
+---
+- name: Map host architecture to ORAS architecture
+  ansible.builtin.set_fact:
+    oras_arch: "{{ supported_architectures[ansible_facts['architecture']] }}"
+
+- name: Check installed ORAS version
+  ansible.builtin.command: "{{ oras_install_dir }}/oras version"
+  register: oras_installed
+  changed_when: false
+  failed_when: false
+
+- name: Set flag when the required ORAS version is already installed
+  ansible.builtin.set_fact:
+    oras_version_matches: "{{ (oras_installed.rc == 0) and (('Version:') in oras_installed.stdout) and (oras_installed.stdout | regex_search('Version:\\s*' ~ (oras_version | regex_escape) ~ '(\\s|$)', multiline=True) is not none) }}"
+
+- name: Install ORAS
+  when: not oras_version_matches
+  block:
+    - name: Download ORAS tarball
+      ansible.builtin.get_url:
+        url: "{{ oras_download_url }}"
+        dest: "{{ oras_tarball }}"
+        mode: "0644"
+
+    - name: Create temporary extract directory
+      ansible.builtin.file:
+        path: "{{ oras_extract_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Extract ORAS tarball
+      ansible.builtin.unarchive:
+        src: "{{ oras_tarball }}"
+        dest: "{{ oras_extract_dir }}"
+        remote_src: true
+
+    - name: Install ORAS binary
+      ansible.builtin.copy:
+        src: "{{ oras_extract_dir }}/oras"
+        dest: "{{ oras_install_dir }}/oras"
+        mode: "0755"
+        remote_src: true
+
+  always:
+    - name: Clean up ORAS temporary files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ oras_tarball }}"
+        - "{{ oras_extract_dir }}"

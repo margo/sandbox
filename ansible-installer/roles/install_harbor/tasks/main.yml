@@ -1,0 +1,217 @@
+---
+# tasks file for roles/install_harbor
+- name: Check Docker and compose plugin
+  ansible.builtin.command: docker compose version
+  changed_when: false
+
+- name: Install python3-cryptography (needed by community.crypto)
+  ansible.builtin.apt:
+    name: python3-cryptography
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ harbor_install_dir }}"
+    - "{{ harbor_cert_dir }}"
+    - "/etc/docker/certs.d/{{ harbor_domain }}:{{ harbor_port }}"
+
+# ---------- Certificate (create if missing, renew if < N days left) ----------
+- name: Stat existing certificate
+  ansible.builtin.stat:
+    path: "{{ harbor_cert_dir }}/harbor.crt"
+  register: harbor_crt_stat
+
+- name: Inspect existing certificate
+  community.crypto.x509_certificate_info:
+    path: "{{ harbor_cert_dir }}/harbor.crt"
+    valid_at:
+      renew: "+{{ harbor_cert_renew_before_days }}d"
+  register: harbor_crt_info
+  when: harbor_crt_stat.stat.exists
+
+- name: Decide if certificate must be (re)generated
+  ansible.builtin.set_fact:
+    harbor_cert_regen: >-
+      {{ not harbor_crt_stat.stat.exists
+         or not (harbor_crt_info.valid_at.renew | default(false)) }}
+
+- name: Private key
+  community.crypto.openssl_privatekey:
+    path: "{{ harbor_cert_dir }}/harbor.key"
+    size: 4096
+    mode: "0600"
+
+- name: CSR
+  community.crypto.openssl_csr_pipe:
+    privatekey_path: "{{ harbor_cert_dir }}/harbor.key"
+    country_name: IN
+    state_or_province_name: GGN
+    locality_name: Sector 48
+    organization_name: Margo
+    common_name: "{{ harbor_domain }}"
+    subject_alt_name:
+      - "DNS:{{ harbor_domain }}"
+      - "DNS:localhost"
+      - "IP:127.0.0.1"
+    basic_constraints: ["CA:TRUE"]
+    key_usage: [keyEncipherment, digitalSignature]
+    extended_key_usage: [serverAuth]
+  register: harbor_csr
+  when: harbor_cert_regen
+
+- name: Self-signed certificate
+  community.crypto.x509_certificate:
+    path: "{{ harbor_cert_dir }}/harbor.crt"
+    csr_content: "{{ harbor_csr.csr }}"
+    privatekey_path: "{{ harbor_cert_dir }}/harbor.key"
+    provider: selfsigned
+    selfsigned_not_after: "+{{ harbor_cert_validity_days }}d"
+    force: "{{ harbor_cert_regen }}"
+    mode: "0644"
+  when: harbor_cert_regen
+  register: harbor_cert
+
+# ---------- Config + prepare ----------
+- name: Ship prepare script
+  ansible.builtin.copy:
+    src: prepare
+    dest: "{{ harbor_install_dir }}/prepare"
+    mode: "0755"
+  register: harbor_prepare_script
+
+- name: Render harbor.yml
+  ansible.builtin.template:
+    src: harbor.yml.j2
+    dest: "{{ harbor_install_dir }}/harbor.yml"
+    mode: "0600"
+  register: harbor_config
+
+- name: Check for generated docker-compose.yml
+  ansible.builtin.stat:
+    path: "{{ harbor_install_dir }}/docker-compose.yml"
+  register: harbor_compose_stat
+
+- name: Run harbor prepare
+  ansible.builtin.command: ./prepare
+  args:
+    chdir: "{{ harbor_install_dir }}"
+  changed_when: true
+  when: >-
+    harbor_config.changed
+    or harbor_prepare_script.changed
+    or (harbor_cert is defined and harbor_cert.changed)
+    or not harbor_compose_stat.stat.exists
+
+# ---------- Compose post-processing (data-based, idempotent) ----------
+- name: Read generated docker-compose.yml
+  ansible.builtin.slurp:
+    src: "{{ harbor_install_dir }}/docker-compose.yml"
+  register: harbor_compose_raw
+
+- name: Parse docker-compose.yml
+  ansible.builtin.set_fact:
+    harbor_compose: "{{ harbor_compose_raw.content | b64decode | from_yaml }}"
+
+- name: Initialise service map
+  ansible.builtin.set_fact:
+    harbor_compose_services: "{{ harbor_compose.services }}"
+
+- name: Compute services with json-file logging and without port 80
+  ansible.builtin.set_fact:
+    harbor_compose_services_json: >-
+      {%- set ns = namespace(out={}) -%}
+      {%- for name, svc in harbor_compose.services.items() -%}
+        {%- set new = svc | combine({'logging': {'driver': 'json-file',
+              'options': {'max-size': '50m', 'max-file': '5'}}}) -%}
+        {%- if 'ports' in svc -%}
+          {%- set ports = svc.ports | reject('equalto', '80:8080') | list -%}
+          {%- if ports | length > 0 -%}
+            {%- set new = new | combine({'ports': ports}) -%}
+          {%- else -%}
+            {%- set new = new | dict2items | rejectattr('key', 'equalto', 'ports') | items2dict -%}
+          {%- endif -%}
+        {%- endif -%}
+        {%- set ns.out = ns.out | combine({name: new}) -%}
+      {%- endfor -%}
+      {{ ns.out | to_json }}
+
+- name: Parse updated services
+  ansible.builtin.set_fact:
+    harbor_compose_services: "{{ harbor_compose_services_json | from_json }}"
+
+- name: Compose the desired docker-compose.yml content
+  ansible.builtin.set_fact:
+    harbor_compose_desired: "{{ harbor_compose | combine({'services': harbor_compose_services}) | to_nice_yaml(indent=2) }}"
+
+- name: Write docker-compose.yml (copy reports changed only when content differs)
+  ansible.builtin.copy:
+    dest: "{{ harbor_install_dir }}/docker-compose.yml"
+    content: "{{ harbor_compose_desired }}"
+    mode: "0644"
+
+- name: Assert no service uses the syslog driver
+  ansible.builtin.assert:
+    that:
+      - "'syslog' not in (harbor_compose_services.values() | map(attribute='logging.driver', default='') | list)"
+    fail_msg: "docker-compose.yml still has a service using the syslog driver"
+
+- name: Assert HTTP port 80 is not published
+  ansible.builtin.assert:
+    that:
+      - "'80:8080' not in (harbor_compose_services.values() | map(attribute='ports', default=[]) | flatten)"
+    fail_msg: "docker-compose.yml still publishes 80:8080; check the http block in harbor.yml"
+
+# ---------- Start ----------
+- name: Start Harbor using docker compose
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - "{{ harbor_install_dir }}/docker-compose.yml"
+      - up
+      - -d
+  args:
+    chdir: "{{ harbor_install_dir }}"
+  register: harbor_start_result
+  changed_when: >-
+    'Started' in harbor_start_result.stderr
+    or 'Recreated' in harbor_start_result.stderr
+    or 'Created' in harbor_start_result.stderr
+
+- name: Show Harbor start output
+  ansible.builtin.debug:
+    msg: "{{ harbor_start_result.stdout_lines + harbor_start_result.stderr_lines }}"
+
+- name: Wait for registry API
+  ansible.builtin.uri:
+    url: "https://{{ harbor_domain }}:{{ harbor_port }}/v2/"
+    validate_certs: false
+    status_code: [200, 401]
+  register: harbor_health
+  until: harbor_health.status in [200, 401]
+  retries: 30
+  delay: 5
+
+# ---------- Trust ----------
+- name: Trust cert for system and Docker
+  ansible.builtin.copy:
+    src: "{{ harbor_cert_dir }}/harbor.crt"
+    dest: "{{ item }}"
+    remote_src: true
+    mode: "0644"
+  loop:
+    - /usr/local/share/ca-certificates/harbor.crt
+    - "/etc/docker/certs.d/{{ harbor_domain }}:{{ harbor_port }}/ca.crt"
+  register: harbor_trust
+
+- name: Update system CA store
+  ansible.builtin.command: update-ca-certificates
+  changed_when: true
+  when: harbor_trust.changed

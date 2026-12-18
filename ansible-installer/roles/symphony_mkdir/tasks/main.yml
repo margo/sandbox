@@ -1,0 +1,27 @@
+# tasks file for roles/symphony_mkdir
+
+- name: Create symphony certificates directory
+  ansible.builtin.file:
+    path: "{{ symphony_cert_dir }}"
+    state: directory
+    owner: "{{ ansible_user_id }}"
+    group: "{{ ansible_user_id }}"
+    mode: "0755"
+
+- name: Create symphony mis artifacts directory
+  ansible.builtin.file:
+    path: "{{ symphony_mis_dir }}"
+    state: directory
+    owner: "{{ ansible_user_id }}"
+    group: "{{ ansible_user_id }}"
+    mode: "0755"
+
+- name: Initialize authorized clients file with empty JSON array
+  ansible.builtin.copy:
+    content: "[]"
+    dest: "{{ symphony_authorized_clients_path }}"
+    owner: "{{ ansible_user_id }}"
+    group: "{{ ansible_user_id }}"
+    mode: "0644"
+    force: true
+

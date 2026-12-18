@@ -1,0 +1,22 @@
+{%- set ns = namespace(items=['margo.yaml:' ~ app_package_description_media_type]) -%}
+{%- for f in pkg_files | sort -%}
+  {%- set rel = f | relpath(pkg_dir) -%}
+  {%- set base = (f | basename) | lower -%}
+  {%- set ext = base.split('.')[-1] -%}
+  {%- set k = namespace(v='') -%}
+  {%- for key in oci_packages_catalog_kinds -%}
+    {%- if pkg_app[key] is defined and (pkg_app[key] | string | regex_replace('^[.]/', '')) == rel -%}
+      {%- set k.v = key -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- if not k.v -%}
+    {%- if base is search('(icon|logo)') -%}{%- set k.v = 'icon' -%}
+    {%- elif base is search('(readme|description)') -%}{%- set k.v = 'descriptionFile' -%}
+    {%- elif base is search('(release_notes|releasenotes|changelog|release-notes)') -%}{%- set k.v = 'releaseNotes' -%}
+    {%- elif base is search('(license|licence)') -%}{%- set k.v = 'licenseFile' -%}
+    {%- endif -%}
+  {%- endif -%}
+  {%- set mt = ('application/vnd.margo.app.' ~ k.v ~ '.v1+' ~ ext) if k.v else 'application/octet-stream' -%}
+  {%- set ns.items = ns.items + [rel ~ ':' ~ mt] -%}
+{%- endfor -%}
+{{ ns.items | to_json }}

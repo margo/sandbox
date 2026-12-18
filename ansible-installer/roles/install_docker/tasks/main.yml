@@ -89,3 +89,31 @@
 - name: Reset SSH connection
   ansible.builtin.meta: reset_connection
   when: docker_group_result is changed
+
+- name: Read existing Docker daemon.json
+  ansible.builtin.slurp:
+    src: /etc/docker/daemon.json
+  register: docker_daemon_raw
+  failed_when: false
+
+- name: Parse existing Docker daemon.json
+  ansible.builtin.set_fact:
+    docker_daemon_config: "{{ (docker_daemon_raw.content | b64decode | from_json) if docker_daemon_raw.content is defined else {} }}"
+
+- name: Enable live-restore and merge with existing daemon settings
+  ansible.builtin.set_fact:
+    docker_daemon_desired: "{{ docker_daemon_config | combine({'live-restore': true}) }}"
+
+- name: Write /etc/docker/daemon.json
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: "{{ docker_daemon_desired | to_nice_json(indent=2) }}\n"
+    mode: "0644"
+    validate: "dockerd --validate --config-file=%s"
+  register: docker_daemon_file
+
+- name: Reload Docker to apply live-restore without stopping containers
+  ansible.builtin.service:
+    name: docker
+    state: reloaded
+  when: docker_daemon_file.changed

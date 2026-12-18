@@ -1,0 +1,54 @@
+redis_version: "7.0.15"
+redis_container_name: "redis-wfm-db-container"
+
+symphony_mis_dir: "{{ symphony_clone_dir }}/api/mis"
+symphony_cert_dir: "{{ symphony_clone_dir }}/api/certificates"
+symphony_authorized_clients_path: "{{ symphony_clone_dir }}/api/mis/authorized-clients.json"
+
+harbor_port: 8443
+harbor_install_dir: "{{ ansible_env.HOME }}/harbor"
+harbor_data_volume: "{{ harbor_install_dir }}/data"
+harbor_cert_dir: "{{ harbor_data_volume }}/cert"
+harbor_cert_validity_days: 365
+harbor_cert_renew_before_days: 30
+harbor_admin_password: Harbor12345   # TODO: move to Vault
+harbor_db_password: root123          # TODO: move to Vault
+
+# OCI registry (Harbor) settings used when pushing packages
+oci_registry: "{{ harbor_domain }}:{{ harbor_port }}"
+oci_registry_user: admin
+oci_registry_pass: "{{ harbor_admin_password }}"
+oci_organization: library
+
+# Nextcloud compose archive package
+nextcloud_compose_dir: "{{ sandbox_clone_dir }}/poc/tests/artefacts/nextcloud-compose/code/compose"
+nextcloud_compose_repository: "{{ oci_organization }}/nextcloud-compose-archive"
+nextcloud_compose_revision: "1.0.0"
+nextcloud_compose_component_name: "nextcloud-stack"
+nextcloud_compose_description: "Nextcloud Compose Component"
+nextcloud_compose_author: "Margo Community (info@margo.org)"
+nextcloud_compose_artifact_type: "application/vnd.org.margo.component.compose+json"
+nextcloud_compose_layer_media_type: "application/vnd.org.margo.component.compose.tar+gzip"
+
+# Package artefacts (read in place from the sandbox clone)
+artefacts_dir: "{{ sandbox_clone_dir }}/poc/tests/artefacts"
+oci_package_tag: "latest"
+
+nextcloud_package_dir: "{{ artefacts_dir }}/nextcloud-compose/margo-package"
+nextcloud_package_repository: "{{ oci_organization }}/nextcloud-compose-app-package"
+nextcloud_compose_oci_url: "oci://{{ oci_registry }}/{{ nextcloud_compose_repository }}"
+
+custom_otel_dir: "{{ artefacts_dir }}/custom-otel-helm-app"
+custom_otel_app_dir: "{{ custom_otel_dir }}/code/app"
+custom_otel_helm_dir: "{{ custom_otel_dir }}/code/helm"
+custom_otel_package_dir: "{{ custom_otel_dir }}/margo-package"
+custom_otel_package_repository: "{{ oci_organization }}/custom-otel-helm-app-package"
+custom_otel_image_name: "custom-otel-app"
+custom_otel_image_tag: "latest"
+custom_otel_chart_name: "custom-otel-helm"
+
+app_package_artifact_type: "application/vnd.margo.app.v1+json"
+app_package_description_media_type: "application/vnd.margo.app.description.v1+yaml"
+
+# Set true to re-push everything even if it already exists in the registry
+oci_packages_force: false

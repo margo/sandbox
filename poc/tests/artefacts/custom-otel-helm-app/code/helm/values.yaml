@@ -1,8 +1,8 @@
 replicaCount: 1
 
 image:
-  repository: {{REPOSITORY}}
-  tag: {{TAG}}
+  repository: "{{REPOSITORY}}"
+  tag: "{{TAG}}"
   pullPolicy: Always  # Prevents Kubernetes from trying to pull from Docker Hub
 
 env:

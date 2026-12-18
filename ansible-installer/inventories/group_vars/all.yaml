@@ -4,6 +4,18 @@ symphony_branch: "main"
 wfm_domain: symphony.machine
 harbor_domain: harbor.machine
 
+trustdomain: margo.org
+
+mis_domain: "mis.{{ trustdomain }}"
+sandbox_repo_url: "https://github.com/margo/sandbox.git"
+sandbox_clone_dir: "{{ ansible_env.HOME }}/sandbox"
+
+symphony_repo_url: "https://github.com/margo/symphony.git"
+symphony_clone_dir: "{{ ansible_env.HOME }}/symphony"
+
+mis_source_dir: "{{ sandbox_clone_dir }}/mis"
+mis_pki_gen_script: "{{ sandbox_clone_dir }}/scripts/lib/mis/pki_gen.sh"
+
 
 supported_operating_systems:
   Ubuntu:
@@ -28,8 +40,6 @@ go_install_dir: /usr/local
 go_download_url: "https://go.dev/dl/go{{ go_version }}.linux-{{ go_arch }}.tar.gz"
 go_tarball: "/tmp/go{{ go_version }}.linux-{{ go_arch }}.tar.gz"
 
-
-
 docker_ce_version: "5:29.1.2-1~ubuntu.24.04~noble"
 containerd_version: "1.7.27-1"
 docker_buildx_version: "0.23.0-1~ubuntu.24.04~noble"
@@ -46,18 +56,21 @@ docker_legacy_packages:
   - runc
 
 
-sandbox_repo_url: "https://github.com/margo/sandbox.git"
-sandbox_clone_dir: "{{ ansible_env.HOME }}/sandbox"
+helm_version: "3.15.1"
+helm_install_dir: /usr/local/bin
+helm_tarball: "/tmp/helm-v{{ helm_version }}-linux-{{ helm_arch }}.tar.gz"
+helm_extract_dir: "/tmp/helm-v{{ helm_version }}-linux-{{ helm_arch }}"
+helm_download_url: "https://get.helm.sh/helm-v{{ helm_version }}-linux-{{ helm_arch }}.tar.gz"
 
-symphony_repo_url: "https://github.com/margo/symphony.git"
-symphony_clone_dir: "{{ ansible_env.HOME }}/symphony"
 
-mis_source_dir: "{{ sandbox_clone_dir }}/mis"
-mis_pki_gen_script: "{{ sandbox_clone_dir }}/scripts/lib/mis/pki_gen.sh"
+k3s_version: "v1.31.4+k3s1"
+k3s_install_script_url: "https://get.k3s.io"
+k3s_install_script: /tmp/k3s-install.sh
+k3s_kubeconfig_src: /etc/rancher/k3s/k3s.yaml
 
-trust_bundle_max_retries: 10
-trust_bundle_retry_delay: 5
-trust_bundle_connect_timeout: 5
-trust_bundle_output_file: "{{ mis_certs_dir }}/trust-bundle.json"
-trust_bundle_ca_cert: "{{ mis_certs_dir }}/https-ca.crt"
-trust_bundle_discovery_url: "https://{{ mis_domain }}:{{ mis_port }}/.well-known/margo"
+oras_version: "1.1.0"
+oras_install_dir: /usr/local/bin
+oras_download_url: "https://github.com/oras-project/oras/releases/download/v{{ oras_version }}/oras_{{ oras_version }}_linux_{{ oras_arch }}.tar.gz"
+oras_tarball: "/tmp/oras_{{ oras_version }}_linux_{{ oras_arch }}.tar.gz"
+oras_extract_dir: "/tmp/oras-{{ oras_version }}-{{ oras_arch }}"
+

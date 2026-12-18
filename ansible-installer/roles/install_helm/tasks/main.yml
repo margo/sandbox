@@ -1,0 +1,52 @@
+# tasks file for roles/install_helm
+---
+- name: Map host architecture to Helm architecture
+  ansible.builtin.set_fact:
+    helm_arch: "{{ supported_architectures[ansible_facts['architecture']] }}"
+
+- name: Check installed Helm version
+  ansible.builtin.command: "{{ helm_install_dir }}/helm version --short"
+  register: helm_installed
+  changed_when: false
+  failed_when: false
+
+- name: Set flag when the required Helm version is already installed
+  ansible.builtin.set_fact:
+    helm_version_matches: "{{ ('v' ~ helm_version) in (helm_installed.stdout | default('')) }}"
+
+- name: Install Helm when version differs or is missing
+  when: not helm_version_matches
+  block:
+    - name: Create temporary extraction directory
+      ansible.builtin.file:
+        path: "{{ helm_extract_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download Helm tarball
+      ansible.builtin.get_url:
+        url: "{{ helm_download_url }}"
+        dest: "{{ helm_tarball }}"
+        mode: "0644"
+
+    - name: Extract Helm tarball
+      ansible.builtin.unarchive:
+        src: "{{ helm_tarball }}"
+        dest: "{{ helm_extract_dir }}"
+        remote_src: true
+
+    - name: Install Helm binary
+      ansible.builtin.copy:
+        src: "{{ helm_extract_dir }}/linux-{{ helm_arch }}/helm"
+        dest: "{{ helm_install_dir }}/helm"
+        mode: "0755"
+        remote_src: true
+
+  always:
+    - name: Clean up Helm temporary files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ helm_tarball }}"
+        - "{{ helm_extract_dir }}"

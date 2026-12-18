@@ -1,0 +1,37 @@
+# tasks file for roles/upload_oci_artefacts
+---
+- name: Preflight checks
+  ansible.builtin.include_tasks: preflight.yaml
+
+- name: Registry logins
+  ansible.builtin.include_tasks: login.yaml
+
+- name: Nextcloud compose archive
+  ansible.builtin.include_tasks: nextcloud_compose_archive.yaml
+
+- name: Fill Nextcloud margo.yaml placeholders
+  ansible.builtin.replace:
+    path: "{{ nextcloud_package_dir }}/margo.yaml"
+    regexp: '\{\{NEXTCLOUD_COMPOSE_REPOSITORY\}\}'
+    replace: "{{ nextcloud_compose_oci_url }}"
+
+- name: Fill Nextcloud margo.yaml revision placeholder
+  ansible.builtin.replace:
+    path: "{{ nextcloud_package_dir }}/margo.yaml"
+    regexp: '\{\{NEXTCLOUD_COMPOSE_REVISION\}\}'
+    replace: "{{ nextcloud_compose_revision }}"
+
+- name: Push Nextcloud application package
+  ansible.builtin.include_tasks: app_package.yaml
+  vars:
+    oci_pkg_dir: "{{ nextcloud_package_dir }}"
+    oci_pkg_repo: "{{ nextcloud_package_repository }}"
+
+- name: Build and push custom OTel image and Helm chart
+  ansible.builtin.include_tasks: custom_otel_build.yaml
+
+- name: Push custom OTel application package
+  ansible.builtin.include_tasks: app_package.yaml
+  vars:
+    oci_pkg_dir: "{{ custom_otel_package_dir }}"
+    oci_pkg_repo: "{{ custom_otel_package_repository }}"

@@ -7,5 +7,5 @@
     version: "{{ symphony_branch }}"
     depth: 1
     single_branch: true
-    update: true
+    update: false
   become: false

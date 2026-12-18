@@ -1,0 +1,24 @@
+---
+- name: oras login
+  ansible.builtin.command: "oras login {{ oci_registry }} -u {{ oci_registry_user }} --password-stdin"
+  args:
+    stdin: "{{ oci_registry_pass }}"
+  no_log: true
+  changed_when: false
+  check_mode: false
+
+- name: docker login
+  ansible.builtin.command: "docker login {{ oci_registry }} -u {{ oci_registry_user }} --password-stdin"
+  args:
+    stdin: "{{ oci_registry_pass }}"
+  no_log: true
+  changed_when: false
+  check_mode: false
+
+- name: helm registry login
+  ansible.builtin.command: "helm registry login {{ oci_registry }} -u {{ oci_registry_user }} --password-stdin"
+  args:
+    stdin: "{{ oci_registry_pass }}"
+  no_log: true
+  changed_when: false
+  check_mode: false

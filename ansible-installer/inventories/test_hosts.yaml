@@ -13,5 +13,6 @@ all:
       ansible_connection: local
       ansible_user: pshar138
     helm_client:
-      ansible_host: 10.139.2.231
-      ansible_user: root
+      ansible_host: 0.0.0.0
+      ansible_connection: local
+      ansible_user: pshar138

@@ -6,4 +6,4 @@
     marker: "# {mark} ANSIBLE MANAGED WFM HOSTS"
     block: |
       {{ hostvars['wfm'].ansible_host }} {{ wfm_domain }}
-      {{ hostvars['wfm'].ansible_host }} {{ wfm_domain }}
+      {{ hostvars['wfm'].ansible_host }} {{ harbor_domain }}

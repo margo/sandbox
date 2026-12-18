@@ -1,0 +1,59 @@
+---
+- name: Check if compose archive already exists in registry
+  ansible.builtin.command: "oras manifest fetch {{ oci_registry }}/{{ nextcloud_compose_repository }}:{{ nextcloud_compose_revision }}"
+  register: _compose_exists
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Build and push compose archive
+  when:
+    - not ansible_check_mode
+    - _compose_exists.rc != 0 or (oci_packages_force | bool)
+  vars:
+    _archive: "{{ nextcloud_compose_component_name }}-{{ nextcloud_compose_revision }}-compose.tar.gz"
+  block:
+    - name: Create temp dir
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: oci_compose_
+      register: _compose_tmp
+
+    - name: Create reproducible tar.gz (single top-level dir named after component)
+      ansible.builtin.shell: >-
+        tar --sort=name --mtime='UTC 2020-01-01' --owner=0 --group=0 --numeric-owner
+        --exclude=.git
+        --transform 's,^\.,{{ nextcloud_compose_component_name }},'
+        -C {{ nextcloud_compose_dir | quote }} -cf - .
+        | gzip -n > {{ (_compose_tmp.path ~ '/' ~ _archive) | quote }}
+      args:
+        executable: /bin/bash
+
+    - name: Render annotations file
+      ansible.builtin.template:
+        src: compose-annotations.json.j2
+        dest: "{{ _compose_tmp.path }}/annotations.json"
+        mode: "0600"
+      vars:
+        _archive_name: "{{ _archive }}"
+
+    - name: Push compose archive
+      ansible.builtin.command:
+        argv:
+          - oras
+          - push
+          - --artifact-type
+          - "{{ nextcloud_compose_artifact_type }}"
+          - --annotation-file
+          - annotations.json
+          - "{{ oci_registry }}/{{ nextcloud_compose_repository }}:{{ nextcloud_compose_revision }}"
+          - "{{ _archive }}:{{ nextcloud_compose_layer_media_type }}"
+        chdir: "{{ _compose_tmp.path }}"
+      register: _compose_push
+      changed_when: _compose_exists.rc != 0 or _compose_exists.stdout is not search(_compose_push.stdout | regex_search('sha256:[0-9a-f]{64}') | default('none', true))
+  always:
+    - name: Remove temp dir
+      ansible.builtin.file:
+        path: "{{ _compose_tmp.path }}"
+        state: absent
+      when: _compose_tmp.path is defined

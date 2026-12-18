@@ -1,0 +1,27 @@
+---
+- name: Check required tools are installed
+  ansible.builtin.shell: "command -v {{ item }}"
+  loop: [oras, docker, helm, tar, gzip]
+  changed_when: false
+  check_mode: false
+
+- name: Stat required artefact paths
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ nextcloud_compose_dir }}/compose.yaml"
+    - "{{ nextcloud_package_dir }}/margo.yaml"
+    - "{{ custom_otel_app_dir }}"
+    - "{{ custom_otel_helm_dir }}/Chart.yaml"
+    - "{{ custom_otel_helm_dir }}/values.yaml"
+    - "{{ custom_otel_package_dir }}/margo.yaml"
+  register: _oci_paths
+
+- name: Assert required artefacts exist
+  ansible.builtin.assert:
+    that: item.stat.exists
+    fail_msg: "Missing artefact: {{ item.item }}"
+    quiet: true
+  loop: "{{ _oci_paths.results }}"
+  loop_control:
+    label: "{{ item.item }}"

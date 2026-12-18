@@ -1,0 +1,93 @@
+---
+- name: Set OTel facts
+  ansible.builtin.set_fact:
+    _otel_repo: "{{ oci_registry }}/{{ oci_organization }}/{{ custom_otel_image_name }}"
+    _otel_chart_repo: "{{ oci_registry }}/{{ oci_organization }}"
+
+# ---- Image ----
+- name: Check if image exists in registry
+  ansible.builtin.command: "oras manifest fetch {{ _otel_repo }}:{{ custom_otel_image_tag }}"
+  register: _otel_image_exists
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Build image
+  ansible.builtin.command:
+    cmd: "docker build -t {{ _otel_repo }}:{{ custom_otel_image_tag }} ."
+    chdir: "{{ custom_otel_app_dir }}"
+  when:
+    - not ansible_check_mode
+    - _otel_image_exists.rc != 0 or (oci_packages_force | bool)
+
+- name: Push image
+  ansible.builtin.command: "docker push {{ _otel_repo }}:{{ custom_otel_image_tag }}"
+  when:
+    - not ansible_check_mode
+    - _otel_image_exists.rc != 0 or (oci_packages_force | bool)
+
+# ---- values.yaml placeholders ----
+- name: Fill image repository in values.yaml
+  ansible.builtin.replace:
+    path: "{{ custom_otel_helm_dir }}/values.yaml"
+    regexp: '\{\{REPOSITORY\}\}'
+    replace: "{{ _otel_repo }}"
+
+- name: Fill image tag in values.yaml
+  ansible.builtin.replace:
+    path: "{{ custom_otel_helm_dir }}/values.yaml"
+    regexp: '\{\{TAG\}\}'
+    replace: "{{ custom_otel_image_tag }}"
+
+# ---- Helm chart ----
+- name: Read Chart.yaml
+  ansible.builtin.slurp:
+    src: "{{ custom_otel_helm_dir }}/Chart.yaml"
+  register: _otel_chart_file
+
+- name: Set chart version
+  ansible.builtin.set_fact:
+    _otel_chart_version: "{{ (_otel_chart_file.content | b64decode | from_yaml).version | string }}"
+
+- name: Check if chart version exists in registry
+  ansible.builtin.command: "oras manifest fetch {{ _otel_chart_repo }}/{{ custom_otel_chart_name }}:{{ _otel_chart_version }}"
+  register: _otel_chart_exists
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Package and push Helm chart
+  when:
+    - not ansible_check_mode
+    - _otel_chart_exists.rc != 0 or (oci_packages_force | bool)
+  block:
+    - name: Create temp dir
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: oci_helm_
+      register: _helm_tmp
+
+    - name: helm package
+      ansible.builtin.command: "helm package {{ custom_otel_helm_dir }} -d {{ _helm_tmp.path }}"
+
+    - name: helm push
+      ansible.builtin.command: "helm push {{ _helm_tmp.path }}/{{ custom_otel_chart_name }}-{{ _otel_chart_version }}.tgz oci://{{ _otel_chart_repo }}"
+  always:
+    - name: Remove temp dir
+      ansible.builtin.file:
+        path: "{{ _helm_tmp.path }}"
+        state: absent
+      when: _helm_tmp.path is defined
+
+# ---- OTel margo.yaml placeholders ----
+- name: Fill Helm repository in OTel margo.yaml
+  ansible.builtin.replace:
+    path: "{{ custom_otel_package_dir }}/margo.yaml"
+    regexp: '\{\{HELM_REPOSITORY\}\}'
+    replace: "oci://{{ _otel_chart_repo }}/{{ custom_otel_chart_name }}"
+
+- name: Fill Helm revision in OTel margo.yaml
+  ansible.builtin.replace:
+    path: "{{ custom_otel_package_dir }}/margo.yaml"
+    regexp: '\{\{HELM_REVISION\}\}'
+    replace: "{{ _otel_chart_version }}"

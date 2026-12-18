@@ -1,0 +1,10 @@
+- name: Uninstall Symphony (WFM)
+  hosts: wfm
+  become: false
+  gather_facts: true
+
+  pre_tasks:
+    - name: Validate host prerequisites
+      ansible.builtin.import_role:
+        name: preflight
+      tags: always

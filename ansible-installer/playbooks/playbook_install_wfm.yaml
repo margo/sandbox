@@ -1,0 +1,51 @@
+- name: Install Symphony (WFM)
+  hosts: wfm
+  become: false
+  gather_facts: true
+
+  pre_tasks:
+    - name: Validate host prerequisites
+      ansible.builtin.import_role:
+        name: preflight
+      tags: always
+
+  roles:
+    - role: add_mis_domain
+      become: true
+      tags: [wfm_prerequisites]
+    - role: add_wfm_domain
+      become: true
+      tags: [wfm_prerequisites]
+    - role: basic_utilities
+      become: true
+      tags: [wfm_prerequisites]
+    - role: install_go
+      become: true
+      tags: [wfm_prerequisites]
+    - role: install_docker
+      become: true
+      tags: [wfm_prerequisites]
+    - role: install_helm
+      become: true
+      tags: [wfm_prerequisites] 
+    - role: install_k3s
+      become: true
+      tags: [wfm_prerequisites] 
+    - role: install_oras
+      become: true
+      tags: [wfm_prerequisites] 
+    - role: install_harbor
+      become: true
+      tags: [wfm_prerequisites] 
+    - role: restart_docker
+      become: true
+      tags: [wfm_prerequisites] 
+    - role: clone_sandbox
+      tags: [prepare_wfm]
+    - role: clone_symphony
+      tags: [prepare_wfm]
+    - role: symphony_mkdir
+      tags: [prepare_wfm]
+    - role: upload_oci_artefacts
+      become: true
+      tags: [prepare_wfm, oci_packages]

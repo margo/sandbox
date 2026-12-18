@@ -62,7 +62,9 @@ func NewAgent(configPath string) (*Agent, error) {
 	// Create database
 	db := database.NewDatabase(cfg.Database.DataDir, log)
 
-	workloadTargetProfile, err := types.LoadWorkloadTargetProfile(cfg.WorkloadTargetProfile.ReadFromFile)
+	workloadTargetProfile, err := types.LoadWorkloadTargetProfile(
+		cfg.WorkloadTargetProfile.ReadFromFile,
+	)
 	if err != nil {
 		log.Errorw(
 			"failed to load workloadTarget profile file, cannot proceed",
@@ -172,7 +174,10 @@ func NewAgent(configPath string) (*Agent, error) {
 		sbi.WithRequestEditorFn(PreflightLogger(100, log)),
 	)
 
-	wfmClient, err := wfm.NewSbiHTTPClient(wfmUrl, workloadTargetProfile.WorkloadTargetId, clientOptions...)
+	wfmClient, err := wfm.NewSbiHTTPClient(
+		wfmUrl,
+		workloadTargetProfile.WorkloadTargetId,
+		clientOptions...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create WFM client: %w", err)
 	}

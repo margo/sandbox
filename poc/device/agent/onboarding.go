@@ -103,7 +103,12 @@ func (da *DeviceClientSettings) ReportDeviceProfile(
 				"detail", pd.Detail,
 				"retryable", pd.IsRetryable(),
 			)
-			return fmt.Errorf("WFM rejected workloadTarget profile [%d] %s: %w", pd.Status, pd.Title, err)
+			return fmt.Errorf(
+				"WFM rejected workloadTarget profile [%d] %s: %w",
+				pd.Status,
+				pd.Title,
+				err,
+			)
 		}
 		return fmt.Errorf("failed to report workloadTarget profile: %w", err)
 	}

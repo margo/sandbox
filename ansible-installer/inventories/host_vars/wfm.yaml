@@ -14,6 +14,12 @@ harbor_cert_renew_before_days: 30
 harbor_admin_password: Harbor12345   # TODO: move to Vault
 harbor_db_password: root123          # TODO: move to Vault
 
+# Also remove the images pulled for the Harbor stack
+harbor_remove_images: false
+
+# Also delete harbor_data_volume (registry images and Harbor database). Irreversible.
+harbor_purge_data: true
+
 # OCI registry (Harbor) settings used when pushing packages
 oci_registry: "{{ harbor_domain }}:{{ harbor_port }}"
 oci_registry_user: admin

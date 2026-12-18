@@ -1,0 +1,24 @@
+# tasks file for roles/uninstall_helm
+---
+- name: Map host architecture to Helm architecture
+  ansible.builtin.set_fact:
+    helm_arch: "{{ supported_architectures[ansible_facts['architecture']] }}"
+
+- name: Remove Helm binary
+  ansible.builtin.file:
+    path: "{{ helm_install_dir }}/helm"
+    state: absent
+  register: helm_binary_removed
+
+- name: Remove Helm temporary files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ helm_tarball }}"
+    - "{{ helm_extract_dir }}"
+
+- name: Report Helm removal status
+  ansible.builtin.debug:
+    msg: "Helm {{ helm_version }} removed from {{ helm_install_dir }}"
+  when: helm_binary_removed is changed

@@ -8,3 +8,14 @@
       ansible.builtin.import_role:
         name: preflight
       tags: always
+  
+  roles:
+    - role: uninstall_harbor
+      become: true
+    - role: uninstall_helm
+      become: true
+    - role: uninstall_oras
+      become: true
+    - role: uninstall_k3s
+      become: true
+    # TODO: This is incomplete

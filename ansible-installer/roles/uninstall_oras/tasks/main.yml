@@ -1,0 +1,34 @@
+# tasks file for roles/uninstall_oras
+---
+- name: Map host architecture to ORAS architecture
+  ansible.builtin.set_fact:
+    oras_arch: "{{ supported_architectures[ansible_facts['architecture']] }}"
+
+- name: Check whether ORAS binary exists
+  ansible.builtin.stat:
+    path: "{{ oras_install_dir }}/oras"
+  register: oras_binary_stat
+
+- name: Remove ORAS binary
+  ansible.builtin.file:
+    path: "{{ oras_install_dir }}/oras"
+    state: absent
+  when: oras_binary_stat.stat.exists
+
+- name: Remove ORAS temporary files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ oras_tarball }}"
+    - "{{ oras_extract_dir }}"
+
+- name: Verify ORAS binary is removed
+  ansible.builtin.stat:
+    path: "{{ oras_install_dir }}/oras"
+  register: oras_binary_after
+
+- name: Fail if ORAS binary still exists
+  ansible.builtin.fail:
+    msg: "ORAS binary still present at {{ oras_install_dir }}/oras"
+  when: oras_binary_after.stat.exists

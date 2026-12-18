@@ -20,7 +20,7 @@ Your browser --HTTPS 443--> Azure portal --> BASTION (AzureBastionSubnet 10.0.1.
                                                `-- SSH 22   --> Device VM  (snet-device)
 
 Windows VM --> WFM VM    : 32000 Grafana, 32500 Jaeger, 30900 Prometheus, 8443 Harbor
-Device VM  --> WFM VM    : 8082 Symphony, 8443 Harbor, MIS port, 30417 Jaeger, 30909 Prometheus, 32100 Loki
+Device VM  --> WFM VM    : 22 SSH/scp, 8082 Symphony NBI, 8084 Margo Management Interface, 8443 Harbor, MIS port, 30417 Jaeger, 30909 Prometheus, 32100 Loki
 WFM, Device VMs --> NAT gateway --> internet (outbound only)
 ```
 
@@ -30,7 +30,7 @@ Every subnet's security group ends with an explicit deny, because Azure's defaul
 
 | Subnet | Allowed in | Everything else |
 |---|---|---|
-| `snet-wfm` | SSH 22 from Bastion; 32000, 32500, 30900, 8443 from `snet-mgmt`; 8082, 8443, `mis_port` (default 9443), 30417, 30909, 32100 from `snet-device` (the device pushes traces, metrics and logs) | denied |
+| `snet-wfm` | SSH 22 from Bastion; 32000, 32500, 30900, 8443 from `snet-mgmt`; 22 (the setup guide copies files with scp), 8082, 8084, 8443, `mis_port` (default 9443), 30417, 30909, 32100 from `snet-device` | denied |
 | `snet-mgmt` | RDP 3389 from Bastion | denied; outbound internet also denied |
 | `snet-device` | SSH 22 from Bastion | denied |
 
@@ -81,7 +81,7 @@ All settings are in [variables.tf](./variables.tf). The most useful ones:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `location` | `westeurope` | Azure region |
+| `location` | `westus2` | Azure region |
 | `resource_group_name` | `rg-margo-sandbox` | Resource group name |
 | `ssh_public_key` | none, required | Key installed on the Linux VMs |
 | `mis_port` | `9443` | Must match `EXPOSED_MIS_PORT` in `scripts/mis.env` |

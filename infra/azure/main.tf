@@ -138,7 +138,8 @@ locals {
       ports       = [for p in [32000, 32500, 30900, 8443] : tostring(p)]
     },
     {
-      # Device pushes: Symphony 8082, Harbor 8443, MIS, Jaeger collector 30417,
+      # Device to WFM: SSH 22 (the setup guide copies certificates with scp/ssh),
+      # Symphony 8082 (NBI) and 8084 (Margo Management Interface), Harbor 8443, MIS, Jaeger collector 30417,
       # Prometheus remote-write 30909, Loki 32100
       name        = "AllowDevicePushToWfm"
       priority    = 120
@@ -147,7 +148,7 @@ locals {
       protocol    = "Tcp"
       source      = var.device_subnet_prefix
       destination = "*"
-      ports       = [for p in [8082, 8443, var.mis_port, 30417, 30909, 32100] : tostring(p)]
+      ports       = [for p in [22, 8082, 8084, 8443, var.mis_port, 30417, 30909, 32100] : tostring(p)]
     },
     local.deny_all_inbound,
   ]
@@ -208,7 +209,8 @@ resource "azurerm_network_security_group" "wfm" {
       access                     = security_rule.value.access
       protocol                   = security_rule.value.protocol
       source_port_range          = "*"
-      destination_port_ranges    = security_rule.value.ports
+      destination_port_range     = contains(security_rule.value.ports, "*") ? "*" : null
+      destination_port_ranges    = contains(security_rule.value.ports, "*") ? null : security_rule.value.ports
       source_address_prefix      = security_rule.value.source
       destination_address_prefix = security_rule.value.destination
     }
@@ -230,7 +232,8 @@ resource "azurerm_network_security_group" "mgmt" {
       access                     = security_rule.value.access
       protocol                   = security_rule.value.protocol
       source_port_range          = "*"
-      destination_port_ranges    = security_rule.value.ports
+      destination_port_range     = contains(security_rule.value.ports, "*") ? "*" : null
+      destination_port_ranges    = contains(security_rule.value.ports, "*") ? null : security_rule.value.ports
       source_address_prefix      = security_rule.value.source
       destination_address_prefix = security_rule.value.destination
     }
@@ -252,7 +255,8 @@ resource "azurerm_network_security_group" "device" {
       access                     = security_rule.value.access
       protocol                   = security_rule.value.protocol
       source_port_range          = "*"
-      destination_port_ranges    = security_rule.value.ports
+      destination_port_range     = contains(security_rule.value.ports, "*") ? "*" : null
+      destination_port_ranges    = contains(security_rule.value.ports, "*") ? null : security_rule.value.ports
       source_address_prefix      = security_rule.value.source
       destination_address_prefix = security_rule.value.destination
     }

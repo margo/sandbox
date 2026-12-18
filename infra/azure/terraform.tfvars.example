@@ -4,7 +4,7 @@
 ssh_public_key = "ssh-ed25519 AAAA... you@example.com"
 
 # Optional overrides (defaults shown in variables.tf)
-# location            = "westeurope"
+# location            = "westus2"
 # resource_group_name = "rg-margo-sandbox"
 # name_prefix         = "margo-sbx"
 # mis_port            = 9443

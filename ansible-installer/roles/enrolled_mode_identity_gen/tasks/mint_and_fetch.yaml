@@ -1,0 +1,96 @@
+---
+- name: Check CSR exists on control node for {{ identity_name }}
+  ansible.builtin.stat:
+    path: "{{ csr_path }}"
+  delegate_to: localhost
+  become: false
+  register: csr_stat
+
+- name: Ensure CSR file is present for {{ identity_name }}
+  ansible.builtin.assert:
+    that:
+      - csr_stat.stat.exists
+      - csr_stat.stat.isreg
+    fail_msg: >-
+      CSR not found or not a regular file at '{{ csr_path }}' for {{ identity_name }}.
+      Run the CSR generation playbook first.
+
+- name: Create CSR staging directory on mis for {{ identity_name }}
+  ansible.builtin.file:
+    path: "{{ csr_remote_dir }}/{{ identity_name }}"
+    state: directory
+    mode: "0700"
+
+- name: Copy CSR to mis for {{ identity_name }}
+  ansible.builtin.copy:
+    src: "{{ csr_path }}"
+    dest: "{{ csr_remote_dir }}/{{ identity_name }}/{{ csr_path | basename }}"
+    mode: "0600"
+  register: csr_remote
+
+- name: Run svid-gen.sh in automated enrolled mode for {{ identity_name }}
+  ansible.builtin.command:
+    argv:
+      - bash
+      - "{{ svid_gen_script }}"
+      - --automated
+      - --principal
+      - "{{ principal }}"
+      - --spiffe-id
+      - "{{ spiffe_id }}"
+      - --csr-path
+      - "{{ csr_remote.dest }}"
+      - --ttl
+      - "{{ ttl }}"
+  environment:
+    MIS_TRUSTDOMAIN: "{{ trustdomain }}"
+    SVID_OUTPUT_ROOT: "{{ svid_host_root }}/{{ identity_name }}"
+  register: svid_mint
+  changed_when: true
+
+- name: Show svid-gen.sh output for {{ identity_name }}
+  ansible.builtin.debug:
+    msg: "{{ svid_mint.stdout_lines + svid_mint.stderr_lines }}"
+
+- name: Find generated files on mis for {{ identity_name }}
+  ansible.builtin.find:
+    paths: "{{ svid_host_root }}/{{ identity_name }}/{{ output_subdir }}"
+    file_type: file
+  register: svid_files
+
+- name: Fail if no files were generated for {{ identity_name }}
+  ansible.builtin.assert:
+    that: svid_files.matched > 0
+    fail_msg: "svid-gen.sh produced no files for {{ identity_name }}"
+
+- name: Create local directory on control node for {{ identity_name }}
+  ansible.builtin.file:
+    path: "{{ svid_local_dir }}/{{ identity_name }}"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+  become: false
+
+- name: Fetch SVID files to control node for {{ identity_name }}
+  ansible.builtin.fetch:
+    src: "{{ item.path }}"
+    dest: "{{ svid_local_dir }}/{{ identity_name }}/{{ item.path | basename }}"
+    flat: true
+  loop: "{{ svid_files.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+
+- name: Restrict permissions on fetched files
+  ansible.builtin.file:
+    path: "{{ svid_local_dir }}/{{ identity_name }}/{{ item.path | basename }}"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  loop: "{{ svid_files.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+
+- name: Remove staged CSR from mis for {{ identity_name }}
+  ansible.builtin.file:
+    path: "{{ csr_remote.dest }}"
+    state: absent

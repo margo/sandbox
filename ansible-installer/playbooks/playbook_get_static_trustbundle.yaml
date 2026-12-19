@@ -1,0 +1,19 @@
+# ansible-installer/playbooks/generate_svids.yaml
+- name: Get Static Trustbundle from MIS
+  hosts: mis
+  become: false
+  gather_facts: true
+  roles:
+    - role: download_trust_bundle
+  tasks:
+    - name: Ensure local trust bundle directory exists
+      ansible.builtin.file:
+        path: "{{ trustbundle_local_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+    - name: Copy static trust bundle from mis
+      ansible.builtin.fetch:
+        src: "{{ trust_bundle_output_file }}"
+        dest: "{{ trustbundle_local_dir }}/"
+        flat: true

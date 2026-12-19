@@ -1,0 +1,32 @@
+---
+- name: Generate CSR for WFM
+  hosts: wfm
+  gather_facts: true
+  tags: [wfm]
+  roles:
+    - role: enrolled_mode_csr_gen
+      vars:
+        csr_remote_dir: "{{ symphony_cert_dir }}"
+        csr_local_dest_dir: "{{ playbook_dir }}/../output/csr/wfm"
+
+- name: Generate CSR for compose-client
+  hosts: compose_client
+  gather_facts: true
+  tags: [compose-client]
+  roles:
+    - role: enrolled_mode_csr_gen
+      vars:
+      # TODO: Provide $HOME/sandbox/docker-compose/config/identity from compose-client.yaml hosts_var
+        csr_remote_dir: "{{ ansible_env.HOME }}/csr/compose-client"
+        csr_local_dest_dir: "{{ playbook_dir }}/../output/csr/compose-client"
+
+- name: Generate CSR for helm-client
+  hosts: helm_client
+  gather_facts: true
+  tags: [helm-client]
+  roles:
+    - role: enrolled_mode_csr_gen
+      vars:
+      # TODO: Provide $HOME/sandbox/helmchart/config/helm-identity from helm-client.yaml hosts_var
+        csr_remote_dir: "{{ ansible_env.HOME }}/csr/helm-client"
+        csr_local_dest_dir: "{{ playbook_dir }}/../output/csr/helm-client"

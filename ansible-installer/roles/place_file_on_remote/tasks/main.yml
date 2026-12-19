@@ -1,0 +1,34 @@
+# tasks file for roles/place_files_on_remote
+---
+- name: Validate required variables
+  ansible.builtin.assert:
+    that:
+      - src_file | length > 0
+      - dest_file | length > 0
+    fail_msg: "Both src_file and dest_file must be defined."
+
+- name: Check that source file exists on current node
+  ansible.builtin.stat:
+    path: "{{ src_file }}"
+  delegate_to: localhost
+  become: false
+  register: src_stat
+
+- name: Fail if source file does not exist
+  ansible.builtin.fail:
+    msg: "Source file {{ src_file }} does not exist on the current node."
+  when: not src_stat.stat.exists
+
+- name: Ensure destination directory exists on remote node
+  ansible.builtin.file:
+    path: "{{ dest_file | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Copy file from current node to remote destination
+  ansible.builtin.copy:
+    src: "{{ src_file }}"
+    dest: "{{ dest_file }}"
+    owner: "{{ ansible_user_id }}"
+    group: "{{ ansible_user_id }}"
+    mode: "0644"

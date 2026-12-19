@@ -1,0 +1,5 @@
+# vars file for roles/validate_identity_vars
+---
+valid_mis_types:
+  - sandbox
+  - other

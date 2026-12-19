@@ -9,6 +9,10 @@
       ansible.builtin.import_role:
         name: preflight
       tags: always
+    - name: Validate trust domain
+      ansible.builtin.import.role:
+        name: validate_trustdomain
+      tags: always
 
   roles:
     - role: add_mis_domain

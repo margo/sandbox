@@ -1,8 +1,3 @@
-serving_trustbundleuri: ".well-known/spiffe/bundle.json"
-mis_port: 9443
-# Leave empty to auto-detect the first address from `hostname -I`.
-# Set to a valid IPv4 address to override.
-mis_ip_address: ""
 
 mis_registry: "ghcr.io"
 mis_registry_org: "margo"
@@ -11,8 +6,6 @@ mis_image_tag: "latest"
 
 
 mis_image_reference: "{{ mis_registry }}/{{ mis_registry_org }}/{{ mis_image_name }}:{{ mis_image_tag }}"
-mis_deploy_dir: "{{ ansible_env.HOME }}/mis-deployment"
-mis_certs_dir: "{{ mis_deploy_dir }}/certs"
 mis_docker_compose_dest: "{{ mis_deploy_dir }}/docker-compose.yaml"
 
 mis_docker_compose_src: "{{ mis_source_dir }}/docker-compose.yaml"
@@ -21,6 +14,3 @@ mis_configuration_src: "{{ mis_source_dir }}/pkg/conf/configuration.json"
 trust_bundle_max_retries: 10
 trust_bundle_retry_delay: 5
 trust_bundle_connect_timeout: 5
-trust_bundle_output_file: "{{ mis_certs_dir }}/trust-bundle.json"
-trust_bundle_ca_cert: "{{ mis_certs_dir }}/https-ca.crt"
-trust_bundle_discovery_url: "https://{{ mis_domain }}:{{ mis_port }}/.well-known/margo"

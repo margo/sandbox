@@ -1,0 +1,7 @@
+# defaults file for roles/validate_other_svid_creds
+---
+# Maps identity_type to its key under the `identity` dict in group_vars/all.yaml
+identity_type_key_map:
+  wfm: wfm
+  compose-client: compose_client
+  helm-client: helm_client

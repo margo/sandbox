@@ -1,0 +1,162 @@
+# tasks file for roles/validate_other_mis_conf
+---
+# ---------- discovery_url (optional) ----------
+- name: Validate discovery_url format
+  ansible.builtin.assert:
+    that:
+      - omc_discovery_url is match(omc_discovery_url_regex)
+    fail_msg: >-
+      identity.other_mis_conf.discovery_url '{{ omc_discovery_url }}' is invalid.
+      Expected a full URL such as https://mis.margo.org/.well-known/margo (domain or IPv4).
+    quiet: true
+  when: omc_discovery_url | length > 0
+
+# ---------- trust_bundle.uri (optional) ----------
+- name: Validate trust_bundle.uri format
+  ansible.builtin.assert:
+    that:
+      - omc_bundle_uri is match(omc_bundle_uri_regex)
+    fail_msg: >-
+      identity.other_mis_conf.trust_bundle.uri '{{ omc_bundle_uri }}' is invalid.
+      Expected a full URL such as https://mis.margo.org:9443/.well-known/spiffe/bundle.json (domain or IPv4).
+    quiet: true
+  when: omc_bundle_uri | length > 0
+
+# ---------- Classify hosts ----------
+- name: Extract hosts from URL fields
+  ansible.builtin.set_fact:
+    omc_discovery_host: "{{ omc_discovery_url | urlsplit('hostname') if omc_discovery_url | length > 0 else '' }}"
+    omc_bundle_host: "{{ omc_bundle_uri | urlsplit('hostname') if omc_bundle_uri | length > 0 else '' }}"
+
+- name: Classify hosts as IP address or domain name
+  ansible.builtin.set_fact:
+    omc_discovery_is_ip: "{{ omc_discovery_host | length > 0 and omc_discovery_host is match(omc_ipv4_regex) }}"
+    omc_discovery_is_domain: "{{ omc_discovery_host | length > 0 and not (omc_discovery_host is match(omc_ipv4_regex)) }}"
+    omc_bundle_is_ip: "{{ omc_bundle_host | length > 0 and omc_bundle_host is match(omc_ipv4_regex) }}"
+    omc_bundle_is_domain: "{{ omc_bundle_host | length > 0 and not (omc_bundle_host is match(omc_ipv4_regex)) }}"
+
+- name: Derive combined requirements
+  ansible.builtin.set_fact:
+    omc_any_ip: "{{ omc_discovery_is_ip or omc_bundle_is_ip }}"
+    omc_any_domain: "{{ omc_discovery_is_domain or omc_bundle_is_domain }}"
+
+# ---------- trust_pins (required when any URL uses an IP) ----------
+- name: Require at least one trust_pins entry when a URL uses an IP address
+  ansible.builtin.assert:
+    that:
+      - omc_trust_pins is sequence
+      - omc_trust_pins is not string
+      - omc_trust_pins | length > 0
+    fail_msg: "trust_pins must contain at least one entry when discovery_url or trust_bundle.uri uses an IP address."
+    quiet: true
+  when: omc_any_ip
+
+- name: Validate trust_pins entries when present
+  ansible.builtin.assert:
+    that:
+      - omc_trust_pins is sequence
+      - omc_trust_pins is not string
+      - omc_trust_pins | select('match', omc_spki_pin_regex) | list | length == omc_trust_pins | length
+    fail_msg: "Every trust_pins entry must match sha256/<43 base64 chars>=, e.g. sha256/6DtZYsyT+9vuAwfAKHCLpjQv2pQHCc9n7nnZsltwEU4="
+    quiet: true
+  when: omc_trust_pins | length > 0
+
+# ---------- trust_bundle.static_path (required, JWK Set JSON) ----------
+- name: Ensure trust_bundle.static_path is set
+  ansible.builtin.assert:
+    that:
+      - omc_static_path | length > 0
+    fail_msg: "identity.other_mis_conf.trust_bundle.static_path is required."
+    quiet: true
+
+- name: Check trust bundle file exists
+  ansible.builtin.stat:
+    path: "{{ omc_static_path }}"
+  register: omc_static_stat
+
+- name: Assert trust bundle is a regular file
+  ansible.builtin.assert:
+    that:
+      - omc_static_stat.stat.exists
+      - omc_static_stat.stat.isreg
+    fail_msg: "trust_bundle.static_path '{{ omc_static_path }}' does not exist or is not a file."
+    quiet: true
+
+- name: Read trust bundle file
+  ansible.builtin.slurp:
+    src: "{{ omc_static_path }}"
+  register: omc_static_slurp
+
+- name: Parse trust bundle JSON
+  block:
+    - name: Decode JSON
+      ansible.builtin.set_fact:
+        omc_jwks: "{{ omc_static_slurp.content | b64decode | from_json }}"
+  rescue:
+    - name: Fail on invalid JSON
+      ansible.builtin.fail:
+        msg: "trust_bundle.static_path '{{ omc_static_path }}' is not valid JSON."
+
+- name: Validate trust bundle is a JWK Set
+  ansible.builtin.assert:
+    that:
+      - omc_jwks is mapping
+      - omc_jwks['keys'] is defined
+      - omc_jwks['keys'] is sequence
+      - omc_jwks['keys'] | length > 0
+      - omc_jwks['keys'] | selectattr('kty', 'defined') | list | length == omc_jwks['keys'] | length
+    fail_msg: "trust_bundle.static_path must be a JWK Set: an object with a non-empty 'keys' array whose entries each have a 'kty' member."
+    quiet: true
+
+# ---------- trust_anchor_path (required when a URL uses a domain) ----------
+- name: Require trust_anchor_path when a URL uses a domain name
+  ansible.builtin.assert:
+    that:
+      - omc_trust_anchor_path | length > 0
+    fail_msg: "trust_anchor_path is required when discovery_url or trust_bundle.uri uses a domain name."
+    quiet: true
+  when: omc_any_domain
+
+- name: Check trust_anchor_path when provided
+  block:
+    - name: Check trust anchor file exists
+      ansible.builtin.stat:
+        path: "{{ omc_trust_anchor_path }}"
+      register: omc_anchor_stat
+
+    - name: Assert trust anchor is a regular file
+      ansible.builtin.assert:
+        that:
+          - omc_anchor_stat.stat.exists
+          - omc_anchor_stat.stat.isreg
+        fail_msg: "trust_anchor_path '{{ omc_trust_anchor_path }}' does not exist or is not a file."
+        quiet: true
+
+    - name: Verify trust anchor is a PEM root CA certificate
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - x509
+          - -inform
+          - PEM
+          - -in
+          - "{{ omc_trust_anchor_path }}"
+          - -noout
+          - -text
+      register: omc_anchor_check
+      changed_when: false
+      failed_when: false
+
+    - name: Assert trust anchor is a valid CA certificate
+      ansible.builtin.assert:
+        that:
+          - omc_anchor_check.rc == 0
+          - "'CA:TRUE' in omc_anchor_check.stdout"
+        fail_msg: "trust_anchor_path '{{ omc_trust_anchor_path }}' must be a PEM-encoded root CA certificate (BasicConstraints CA:TRUE)."
+        quiet: true
+  when: omc_trust_anchor_path | length > 0
+
+# ---------- Summary ----------
+- name: Report validation result
+  ansible.builtin.debug:
+    msg: "identity.other_mis_conf validation passed."

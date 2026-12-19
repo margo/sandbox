@@ -1,0 +1,49 @@
+---
+# tasks file for roles/set_symphony_config
+- name: Read Symphony API config
+  ansible.builtin.slurp:
+    src: "{{ symphony_conf_path }}"
+  register: _symphony_conf_raw
+
+- name: Parse Symphony API config
+  ansible.builtin.set_fact:
+    _symphony_conf: "{{ _symphony_conf_raw.content | b64decode | from_json }}"
+
+- name: Initialise rebuilt bindings list
+  ansible.builtin.set_fact:
+    _new_bindings: []
+
+- name: Rebuild bindings with updated MIS settings
+  ansible.builtin.set_fact:
+    _new_bindings: "{{ _new_bindings + [_binding_out] }}"
+  loop: "{{ _symphony_conf.bindings }}"
+  vars:
+    _mis_src: "{{ item.config.miaf.mis | default({}) }}"
+    _mis_drop_top: >-
+      {{ (['discoveryDocumentURL'] if not discovery_url else [])
+         + (['trustPins'] if (trust_pins | length) == 0 else [])
+         + (['trustAnchor'] if not (trust_anchor | bool) else []) }}
+    _mis_tb_src: "{{ _mis_src.trustBundle | default({}) }}"
+    _mis_tb: >-
+      {{ (_mis_tb_src | combine({'uri': trust_bundle_uri}))
+         if trust_bundle_uri
+         else (_mis_tb_src | dict2items | rejectattr('key', 'equalto', 'uri') | items2dict) }}
+    _mis_out_top: >-
+      {{ _mis_src | dict2items
+         | rejectattr('key', 'in', _mis_drop_top + ['trustBundle'])
+         | items2dict }}
+    _mis_final: >-
+      {{ _mis_out_top
+         | combine({'discoveryDocumentURL': discovery_url} if discovery_url else {})
+         | combine({'trustPins': trust_pins} if (trust_pins | length) > 0 else {})
+         | combine({'trustBundle': _mis_tb} if (_mis_src.trustBundle is defined or trust_bundle_uri) else {}) }}
+    _binding_out: >-
+      {{ item | combine({'config': item.config | combine({'miaf': item.config.miaf | combine({'mis': _mis_final})})})
+         if (item.config.miaf is defined and item.config.miaf.mis is defined)
+         else item }}
+
+- name: Write updated Symphony API config
+  ansible.builtin.copy:
+    dest: "{{ symphony_conf_path }}"
+    content: "{{ _symphony_conf | combine({'bindings': _new_bindings}) | to_nice_json(indent=2) }}\n"
+    mode: "0644"

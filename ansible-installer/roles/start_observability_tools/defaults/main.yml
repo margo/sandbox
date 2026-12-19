@@ -1,0 +1,33 @@
+---
+# defaults file for roles/start_observability_tools
+
+# Namespace and Helm release names (mirrors NAMESPACE_OBSERVABILITY / *_RELEASE in observability.sh)
+observability_namespace: "observability"
+jaeger_release: "jaeger"
+prometheus_release: "prometheus"
+grafana_release: "grafana"
+loki_release: "loki"
+
+# Chart versions
+jaeger_chart_version: "3.4.1"
+prometheus_chart_version: "27.49.0"
+grafana_chart_version: "10.3.0"
+loki_chart_version: "6.46.0"
+
+# Kubeconfig (reused from all.yaml: k3s_kubeconfig_src)
+observability_kubeconfig: "{{ k3s_kubeconfig_src }}"
+
+# Working dir for generated values files (reused from all.yaml: sandbox_clone_dir)
+observability_dir: "{{ sandbox_clone_dir }}/scripts/observability"
+
+# NodePorts
+jaeger_query_node_port: 32500
+jaeger_otlp_grpc_node_port: 30417
+jaeger_otlp_http_node_port: 30418
+prometheus_node_port: 30900
+prometheus_remote_write_node_port: 30909
+loki_node_port: 32100
+grafana_node_port: 32000
+
+# Grafana credentials (TODO: move to Vault, same as harbor_admin_password)
+grafana_admin_password: "admin"

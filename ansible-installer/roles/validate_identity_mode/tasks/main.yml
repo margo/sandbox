@@ -1,0 +1,33 @@
+---
+# tasks file for roles/validate_identity_mode
+- name: Validate that identity-type is provided and valid
+  ansible.builtin.assert:
+    that:
+      - vars['identity-type'] is defined
+      - vars['identity-type'] in valid_identity_types
+    fail_msg: "identity-type must be defined and be one of {{ valid_identity_types }}"
+    success_msg: "identity-type '{{ vars['identity-type'] }}' is valid"
+    
+- name: Validate identity.wfm..mode
+  ansible.builtin.assert:
+    that:
+      - identity.wfm..mode in valid_modes
+    fail_msg: "identity.wfm..mode '{{ identity.wfm..mode }}' must be one of {{ valid_modes }}"
+    success_msg: "identity.wfm..mode is valid"
+  when: vars['identity-type'] == 'wfm'
+
+- name: Validate identity.compose_client..mode
+  ansible.builtin.assert:
+    that:
+      - identity.compose_client..mode in valid_modes
+    fail_msg: "identity.compose_client..mode '{{ identity.compose_client..mode }}' must be one of {{ valid_modes }}"
+    success_msg: "identity.compose_client..mode is valid"
+  when: vars['identity-type'] == 'compose-client'
+
+- name: Validate identity.helm_client..mode
+  ansible.builtin.assert:
+    that:
+      - identity.helm_client..mode in valid_modes
+    fail_msg: "identity.helm_client..mode '{{ identity.helm_client..mode }}' must be one of {{ valid_modes }}"
+    success_msg: "identity.helm_client..mode is valid"
+  when: vars['identity-type'] == 'helm-client'

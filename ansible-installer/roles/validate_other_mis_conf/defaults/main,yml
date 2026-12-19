@@ -1,0 +1,13 @@
+---
+omc_discovery_url: "{{ identity.other_mis_conf.discovery_url | default('', true) }}"
+omc_bundle_uri: "{{ identity.other_mis_conf.trust_bundle.uri | default('', true) }}"
+omc_trust_pins: "{{ identity.other_mis_conf.trust_pins | default([], true) }}"
+omc_trust_anchor_path: "{{ identity.other_mis_conf.trust_anchor_path | default('', true) }}"
+omc_static_path: "{{ identity.other_mis_conf.trust_bundle.static_path | default('', true) }}"
+
+# Host: domain name or IPv4 address
+omc_host_pattern: '(([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)*[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?|((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9]))'
+omc_ipv4_regex: '^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$'
+omc_discovery_url_regex: '^https://(([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)*[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?|((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9]))(:[0-9]{1,5})?/\.well-known/margo$'
+omc_bundle_uri_regex: '^https://(([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)*[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?|((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9]))(:[0-9]{1,5})?/\.well-known/spiffe/bundle\.json$'
+omc_spki_pin_regex: '^sha256/[A-Za-z0-9+/]{43}=$'

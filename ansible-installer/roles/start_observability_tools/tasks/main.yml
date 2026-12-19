@@ -1,0 +1,36 @@
+---
+# tasks file for roles/start_observability_tools
+
+- name: Ensure observability working directory exists
+  ansible.builtin.file:
+    path: "{{ observability_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Add Helm repositories
+  ansible.builtin.command: "helm repo add {{ item.name }} {{ item.url }} --force-update"
+  loop:
+    - { name: jaegertracing, url: "https://jaegertracing.github.io/helm-charts" }
+    - { name: prometheus-community, url: "https://prometheus-community.github.io/helm-charts" }
+    - { name: grafana, url: "https://grafana.github.io/helm-charts" }
+  register: repo_add
+  changed_when: "'has been added' in repo_add.stdout"
+
+- name: Update Helm repositories
+  ansible.builtin.command: helm repo update
+  changed_when: false
+
+- name: Create observability namespace
+  ansible.builtin.include_tasks: namespace.yaml
+
+- name: Install Jaeger
+  ansible.builtin.include_tasks: jaeger.yaml
+
+- name: Install Prometheus
+  ansible.builtin.include_tasks: prometheus.yaml
+
+- name: Install Grafana
+  ansible.builtin.include_tasks: grafana.yaml
+
+- name: Install Loki
+  ansible.builtin.include_tasks: loki.yaml

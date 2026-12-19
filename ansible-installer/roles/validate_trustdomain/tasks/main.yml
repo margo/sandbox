@@ -1,0 +1,47 @@
+# tasks file for roles/validate_trustdomain
+---
+- name: Set trust domain authority from trustdomain
+  ansible.builtin.set_fact:
+    trust_domain_authority: "{{ ('spiffe://' ~ trustdomain | default('')) | urlsplit('netloc') }}"
+
+- name: Validate trust domain host is not empty
+  ansible.builtin.assert:
+    that:
+      - trust_domain_authority | length > 0
+    fail_msg: "Trust domain host MUST NOT be empty (trustdomain='{{ trustdomain | default('') }}')."
+    success_msg: "Trust domain host is not empty."
+
+- name: Validate trust domain has no userinfo
+  ansible.builtin.assert:
+    that:
+      - "'@' not in trust_domain_authority"
+    fail_msg: "Trust domain userinfo MUST be empty (trustdomain='{{ trustdomain }}')."
+    success_msg: "Trust domain userinfo is empty."
+
+- name: Validate trust domain has no port
+  ansible.builtin.assert:
+    that:
+      - "':' not in trust_domain_authority"
+    fail_msg: "Trust domain port MUST be empty (trustdomain='{{ trustdomain }}')."
+    success_msg: "Trust domain port is empty."
+
+- name: Validate trust domain host is lowercase
+  ansible.builtin.assert:
+    that:
+      - trust_domain_authority == trust_domain_authority | lower
+    fail_msg: "Trust domain host MUST be lowercase (trustdomain='{{ trustdomain }}')."
+    success_msg: "Trust domain host is lowercase."
+
+- name: Validate trust domain host contains only allowed characters
+  ansible.builtin.assert:
+    that:
+      - trust_domain_authority is match('^[a-z0-9._-]+$')
+    fail_msg: "Trust domain host MUST contain only [a-z0-9.-_] (trustdomain='{{ trustdomain }}')."
+    success_msg: "Trust domain host contains only allowed characters."
+
+- name: Validate trust domain host has no percent-encoded characters
+  ansible.builtin.assert:
+    that:
+      - "'%' not in trust_domain_authority"
+    fail_msg: "Trust domain host MUST NOT contain percent-encoded characters (trustdomain='{{ trustdomain }}')."
+    success_msg: "Trust domain host has no percent-encoded characters."

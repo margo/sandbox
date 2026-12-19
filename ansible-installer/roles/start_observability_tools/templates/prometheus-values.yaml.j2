@@ -1,0 +1,25 @@
+# Managed by Ansible
+server:
+  image:
+    repository: prom/prometheus
+    tag: latest
+  service:
+    type: NodePort
+    nodePort: {{ prometheus_node_port }}
+  persistentVolume:
+    enabled: false
+
+  # Enable Remote Write receiver
+  extraArgs:
+    web.enable-remote-write-receiver: ""
+    enable-feature: "remote-write-receiver"
+
+  serverFiles:
+    prometheus.yml:
+      global:
+        scrape_interval: 15s
+        evaluation_interval: 15s
+      scrape_configs:
+        - job_name: 'prometheus'
+          static_configs:
+            - targets: ['localhost:9090']

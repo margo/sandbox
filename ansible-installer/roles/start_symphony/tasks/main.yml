@@ -1,0 +1,74 @@
+# tasks file for roles/start_symphony
+---
+- name: Ensure Symphony certificates directory exists
+  ansible.builtin.file:
+    path: "{{ symphony_cert_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Ensure Symphony MIS directory exists (bind-mounted as /mis)
+  ansible.builtin.file:
+    path: "{{ symphony_mis_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Check whether Harbor CA source exists
+  ansible.builtin.stat:
+    path: "{{ harbor_cert }}"
+  register: symphony_harbor_ca_stat
+
+- name: Copy Harbor CA into Symphony certificates
+  ansible.builtin.copy:
+    src: "{{ harbor_cert }}"
+    dest: "{{ symphony_harbor_cert_dest }}"
+    remote_src: true
+    mode: "0644"
+  when: symphony_harbor_ca_stat.stat.exists
+
+- name: Pull GHCR image (skipped for local or :ci-test tags)
+  ansible.builtin.command: "docker pull {{ symphony_image_ref }}"
+  register: symphony_pull
+  changed_when: "'Image is up to date' not in symphony_pull.stdout"
+  when:
+    - symphony_image_ref is match('ghcr.io/')
+    - not (symphony_image_ref is search(':ci-test$'))
+
+- name: Start Symphony API stack (recreates only changed containers)
+  ansible.builtin.command: docker compose -f margo-docker-compose.yaml up -d
+  args:
+    chdir: "{{ symphony_api_dir }}"
+  environment:
+    SYMPHONY_IMAGE_REF: "{{ symphony_image_ref }}"
+    NBI_PORT: "{{ symphony_nbi_port_info }}"
+    MMI_PORT: "{{ symphony_mmi_port_info }}"
+    REDIS_VERSION: "{{ redis_version }}"
+    REDIS_CONTAINER_NAME: "{{ redis_container_name }}"
+  register: symphony_compose_up
+  changed_when: symphony_compose_up.stderr is search('(Created|Recreated|Started)')
+
+- name: Wait until Symphony API container is running
+  ansible.builtin.command: "docker ps -q --filter name=^{{ symphony_container_name }}$ --filter status=running"
+  register: symphony_running
+  changed_when: false
+  until: symphony_running.stdout | length > 0
+  retries: 10
+  delay: 2
+
+- name: Check whether Harbor CA is already trusted in the container
+  ansible.builtin.command: >-
+    docker exec {{ symphony_container_name }}
+    cmp -s /certificates/harbor-ca.crt /usr/local/share/ca-certificates/harbor-ca.crt
+  register: symphony_ca_check
+  changed_when: false
+  failed_when: false
+  when: symphony_harbor_ca_stat.stat.exists
+
+- name: Trust Harbor CA inside Symphony container
+  ansible.builtin.shell: >-
+    docker exec {{ symphony_container_name }} sh -c
+    'mkdir -p /usr/local/share/ca-certificates &&
+    cp /certificates/harbor-ca.crt /usr/local/share/ca-certificates/ &&
+    update-ca-certificates'
+  when:
+    - symphony_harbor_ca_stat.stat.exists
+    - symphony_ca_check.rc | default(1) != 0

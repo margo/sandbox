@@ -1,0 +1,110 @@
+---
+# tasks file for roles/validate_other_svid_creds
+- name: Validate identity_type
+  ansible.builtin.assert:
+    that:
+      - identity_type is defined
+      - identity_type in identity_type_key_map
+    fail_msg: "identity_type must be one of: {{ identity_type_key_map.keys() | list | join(', ') }}"
+    success_msg: "identity_type '{{ identity_type }}' is valid"
+
+- name: Resolve other_mis config and mode for identity_type
+  ansible.builtin.set_fact:
+    svid_identity_conf: "{{ identity[identity_type_key_map[identity_type]] }}"
+
+- name: Set SVID mode and other_mis config
+  ansible.builtin.set_fact:
+    svid_identity_mode: "{{ svid_identity_conf.mode }}"
+    svid_other_mis_conf: "{{ svid_identity_conf.other_mis }}"
+
+- name: Assert identity mode is valid
+  ansible.builtin.assert:
+    that:
+      - svid_identity_mode in ['installed', 'enrolled']
+    fail_msg: "identity.{{ identity_type_key_map[identity_type] }}.mode must be 'installed' or 'enrolled' (got '{{ svid_identity_mode }}')"
+    success_msg: "identity_type '{{ identity_type }}' mode is '{{ svid_identity_mode }}'"
+
+- name: Build list of SVID paths to validate based on mode
+  ansible.builtin.set_fact:
+    svid_required_paths: >-
+      {{
+        [svid_other_mis_conf.svid_cert_chain_path]
+        + ([svid_other_mis_conf.svid_key_path] if svid_identity_mode == 'installed' else [])
+      }}
+
+- name: Assert required SVID paths are set
+  ansible.builtin.assert:
+    that:
+      - svid_other_mis_conf.svid_cert_chain_path | default('') | length > 0
+      - svid_identity_mode == 'enrolled' or (svid_other_mis_conf.svid_key_path | default('') | length > 0)
+    fail_msg: >-
+      identity.{{ identity_type_key_map[identity_type] }}.other_mis.svid_cert_chain_path
+      {{ 'and svid_key_path are' if svid_identity_mode == 'installed' else 'is' }} required
+      for identity_type '{{ identity_type }}' (mode: {{ svid_identity_mode }})
+    success_msg: "SVID paths are set for '{{ identity_type }}' (mode: {{ svid_identity_mode }})"
+
+- name: Assert SVID paths are .pem files
+  ansible.builtin.assert:
+    that: "{{ svid_required_paths | map('regex_search', '\\.pem$') | reject('none') | list | length == svid_required_paths | length }}"
+    fail_msg: "SVID paths must be .pem files for identity_type '{{ identity_type }}': {{ svid_required_paths | join(', ') }}"
+    success_msg: "SVID paths are .pem files for '{{ identity_type }}'"
+
+- name: Check SVID files exist on the control node
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ svid_required_paths }}"
+  register: svid_file_stats
+
+- name: Assert SVID files exist and are regular files
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.isreg
+    fail_msg: "SVID file not found or not a regular file: {{ item.item }}"
+    success_msg: "SVID file OK: {{ item.item }}"
+  loop: "{{ svid_file_stats.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Read SVID certificate chain file
+  ansible.builtin.slurp:
+    src: "{{ svid_other_mis_conf.svid_cert_chain_path }}"
+  register: svid_chain_content
+
+- name: Count certificates in SVID chain
+  ansible.builtin.set_fact:
+    svid_chain_cert_count: "{{ svid_chain_content.content | b64decode | regex_findall('-----BEGIN CERTIFICATE-----') | length }}"
+
+- name: Assert SVID chain has leaf plus at most four intermediate CAs
+  ansible.builtin.assert:
+    that:
+      - svid_chain_cert_count | int >= 1
+      - svid_chain_cert_count | int <= 5
+    fail_msg: >-
+      SVID chain {{ svid_other_mis_conf.svid_cert_chain_path }} contains {{ svid_chain_cert_count }} certificates;
+      it must contain the leaf plus at most 4 intermediate CAs (max 5 total)
+    success_msg: "SVID chain contains {{ svid_chain_cert_count }} certificate(s) for '{{ identity_type }}'"
+
+- name: Key checks (installed mode only)
+  when: svid_identity_mode == 'installed'
+  block:
+    - name: Assert SVID private key matches the leaf certificate
+      ansible.builtin.shell: |
+        set -o pipefail
+        cert_pub=$(openssl x509 -noout -pubkey -in "{{ svid_other_mis_conf.svid_cert_chain_path }}" | openssl pkey -pubin -outform DER | sha256sum)
+        key_pub=$(openssl pkey -in "{{ svid_other_mis_conf.svid_key_path }}" -pubout -outform DER | sha256sum)
+        [ "$cert_pub" = "$key_pub" ]
+      args:
+        executable: /bin/bash
+      register: svid_key_match
+      changed_when: false
+      failed_when: false
+
+    - name: Fail if the SVID key does not match the leaf certificate
+      ansible.builtin.fail:
+        msg: "SVID key {{ svid_other_mis_conf.svid_key_path }} does not match leaf certificate {{ svid_other_mis_conf.svid_cert_chain_path }}"
+      when: svid_key_match.rc != 0
+
+- name: Report validation result
+  ansible.builtin.debug:
+    msg: "other_mis SVID validation passed for '{{ identity_type }}' (mode: {{ svid_identity_mode }})"

@@ -1,0 +1,24 @@
+# tasks file for roles/add_authorized_wfm_clients
+---
+- name: Validate SPIFFE IDs
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item is match(wfm_spiffe_id_pattern)
+    fail_msg: "Invalid SPIFFE ID: {{ item }}"
+    quiet: true
+  loop: "{{ wfm_spiffe_ids }}"
+  when: wfm_spiffe_ids | length > 0
+
+- name: Read current authorized clients file
+  ansible.builtin.slurp:
+    src: "{{ symphony_authorized_clients_path }}"
+  register: wfm_authorized_clients_raw
+  when: wfm_spiffe_ids | length > 0
+
+- name: Merge SPIFFE IDs into authorized clients file
+  ansible.builtin.copy:
+    content: "{{ ((wfm_authorized_clients_raw.content | b64decode | from_json) + wfm_spiffe_ids) | unique | to_nice_json }}\n"
+    dest: "{{ symphony_authorized_clients_path }}"
+    mode: preserve
+  when: wfm_spiffe_ids | length > 0

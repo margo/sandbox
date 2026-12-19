@@ -1,0 +1,6 @@
+# defaults file for roles/place_files_on_remote
+---
+# Source file path on the current (controller) node
+src_file: ""
+# Destination file path on the remote node
+dest_file: ""

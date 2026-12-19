@@ -1,0 +1,9 @@
+# tasks file for roles/validate_identity_vars
+---
+- name: Validate identity.mis_type (always)
+  ansible.builtin.assert:
+    that:
+      - identity.mis_type in valid_mis_types
+    fail_msg: "identity.mis_type '{{ identity.mis_type }}' must be one of {{ valid_mis_types }}"
+    success_msg: "identity.mis_type '{{ identity.mis_type }}' is valid"
+

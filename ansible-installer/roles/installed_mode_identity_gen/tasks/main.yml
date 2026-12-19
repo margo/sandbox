@@ -1,0 +1,28 @@
+# roles/installed_mode_identity_gen/tasks/main.yaml
+---
+- name: Mint WFM identity (installed mode)
+  ansible.builtin.import_tasks: mint_and_fetch.yaml
+  when: identity_name == 'wfm'
+  vars:
+    principal: wfm
+    spiffe_id: "spiffe://{{ trustdomain }}/margo/wfm/{{ identity.wfm.sandbox_mis.wfm_id }}"
+    output_subdir: x509svid-wfm
+    ttl: "{{ identity.wfm.sandbox_mis.ttl }}"
+
+- name: Mint compose-client identity (installed mode)
+  ansible.builtin.import_tasks: mint_and_fetch.yaml
+  when: identity_name == 'compose-client'
+  vars:
+    principal: wfm-client
+    spiffe_id: "spiffe://{{ trustdomain }}/margo/wfm/{{ identity.compose_client.sandbox_mis.wfm_id }}/client/{{ identity.compose_client.sandbox_mis.wfm_client_id }}"
+    output_subdir: x509svid-wfmclient
+    ttl: "{{ identity.compose_client.sandbox_mis.ttl }}"
+
+- name: Mint helm-client identity (installed mode)
+  ansible.builtin.import_tasks: mint_and_fetch.yaml
+  when: identity_name == 'helm-client'
+  vars:
+    principal: wfm-client
+    spiffe_id: "spiffe://{{ trustdomain }}/margo/wfm/{{ identity.helm_client.sandbox_mis.wfm_id }}/client/{{ identity.helm_client.sandbox_mis.wfm_client_id }}"
+    output_subdir: x509svid-wfmclient
+    ttl: "{{ identity.helm_client.sandbox_mis.ttl }}"

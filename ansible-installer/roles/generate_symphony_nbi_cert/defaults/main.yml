@@ -1,0 +1,10 @@
+# defaults file for roles/generate_symphony_nbi_cert
+---
+tls_ca_key: "{{ symphony_cert_dir }}/ca-key.pem"
+tls_ca_cert: "{{ symphony_cert_dir }}/ca-cert.pem"
+tls_ca_config: "{{ symphony_cert_dir }}/ca.conf"
+
+tls_server_key: "{{ symphony_cert_dir }}/server-key.pem"
+tls_server_csr: "{{ symphony_cert_dir }}/server.csr"
+tls_server_cert: "{{ symphony_cert_dir }}/server-cert.pem"
+tls_server_config: "{{ symphony_cert_dir }}/server.conf"

@@ -1,10 +1,63 @@
-sandbox_branch: "main"
-symphony_branch: "main"
+sandbox_branch: "feature/ansible-installer"
+symphony_branch: "ansible-installer"
 
 wfm_domain: symphony.machine
 harbor_domain: harbor.machine
 
+symphony_nbi_port: 8082
+symphony_mmi_port: 8084
+mis_port: 9443
+
+
+# Leave empty to auto-detect the first address from `hostname -I`.
+# Set to a valid IPv4 address to override.
+mis_ip_address: ""
 trustdomain: margo.org
+serving_trustbundleuri: ".well-known/spiffe/bundle.json"
+
+identity:
+  global_ttl: "604800" # svid time to live in seconds, 7 days
+  mis_type: sandbox # or other, no other valid value
+  other_mis_conf:
+    trust_anchor_path: "/home/pshar138/margo/sandbox/ansible-installer/other_mis/https-ca.crt"
+    trust_pins:
+      - "sha256/6DtZYsyT+9vuAwfAKHCLpjQv2pQHCc9n7nnZsltwEU4="
+    trust_bundle:
+      static_path: "/home/pshar138/margo/sandbox/ansible-installer/other_mis/trust-bundle.json"
+      uri: ""
+    discovery_url: ""
+  wfm:
+    mode: enrolled # or installed, no other valid value
+    sandbox_mis:
+      ttl: "{{ identity.global_ttl }}"
+      wfm_id: "wfm01"
+      allowed_clients: 
+        - "spiffe://{{ trustdomain }}/margo/wfm/{{ identity.compose_client.sandbox_mis.wfm_id }}/client/{{ identity.compose_client.sandbox_mis.wfm_client_id }}"
+        - "spiffe://{{ trustdomain }}/margo/wfm/{{ identity.helm_client.sandbox_mis.wfm_id }}/client/{{ identity.helm_client.sandbox_mis.wfm_client_id }}"
+    other_mis:
+      svid_cert_chain_path: ""
+      svid_key_path: ""
+      allowed_clients: []
+  compose_client:
+    mode: enrolled # or installed, no other valid value
+    sandbox_mis:
+      ttl: "{{ identity.global_ttl }}"
+      wfm_id: "{{ identity.wfm.sandbox_mis.wfm_id }}"
+      wfm_client_id: "compose-client"
+    other_mis:
+      svid_cert_chain_path: ""
+      svid_key_path: ""
+  helm_client:
+    mode: enrolled # or installed, no other valid value
+    sandbox_mis:
+      ttl: "{{ identity.global_ttl }}"
+      wfm_id: "{{ identity.wfm.sandbox_mis.wfm_id }}"
+      wfm_client_id: "helm-client"
+    other_mis:
+      svid_cert_chain_path: ""
+      svid_key_path: ""
+
+
 
 mis_domain: "mis.{{ trustdomain }}"
 sandbox_repo_url: "https://github.com/margo/sandbox.git"
@@ -13,8 +66,16 @@ sandbox_clone_dir: "{{ ansible_env.HOME }}/sandbox"
 symphony_repo_url: "https://github.com/margo/symphony.git"
 symphony_clone_dir: "{{ ansible_env.HOME }}/symphony"
 
+go_vars_val: "https://github.com/margo/*"
+
 mis_source_dir: "{{ sandbox_clone_dir }}/mis"
 mis_pki_gen_script: "{{ sandbox_clone_dir }}/scripts/lib/mis/pki_gen.sh"
+csr_gen_script: "{{ sandbox_clone_dir }}/scripts/lib/mis/csr_gen.sh"
+mis_deploy_dir: "{{ ansible_env.HOME }}/mis-deployment"
+mis_certs_dir: "{{ mis_deploy_dir }}/certs"
+trust_bundle_output_file: "{{ mis_certs_dir }}/trust-bundle.json"
+trust_bundle_ca_cert: "{{ mis_certs_dir }}/https-ca.crt"
+trust_bundle_discovery_url: "https://{{ mis_domain }}:{{ mis_port }}/.well-known/margo"
 
 
 supported_operating_systems:
@@ -74,3 +135,20 @@ oras_download_url: "https://github.com/oras-project/oras/releases/download/v{{ o
 oras_tarball: "/tmp/oras_{{ oras_version }}_linux_{{ oras_arch }}.tar.gz"
 oras_extract_dir: "/tmp/oras-{{ oras_version }}-{{ oras_arch }}"
 
+
+
+# Identity Mode : Installed ; Sandbox Provided MIS
+# roles/installed_mode_identity_gen/defaults/main.yaml
+svid_gen_script: "{{ sandbox_clone_dir }}/scripts/lib/mis/svid-gen.sh"
+# Per-identity output root on the mis host (script writes under <root>/x509svid-*)
+svid_host_root: "{{ ansible_env.HOME }}/svids"
+# Deterministic location on the control node: <svid_local_dir>/<identity_name>/
+svid_local_dir: "{{ playbook_dir }}/../output/svids"
+trustbundle_local_dir: "{{ playbook_dir }}/../output/trustbundle"
+trustanchor_local_dir: "{{ playbook_dir }}/../output/trustanchor"
+
+wfm_csr_local_dest_dir: "{{ playbook_dir }}/../output/csr/wfm"
+
+# Identity Mode : Enrolled ; Sandbox Provided MIS
+# Staging dir on the mis host for uploaded CSRs
+csr_remote_dir: "{{ ansible_env.HOME }}/csrs"

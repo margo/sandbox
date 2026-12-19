@@ -1,9 +1,21 @@
 redis_version: "7.0.15"
 redis_container_name: "redis-wfm-db-container"
 
-symphony_mis_dir: "{{ symphony_clone_dir }}/api/mis"
-symphony_cert_dir: "{{ symphony_clone_dir }}/api/certificates"
+
+symphony_api_dir: "{{ symphony_clone_dir }}/api"
+symphony_mis_dir: "{{ symphony_api_dir }}/mis"
+symphony_cert_dir: "{{ symphony_api_dir }}/certificates"
+symphony_conf_path: "{{ symphony_clone_dir }}/api/symphony-api-margo.json" 
 symphony_authorized_clients_path: "{{ symphony_clone_dir }}/api/mis/authorized-clients.json"
+symphony_harbor_cert_dest: "{{ symphony_cert_dir }}/harbor-ca.crt"
+
+symphony_maestro_path: "{{ symphony_clone_dir }}/cli"
+
+# Symphony API container (new)
+symphony_container_name: "symphony-api-container"
+symphony_image_ref: "ghcr.io/margo/symphony-api:latest"  # set to a *:ci-test or local tag to skip GHCR
+symphony_nbi_port_info: "{{ symphony_nbi_port }}"
+symphony_mmi_port_info: "{{ symphony_mmi_port }}"
 
 harbor_port: 8443
 harbor_install_dir: "{{ ansible_env.HOME }}/harbor"
@@ -13,6 +25,7 @@ harbor_cert_validity_days: 365
 harbor_cert_renew_before_days: 30
 harbor_admin_password: Harbor12345   # TODO: move to Vault
 harbor_db_password: root123          # TODO: move to Vault
+harbor_cert: "{{ harbor_cert_dir }}/harbor.crt"
 
 # Also remove the images pulled for the Harbor stack
 harbor_remove_images: false
@@ -58,3 +71,18 @@ app_package_description_media_type: "application/vnd.margo.app.description.v1+ya
 
 # Set true to re-push everything even if it already exists in the registry
 oci_packages_force: false
+
+
+# TLS for Symphony API server (replaces enable_tls_in_symphony_api)
+tls_cert_country: "IN"
+tls_cert_state: "GGN"
+tls_cert_locality: "Some ABC Location"
+tls_cert_org: "Margo"
+tls_cert_email: "admin@example.com"
+tls_cert_validity_days: 365
+tls_cert_key_bits: 4096
+tls_cert_cn: "{{ wfm_domain }}"
+# Mirrors wfm.sh: DNS SANs for hostnames, IP SANs for IP addresses
+tls_cert_san_dns:
+  - "{{ wfm_domain }}"
+tls_cert_san_ips: []

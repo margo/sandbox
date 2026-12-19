@@ -1,0 +1,39 @@
+- name: Check Loki release
+  ansible.builtin.command: "helm status {{ loki_release }} -n {{ observability_namespace }}"
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: loki_status
+  failed_when: false
+  changed_when: false
+  become: true
+
+- name: Install Loki
+  ansible.builtin.command: >-
+    helm install {{ loki_release }} grafana/loki
+    --version {{ loki_chart_version }}
+    -f {{ observability_dir }}/loki-values.yaml
+    --namespace {{ observability_namespace }}
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  when: loki_status.rc != 0
+  become: true
+
+- name: Read Loki service type
+  ansible.builtin.command: >-
+    kubectl get svc loki -n {{ observability_namespace }}
+    -o jsonpath='{.spec.type}'
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: loki_svc_type
+  changed_when: false
+  become: true
+
+- name: Expose Loki via NodePort (idempotent)
+  ansible.builtin.command: >-
+    kubectl patch svc loki -n {{ observability_namespace }}
+    --type=json
+    -p='[{"op":"replace","path":"/spec/type","value":"NodePort"},{"op":"add","path":"/spec/ports/0/nodePort","value":{{ loki_node_port }}}]'
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  when: loki_svc_type.stdout != 'NodePort'
+  become: true

@@ -1,4 +1,4 @@
-# tasks file for roles/place_files_on_remote
+# tasks file for roles/place_file_on_remote
 ---
 - name: Validate required variables
   ansible.builtin.assert:

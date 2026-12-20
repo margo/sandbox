@@ -192,22 +192,22 @@
 
   - role: place_file_on_remote
     vars: 
-      src: "{{ identity.other_mis_conf.trust_anchor_path }}"
-      dest: "{{ symphony_mis_dir }}/https-ca.crt"
+      src_file: "{{ identity.other_mis_conf.trust_anchor_path }}"
+      dest_file: "{{ symphony_mis_dir }}/https-ca.crt"
     when: identity.mis_type == 'other' and identity.other_mis_conf.trust_anchor_path | length > 0
     tags: [configure_symphony]
 
   - role: place_file_on_remote
     vars: 
-      src: "{{ identity.other_mis_conf.trust_bundle.static_path }}"
-      dest: "{{ symphony_mis_dir }}/trust-bundle.json"
+      src_file: "{{ identity.other_mis_conf.trust_bundle.static_path }}"
+      dest_file: "{{ symphony_mis_dir }}/trust-bundle.json"
     when: identity.mis_type == 'other'
     tags: [configure_symphony]
 
   - role: place_file_on_remote
     vars: 
-      src: "{{ identity.wfm.other_mis.svid_cert_chain_path }}"
-      dest: "{{ symphony_cert_dir }}/payload-cert.pem"
+      src_file: "{{ identity.wfm.other_mis.svid_cert_chain_path }}"
+      dest_file: "{{ symphony_cert_dir }}/payload-cert.pem"
     when: identity.mis_type == 'other' 
     tags: [configure_symphony]
     # Key needs to be placed only when it is installed mode,
@@ -216,8 +216,8 @@
     # designated place 
   - role: place_file_on_remote
     vars: 
-      src: "{{ identity.wfm.other_mis.svid_key_path }}"
-      dest: "{{ symphony_cert_dir }}/payload-key.pem"
+      src_file: "{{ identity.wfm.other_mis.svid_key_path }}"
+      dest_file: "{{ symphony_cert_dir }}/payload-key.pem"
     when: identity.mis_type == 'other' and identity.wfm.mode == 'installed'
     tags: [configure_symphony]
   

@@ -168,6 +168,8 @@
         owner: "{{ ansible_user_id }}"
         group: "{{ ansible_user_id }}"
 
+
+  # Start Symphony roles go here
 - name: "Install Symphony (WFM) - Part 2"
   hosts: wfm
   become: false
@@ -240,9 +242,6 @@
   - role: start_symphony
     tags: [start_symphony]
 
+  # Add Observability Stack roles go here
   - role: start_observability_tools
     tags: [observability]
-      
-  # Start Symphony roles go here
-
-  # Add Observability Stack roles go here

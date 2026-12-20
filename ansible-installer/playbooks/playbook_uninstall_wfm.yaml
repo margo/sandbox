@@ -10,12 +10,30 @@
       tags: always
   
   roles:
+    - role: uninstall_observability_tools
+      tags: [observability]
+    - role: uninstall_symphony
+      tags: [uninstall_symphony]
+    - role: remove_symphony_repository
+      tags: [uninstall_symphony]
     - role: uninstall_harbor
       become: true
     - role: uninstall_helm
       become: true
+      tags: [never, hard]
     - role: uninstall_oras
       become: true
+      tags: [never, hard]
     - role: uninstall_k3s
       become: true
-    # TODO: This is incomplete
+      tags: [never, hard]
+    - role: uninstall_docker
+      become: true
+      tags: [never, hard]
+    - role: uninstall_go
+      become: true
+      tags: [never, hard]
+    - role: uninstall_basic_utilities
+      become: true
+      tags: [never, hard]
+    

@@ -87,3 +87,13 @@ tls_cert_cn: "{{ wfm_domain }}"
 tls_cert_san_dns:
   - "{{ wfm_domain }}"
 tls_cert_san_ips: []
+
+
+# Shared observability configuration
+observability_namespace: "observability"
+jaeger_release: "jaeger"
+prometheus_release: "prometheus"
+grafana_release: "grafana"
+loki_release: "loki"
+observability_kubeconfig: "{{ k3s_kubeconfig_src }}"
+observability_dir: "{{ sandbox_clone_dir }}/scripts/observability"

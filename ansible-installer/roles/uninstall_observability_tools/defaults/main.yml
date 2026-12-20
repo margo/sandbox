@@ -1,0 +1,8 @@
+---
+# defaults file for roles/uninstall_observability_tools
+
+# The repositories added by start_observability_tools.
+observability_helm_repositories:
+  - jaegertracing
+  - prometheus-community
+  - grafana

@@ -4,10 +4,26 @@ Ansible playbooks to install and uninstall Sandbox using ansible scripts.
 
 ## Prerequisites
 
-- Ansible installed on the control node
+- Ubuntu 24.04 on the control node
 - SSH access to target hosts (remote installs)
 - Run commands from the `ansible-installer` directory
-- `ansible-galaxy collection install -r requirements.yaml`
+
+### 1. Install Ansible on the control node
+
+Run once on the control node as a regular user (not root). The script uses `sudo` where needed:
+
+```bash
+cd ansible-installer
+./install_ansible.sh
+```
+
+The script installs `python-is-python3`, `pipx`, and `ansible-core` (default `2.21.7`; override with `ANSIBLE_CORE_VERSION`). If `ansible` is not found in a new shell, run `source ~/.bashrc`.
+
+### 2. Install the required Ansible collections
+
+```bash
+ansible-galaxy collection install -r requirements.yaml
+```
 
 ## Inventories
 
@@ -16,18 +32,20 @@ Ansible playbooks to install and uninstall Sandbox using ansible scripts.
 | `inventories/test_hosts.yaml` | Local installation on the current machine |
 | `inventories/hosts.yaml` | Remote installation on target hosts |
 
+`ansible_host` in these inventories should be the first IP address returned by `hostname -I` command on respective hosts (on same host you can use same IP everywhere.)
+
 Installation commands should be run from `sandbox/ansible-installer` directory
 
 ## Install MIS
 
 Local:
 ```bash
-ansible-playbook -i inventories/test_hosts.yaml playbooks/playbook_install_mis.yaml
+ansible-playbook -i inventories/test_hosts.yaml playbooks/playbook_install_mis.yaml --ask-become-pass
 ```
 
 Remote:
 ```bash
-ansible-playbook -i inventories/hosts.yaml playbooks/playbook_install_mis.yaml
+ansible-playbook -i inventories/hosts.yaml playbooks/playbook_install_mis.yaml --ask-become-pass
 ```
 
 ## Uninstall MIS
@@ -53,7 +71,47 @@ ansible-playbook -i inventories/test_hosts.yaml playbooks/playbook_uninstall_mis
 
 Remote:
 ```bash
-ansible-playbook -i inventories/hosts.yaml playbooks/playbook_uninstall_mis.yaml --ask-become-pass
+ansible-playbook -i inventories/hosts.yaml playbooks/playbook_uninstall_mis.yaml --ask-become-pass --tags hard
 ```
 
-> **Warning:** Hard uninstall removes shared tools (Docker, Go, utilities) and may affect other services on the host.
+> **Warning:** Hard uninstall removes shared tools (Docker, Go, utilities) and may affect other services on the host. Do it at your own risk.
+
+## Install WFM
+
+Local:
+```bash
+ansible-playbook -i inventories/test_hosts.yaml playbooks/playbook_install_wfm.yaml
+```
+
+Remote:
+```bash
+ansible-playbook -i inventories/hosts.yaml playbooks/playbook_install_wfm.yaml
+```
+
+## Uninstall WFM
+
+Local:
+```bash
+ansible-playbook -i inventories/test_hosts.yaml playbooks/playbook_uninstall_wfm.yaml --ask-become-pass
+```
+
+Remote:
+```bash
+ansible-playbook -i inventories/hosts.yaml playbooks/playbook_uninstall_wfm.yaml --ask-become-pass
+```
+
+## Uninstall WFM (Hard)
+
+Also removes Helm, ORAS, K3s, Docker, Go, and basic utilities. Roles tagged `never` run only when `--tags hard` is passed.
+
+Local:
+```bash
+ansible-playbook -i inventories/test_hosts.yaml playbooks/playbook_uninstall_wfm.yaml --ask-become-pass --tags hard
+```
+
+Remote:
+```bash
+ansible-playbook -i inventories/hosts.yaml playbooks/playbook_uninstall_wfm.yaml --ask-become-pass --tags hard
+```
+
+> **Warning:** Hard uninstall removes shared tools (K3s, Docker, Go, Helm, utilities) and may affect other services on the host. Do it at your own risk

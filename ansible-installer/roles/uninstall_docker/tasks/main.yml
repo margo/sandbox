@@ -21,7 +21,9 @@
     - docker.socket
     - docker.service
     - containerd.service
-  when: item in ansible_facts.services
+  when:
+    - item in ansible_facts.services
+    - ansible_facts.services[item].status | default('') != 'not-found'
 
 - name: Look up docker group
   ansible.builtin.getent:

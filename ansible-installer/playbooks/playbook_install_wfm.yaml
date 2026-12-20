@@ -173,13 +173,13 @@
   become: false
   gather_facts: false
   roles: 
-  - role: symphony_mis_config
+  - role: set_symphony_config
     vars: 
       discovery_url: "{{ trust_bundle_discovery_url }}"
       trust_anchor: true
     when: identity.mis_type == 'sandbox'
     tags: [configure_symphony]
-  - role: symphony_mis_config
+  - role: set_symphony_config
     vars:
       discovery_url: "{{ identity.other_mis_conf.discovery_url }}"
       trust_bundle_uri: "{{ identity.other_mis_conf.trust_bundle.uri }}"

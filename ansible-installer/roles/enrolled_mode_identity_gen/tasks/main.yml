@@ -31,4 +31,4 @@
     csr_path: "{{ identity.helm_client.csr_path }}"
     spiffe_id: "spiffe://{{ trustdomain }}/margo/wfm/{{ identity.helm_client.sandbox_mis.wfm_id }}/client/{{ identity.helm_client.sandbox_mis.wfm_client_id }}"
     output_subdir: x509svid-wfmclient
-    ttl: "{{ identity.helm_client.sandbox_mis..ttl }}"
+    ttl: "{{ identity.helm_client.sandbox_mis.ttl }}"

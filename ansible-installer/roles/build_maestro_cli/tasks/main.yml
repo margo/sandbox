@@ -12,11 +12,11 @@
         GONOPROXY: "{{ go_env_vars_val }}"
         GONOSUMDB: "{{ go_env_vars_val }}"
         GOPRIVATE: "{{ go_env_vars_val }}"
-      changes_when: false
+      changed_when: false
 
     - name: Build maestro binary
       ansible.builtin.command:
-        cmd: go build . -o maestro
+        cmd: go build -o maestro
         chdir: "{{ symphony_maestro_path }}"
       environment: *go_env
-      changes_when: true
+      changed_when: true

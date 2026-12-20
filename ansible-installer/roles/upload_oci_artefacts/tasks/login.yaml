@@ -3,7 +3,7 @@
   ansible.builtin.command: "oras login {{ oci_registry }} -u {{ oci_registry_user }} --password-stdin"
   args:
     stdin: "{{ oci_registry_pass }}"
-  no_log: true
+  no_log: false
   changed_when: false
   check_mode: false
 
@@ -11,7 +11,7 @@
   ansible.builtin.command: "docker login {{ oci_registry }} -u {{ oci_registry_user }} --password-stdin"
   args:
     stdin: "{{ oci_registry_pass }}"
-  no_log: true
+  no_log: false
   changed_when: false
   check_mode: false
 
@@ -19,6 +19,6 @@
   ansible.builtin.command: "helm registry login {{ oci_registry }} -u {{ oci_registry_user }} --password-stdin"
   args:
     stdin: "{{ oci_registry_pass }}"
-  no_log: true
+  no_log: false
   changed_when: false
   check_mode: false

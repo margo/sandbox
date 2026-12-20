@@ -13,7 +13,8 @@ symphony_maestro_path: "{{ symphony_clone_dir }}/cli"
 
 # Symphony API container (new)
 symphony_container_name: "symphony-api-container"
-symphony_image_ref: "ghcr.io/margo/symphony-api:latest"  # set to a *:ci-test or local tag to skip GHCR
+symphony_image_tag: "latest"
+symphony_image_ref: "ghcr.io/margo/margo-symphony-api:{{ symphony_image_tag }}"  # set to a *:ci-test or local tag to skip GHCR
 symphony_nbi_port_info: "{{ symphony_nbi_port }}"
 symphony_mmi_port_info: "{{ symphony_mmi_port }}"
 

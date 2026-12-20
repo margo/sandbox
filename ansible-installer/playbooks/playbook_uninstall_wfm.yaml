@@ -14,7 +14,7 @@
       tags: [observability]
     - role: uninstall_symphony
       tags: [uninstall_symphony]
-    - role: remove_symphony_repository
+    - role: remove_symphony_repo
       tags: [uninstall_symphony]
     - role: uninstall_harbor
       become: true

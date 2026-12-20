@@ -1,3 +1,17 @@
+- name: Ensure observability working dir exists
+  ansible.builtin.file:
+    path: "{{ observability_dir }}"
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: Copy Loki values file to target
+  ansible.builtin.copy:
+    src: loki-values.yaml
+    dest: "{{ observability_dir }}/loki-values.yaml"
+    mode: "0644"
+  become: true
+
 - name: Check Loki release
   ansible.builtin.command: "helm status {{ loki_release }} -n {{ observability_namespace }}"
   environment:

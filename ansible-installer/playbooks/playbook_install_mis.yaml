@@ -37,5 +37,7 @@
       tags: [mis_install]
     - role: download_trust_bundle
       tags: [mis_install, download_trust_bundle]
+    - role: show_mis_details
+      tags: [mis_install]
     # Print MIS related information
     # TODO: Place a interactive script to Generate SVID, Rotate TrustBundle, and other things with MIS.

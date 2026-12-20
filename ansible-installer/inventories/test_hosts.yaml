@@ -1,18 +1,18 @@
 all:
   hosts:
     mis:
-      ansible_host: 0.0.0.0
+      ansible_host: 172.25.66.96
       ansible_connection: local
       ansible_user: pshar138
     wfm:
-      ansible_host: 0.0.0.0
+      ansible_host: 172.25.66.96
       ansible_connection: local
       ansible_user: pshar138
     compose_client:
-      ansible_host: 0.0.0.0
+      ansible_host: 172.25.66.96
       ansible_connection: local
       ansible_user: pshar138
     helm_client:
-      ansible_host: 0.0.0.0
+      ansible_host: 172.25.66.96
       ansible_connection: local
       ansible_user: pshar138

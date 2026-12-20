@@ -1,6 +1,86 @@
-# tasks file for roles/clone_symphony
 ---
-- name: Clone symphony repository into home directory
+- name: Inspect Symphony destination
+  ansible.builtin.stat:
+    path: "{{ symphony_clone_dir }}"
+  register: symphony_clone_dir_stat
+  become: false
+
+- name: Check whether Symphony destination is Git-managed
+  ansible.builtin.stat:
+    path: "{{ symphony_clone_dir }}/.git"
+  register: symphony_git_stat
+  become: false
+
+- name: Preserve existing non-Git Symphony directory
+  when:
+    - symphony_clone_dir_stat.stat.isdir | default(false)
+    - not (symphony_git_stat.stat.exists | default(false))
+  become: false
+  block:
+    - name: Create temporary staging directory
+      ansible.builtin.tempfile:
+        state: directory
+        path: "{{ symphony_clone_dir | dirname }}"
+        prefix: .symphony-merge-
+      register: symphony_staging_dir
+
+    - name: Move existing Symphony content aside
+      ansible.builtin.command:
+        argv:
+          - mv
+          - "{{ symphony_clone_dir }}"
+          - "{{ symphony_staging_dir.path }}/existing"
+      register: symphony_existing_content
+      changed_when: true
+
+    - name: Clone Symphony and merge preserved content
+      block:
+        - name: Clone Symphony repository
+          ansible.builtin.git:
+            repo: "{{ symphony_repo_url }}"
+            dest: "{{ symphony_clone_dir }}"
+            version: "{{ symphony_branch }}"
+            depth: 1
+            single_branch: true
+            update: false
+
+        - name: Merge preserved content into cloned Symphony repository
+          ansible.builtin.copy:
+            src: "{{ symphony_staging_dir.path }}/existing/"
+            dest: "{{ symphony_clone_dir }}/"
+            remote_src: true
+
+        - name: Remove temporary staging directory
+          ansible.builtin.file:
+            path: "{{ symphony_staging_dir.path }}"
+            state: absent
+
+      rescue:
+        - name: Remove incomplete Symphony clone
+          ansible.builtin.file:
+            path: "{{ symphony_clone_dir }}"
+            state: absent
+
+        - name: Restore original Symphony directory
+          ansible.builtin.command:
+            argv:
+              - mv
+              - "{{ symphony_staging_dir.path }}/existing"
+              - "{{ symphony_clone_dir }}"
+          changed_when: true
+
+        - name: Remove empty staging directory
+          ansible.builtin.file:
+            path: "{{ symphony_staging_dir.path }}"
+            state: absent
+
+        - name: Report clone failure
+          ansible.builtin.fail:
+            msg: >-
+              Symphony cloning or content merge failed. The original directory
+              was restored.
+
+- name: Clone Symphony repository into home directory
   ansible.builtin.git:
     repo: "{{ symphony_repo_url }}"
     dest: "{{ symphony_clone_dir }}"
@@ -8,4 +88,6 @@
     depth: 1
     single_branch: true
     update: false
+  when: not (symphony_clone_dir_stat.stat.isdir | default(false)) or
+        (symphony_git_stat.stat.exists | default(false))
   become: false

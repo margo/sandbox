@@ -28,3 +28,11 @@
     - role: uninstall_basic_utilities
       become: true
       tags: [never, hard]
+  tasks:
+    - name: Remove MIS generated items
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ svid_host_root }}"
+        - "{{ csr_remote_dir }}"

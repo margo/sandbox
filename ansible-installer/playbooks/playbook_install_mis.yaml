@@ -10,7 +10,7 @@
         name: preflight
       tags: always
     - name: Validate trust domain
-      ansible.builtin.import.role:
+      ansible.builtin.import_role:
         name: validate_trustdomain
       tags: always
 

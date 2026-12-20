@@ -75,7 +75,7 @@
     force: "{{ harbor_cert_regen }}"
     mode: "0644"
   when: harbor_cert_regen
-  register: harbor_cert
+  register: harbor_cert_result
 
 # ---------- Config + prepare ----------
 - name: Ship prepare script
@@ -105,7 +105,7 @@
   when: >-
     harbor_config.changed
     or harbor_prepare_script.changed
-    or (harbor_cert is defined and harbor_cert.changed)
+    or (harbor_cert_result is defined and harbor_cert_result.changed)
     or not harbor_compose_stat.stat.exists
 
 # ---------- Compose post-processing (data-based, idempotent) ----------

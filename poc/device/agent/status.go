@@ -232,9 +232,9 @@ func (sr *StatusReporter) reportStatus(appID string, record *database.Deployment
 				"detail", pd.Detail,
 				"retryable", pd.IsRetryable(),
 			)
-			// 403 — device relationship retired, stop retrying
+			// 403 — workloadtarget relationship retired, stop retrying
 			if pd.Status == http.StatusForbidden {
-				sr.log.Errorw("Device not authorized — capabilities may need re-registration",
+				sr.log.Errorw("workloadtarget not authorized — capabilities may need re-registration",
 					"appId", appID, "type", pd.Type)
 			}
 		} else {

@@ -227,10 +227,10 @@ Add the SPIFFE IDs of the WFM Clients that WFM accepts. You can change this list
 
 Example SPIFFE IDs with the default trust domain `margo.org`:
 
-| Device | SPIFFE ID |
+| workloadtarget | SPIFFE ID |
 |--------|-----------|
-| Docker device (Device VM 2) | `spiffe://margo.org/margo/wfm/wfm1/client/compose-client` |
-| K3s device (Device VM 1) | `spiffe://margo.org/margo/wfm/wfm1/client/helm-client` |
+| Docker workloadtarget (workloadtarget VM 2) | `spiffe://margo.org/margo/wfm/wfm1/client/compose-client` |
+| K3s workloadtarget (workloadtarget VM 1) | `spiffe://margo.org/margo/wfm/wfm1/client/helm-client` |
 
 > **Important:** If you changed the trust domain during MIS setup, replace `margo.org` in each SPIFFE ID with your trust domain. The SPIFFE ID must match the trust domain that MIS uses.
 
@@ -422,7 +422,7 @@ Stops the Symphony service. It asks for flushing redis data as well.
    ```
 2. Select **4) Symphony: Stop**.
    When prompted about Redis data, choose whether to delete it:
-      - Enter **y** to delete the Redis data. All WFM workload and device data is lost.
+      - Enter **y** to delete the Redis data. All WFM workload and workloadtarget data is lost.
       - Enter **n** to keep the Redis data.
 
    **Example output:**
@@ -434,12 +434,12 @@ Stops the Symphony service. It asks for flushing redis data as well.
    ✔ Container symphony-api-container Removed                                                                                                                                            10.2s
    ✅ Symphony API container stopped successfully.
 
-   ⚠️  Warning: Deleting Redis data will require device re-onboarding
+   ⚠️  Warning: Deleting Redis data will require workloadtarget re-onboarding
    Do you want to delete Redis data? (y/n): y
    Flushing Redis data...
    OK
    ✅ Redis data deleted successfully
-   ℹ️ Device re-onboarding will be required
+   ℹ️ workloadtarget re-onboarding will be required
 
    Press Enter to continue...
    ```

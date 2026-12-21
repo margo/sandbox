@@ -548,7 +548,7 @@ func (sbiClient *SbiHttpClient) ReportDeviceProfile(
 		overrideOptions...,
 	)
 	if err != nil {
-		return fmt.Errorf("failed to report device profile: %w", err)
+		return fmt.Errorf("failed to report workloadtarget profile: %w", err)
 	}
 	defer resp.Body.Close()
 

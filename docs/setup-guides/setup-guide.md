@@ -40,10 +40,10 @@ This guide is an entry point for setting up the Code First Sandbox. It covers th
 The sandbox runs these components along with observability stack across three VMs:
 
 - **Margo Identity Service (MIS)** & **Workload Fleet Manager (WFM)**: MIS issues X.509-SVIDs and serves the Trust Bundle. WFM manages workloads and devices.
-- **Compose based WFM Client**: runs on device VM 1 and connects to WFM.
-- **helm based WFM Client**: runs on device VM 2 and connects to WFM.
+- **Compose based WFM Client**: runs on workloadtarget VM 1 and connects to WFM.
+- **helm based WFM Client**: runs on workloadtarget VM 2 and connects to WFM.
 
-MIS and WFM run on the main VM. Each device VM runs one device type.
+MIS and WFM run on the main VM. Each workloadtarget VM runs one workloadtarget type.
 
 > **Bring your own component:** Each component section can be followed on its own. If you already run your own MIS, WFM, or WFM Client, you only need the section for the component you are replacing, plus the shared steps in this guide.
 
@@ -67,7 +67,7 @@ MIS and WFM run on the main VM. Each device VM runs one device type.
 - All VMs must reach each other on the same network, with static IP addresses.
 - VM hostnames must be lowercase.
 
-> **Warning:** If you deploy on corporate machines or within a corporate network, you must address any special networking requirements to allow internet access. This may include proxy configuration, certificates, or firewall rules. These are outside the scope of this documentation. This warning applies to the main VM and every device VM when running the setup scripts (`mis.sh`, `wfm.sh`, and `device-agent.sh`).
+> **Warning:** If you deploy on corporate machines or within a corporate network, you must address any special networking requirements to allow internet access. This may include proxy configuration, certificates, or firewall rules. These are outside the scope of this documentation. This warning applies to the main VM and every workloadtarget VM when running the setup scripts (`mis.sh`, `wfm.sh`, and `device-agent.sh`).
 
 ### Virtual Machines
 
@@ -76,8 +76,8 @@ You need three VMs:
 | VM | Role | vCPU | Memory | Storage | Hosts |
 |----|------|------|--------|---------|-------|
 | **Main VM (WFM, MIS, Observability Stack)** | Runs Workload Fleet Manager, Margo Identity Service and Observability stack | 8 | 16 GB | 100 GB | WFM, MIS |
-| **Device VM 1 (Helm-capable device with WFM Client, OTEL collector)** | 	Runs Kubernetes-based device (k3s) with WFM Client and OTEL Collector | 4 | 4-8 GB | 50 GB | WFM Client (K3s) |
-| **Device VM 2 (Compose-capable device with WFM Client, OTEL collector)** | Runs Docker-based device with WFM Client and OTEL Collector | 4 | 4-8 GB | 50 GB | WFM Client (Docker) |
+| **workloadtarget VM 1 (Helm-capable workloadtarget with WFM Client, OTEL collector)** | 	Runs Kubernetes-based workloadtarget (k3s) with WFM Client and OTEL Collector | 4 | 4-8 GB | 50 GB | WFM Client (K3s) |
+| **workloadtarget VM 2 (Compose-capable workloadtarget with WFM Client, OTEL collector)** | Runs Docker-based workloadtarget with WFM Client and OTEL Collector | 4 | 4-8 GB | 50 GB | WFM Client (Docker) |
 
 > **Note:** MIS can run on a separate VM. The steps in this sandbox assume it runs on the main VM.
 
@@ -206,23 +206,23 @@ Your WFM replaces the sandbox WFM. Use the sandbox MIS for the artifacts. Confir
 
 ## Step 5: WFM Client
 
-The WFM Client runs on the device VMs and connects to WFM. You can use the sandbox WFM Client, or bring your own.
+The WFM Client runs on the workloadtarget VMs and connects to WFM. You can use the sandbox WFM Client, or bring your own.
 
 ### Choose Your WFM Client
 
-The WFM Client is required on each device VM. Choose one of the following options:
+The WFM Client is required on each workloadtarget VM. Choose one of the following options:
 
 - **Use the sandbox WFM Client:** Follow the [Install the Sandbox WFM Client](#install-the-sandbox-wfm-client) subsection below.
 - **Bring your own WFM Client:** Follow the [Bring Your Own WFM Client](#bring-your-own-wfm-client) subsection below. Skip the sandbox WFM Client steps.
 
 ### Install the Sandbox WFM Client
 
-To use the sandbox WFM Client, follow the **Installation** section of the [WFM Client guide](./device-agent-setup-guide.md). That guide covers the security file copy, runtime prerequisites for K3s (Device VM 1) and Docker (Device VM 2), WFM authorization, and WFM Client startup. When it is complete, return to this guide to continue with Operation.
+To use the sandbox WFM Client, follow the **Installation** section of the [WFM Client guide](./device-agent-setup-guide.md). That guide covers the security file copy, runtime prerequisites for K3s (workloadtarget VM 1) and Docker (workloadtarget VM 2), WFM authorization, and WFM Client startup. When it is complete, return to this guide to continue with Operation.
  
 
 ### Bring Your Own WFM Client
 
-If you are a WFM Client or device vendor and want to test your device with the sandbox, your WFM Client must:
+If you are a WFM Client or workloadtarget vendor and want to test your workloadtarget with the sandbox, your WFM Client must:
 
 1. **Consume the MIS artifacts** from the [MIS section](#step-3-margo-identity-service-mis):
    - **Discovery URL** (optional), or **Trust Bundle URI** (optional).
@@ -247,11 +247,11 @@ For renewing, reissuing, or revoking SVIDs, see the [Identity Lifecycle](./ident
 
 Run the cleanup steps in reverse order: WFM Client, then WFM, then MIS. Complete each step on the VM listed before you move to the next one.
 
-1. **Clean up the WFM Client** on each device VM. Follow the same steps for both the Compose-capable device and the Helm-capable device:
-   1. On the device VM, follow the [WFM Client Cleanup](./device-agent-setup-guide.md#section-2-cleanup) section of the [WFM Client guide](./device-agent-setup-guide.md).
-   2. Optional: remove the device identity and trust material as described in [Remove the Device Identity and Trust Material](./device-agent-setup-guide.md#22-remove-the-device-identity-and-trust-material-manual-optional).
+1. **Clean up the WFM Client** on each workloadtarget VM. Follow the same steps for both the Compose-capable workloadtarget and the Helm-capable device:
+   1. On the workloadtarget VM, follow the [WFM Client Cleanup](./device-agent-setup-guide.md#section-2-cleanup) section of the [WFM Client guide](./device-agent-setup-guide.md).
+   2. Optional: remove the workloadtarget identity and trust material as described in [Remove the workloadtarget Identity and Trust Material](./device-agent-setup-guide.md#22-remove-the-device-identity-and-trust-material-manual-optional).
 
-   > **End of step 1.** The WFM Client is removed from all device VMs.
+   > **End of step 1.** The WFM Client is removed from all workloadtarget VMs.
 
 2. **Clean up WFM** on the main VM:
    1. Follow the [WFM Cleanup](./wfm-setup-guide.md#section-3-cleanup) section of the [WFM guide](./wfm-setup-guide.md). Run the steps in order: stop Symphony, uninstall the observability stack, then uninstall the WFM prerequisites.

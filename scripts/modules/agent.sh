@@ -98,6 +98,7 @@ enable_kubernetes_runtime() {
   "$CONFIG_FILE"
 
   sed -i 's|kubeconfigPath:.*|kubeconfigPath: ""|' "$CONFIG_FILE"
+  sed -i 's|readFromFile:.*|readFromFile: /profile/profiles.json|' "$CONFIG_FILE"
 
   echo "✅ Kubernetes runtime enabled with ServiceAccount authentication"
 }
@@ -365,6 +366,7 @@ build_start_device_agent_k3s_service() {
         --set persistence.enabled=true \
         --set persistence.size=1Gi \
         --set authorizedFileDirectory.hostPath="$HOME/sandbox/helmchart/authorized" \
+        --set profile.hostPath="$HOME/sandbox/helmchart/config" \
         --debug \
         --wait
     helm_exit=$?

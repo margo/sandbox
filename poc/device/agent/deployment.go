@@ -26,31 +26,31 @@ type DeploymentManagerIfc interface {
 }
 
 type DeploymentManager struct {
-	database      database.DatabaseIfc
-	helmClient    *workloads.HelmClient
-	composeClient *operation.DockerComposeClient
-	deviceProfile *types.DeviceProfile
-	log           *zap.SugaredLogger
-	stopChan      chan struct{}
+	database              database.DatabaseIfc
+	helmClient            *workloads.HelmClient
+	composeClient         *operation.DockerComposeClient
+	workloadTargetProfile *types.WorkloadTargetProfile
+	log                   *zap.SugaredLogger
+	stopChan              chan struct{}
 	//  Mutex to prevent concurrent reconciliation
 	reconcileLocks sync.Map // map[deploymentId]bool
 }
 
 func NewDeploymentManager(
 	db database.DatabaseIfc,
-	deviceProfile *types.DeviceProfile,
+	workloadTargetProfile *types.WorkloadTargetProfile,
 	helmClient *workloads.HelmClient,
 	composeClient *operation.DockerComposeClient,
 	log *zap.SugaredLogger,
 ) *DeploymentManager {
 	return &DeploymentManager{
-		database:       db,
-		helmClient:     helmClient,
-		composeClient:  composeClient,
-		log:            log,
-		deviceProfile:  deviceProfile,
-		stopChan:       make(chan struct{}),
-		reconcileLocks: sync.Map{},
+		database:              db,
+		helmClient:            helmClient,
+		composeClient:         composeClient,
+		log:                   log,
+		workloadTargetProfile: workloadTargetProfile,
+		stopChan:              make(chan struct{}),
+		reconcileLocks:        sync.Map{},
 	}
 }
 
@@ -209,7 +209,7 @@ func (dm *DeploymentManager) checkDeviceEligibility(
 ) (bool, string, error) {
 	matcher := matcher.New()
 	ok, reason, err := matcher.IsTargetEligible(
-		&dm.deviceProfile.Profile,
+		&dm.workloadTargetProfile.Profile,
 		desiredState.Spec.DeploymentProfile.Key,
 		desiredState.Spec.DeploymentProfile.PlacementConstraints,
 	)
@@ -346,7 +346,7 @@ func (dm *DeploymentManager) deployOrUpdate(
 				}{
 					Code:    GetAddress("DEPLOYMENT_ERROR"),
 					Message: &errMsg,
-					Source:  &dm.deviceProfile.WorkloadTargetId,
+					Source:  &dm.workloadTargetProfile.WorkloadTargetId,
 				},
 			})
 		}
@@ -637,7 +637,7 @@ func (dm *DeploymentManager) remove(ctx context.Context, deploymentId string) {
 				}{
 					Code:    GetAddress("REMOVAL_ERROR"),
 					Message: GetAddress(removeErr.Error()),
-					Source:  &dm.deviceProfile.WorkloadTargetId,
+					Source:  &dm.workloadTargetProfile.WorkloadTargetId,
 				},
 			})
 		} else {

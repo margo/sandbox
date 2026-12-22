@@ -168,8 +168,8 @@ scp <user>@<IP of main VM>:$HOME/mis-deployment/certs/https-ca-trust-pin.txt $HO
 
 From the WFM Client menu, select the option for your device type:
 
-- **3) WFM-Client-Start(docker-compose-device)** for a Compose-capable device
-- **5) WFM-Client-Start(k3s-device)** for a Helm-capable device
+- **3) WFM-Client-Start(docker-compose-device)** for a Compose-capable device.
+- **5) WFM-Client-Start(k3s-device)** for a Helm-capable device. 
 
 The script checks the identity files and trust material before it starts. If it reports a missing file, return to Section 1.3 or 1.4.
 

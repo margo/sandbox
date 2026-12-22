@@ -21,7 +21,7 @@ stateSeeking: {interval: 15}
 runtimes:
   - type: KUBERNETES
     kubernetes: {kubeconfigPath: /tmp/kc}
-deviceProfile: {readFromFile: caps.json}
+workloadTargetProfile: {readFromFile: caps.json}
 `
 
 // newTestSyncer loads a config (base + bundleYAML) via types.LoadConfig so

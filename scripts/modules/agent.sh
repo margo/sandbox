@@ -98,6 +98,7 @@ enable_kubernetes_runtime() {
   "$CONFIG_FILE"
 
   sed -i 's|kubeconfigPath:.*|kubeconfigPath: ""|' "$CONFIG_FILE"
+  sed -i 's|readFromFile:.*|readFromFile: /profile/profiles.json|' "$CONFIG_FILE"
 
   echo "✅ Kubernetes runtime enabled with ServiceAccount authentication"
 }
@@ -155,39 +156,6 @@ build_device_agent_docker() {
 # ----------------------------
 # Docker Service Functions
 # ----------------------------
-create_device_agent_systemd_service() {
-  echo "🔧 Creating systemd service for device-agent auto-start..."
-
-  local compose_dir="$HOME/sandbox/docker-compose"
-
-  sudo tee /etc/systemd/system/device-agent.service > /dev/null <<EOF
-[Unit]
-Description=Margo Device Agent
-Requires=docker.service
-After=docker.service network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-WorkingDirectory=${compose_dir}
-ExecStartPre=/bin/sleep 10
-ExecStart=/usr/bin/docker compose up -d
-ExecStop=/usr/bin/docker compose down
-TimeoutStartSec=0
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-  sudo systemctl daemon-reload
-  sudo systemctl enable device-agent.service
-
-  echo "✅ Device-agent systemd service created and enabled"
-  echo "📋 Service will start device-agent automatically on boot"
-  echo "📁 Working directory: ${compose_dir}"
-}
-
 start_device_agent_docker_service() {
   echo 'Starting workload-fleet-management-client...'
   cd "$HOME/sandbox/docker-compose"
@@ -398,6 +366,7 @@ build_start_device_agent_k3s_service() {
         --set persistence.enabled=true \
         --set persistence.size=1Gi \
         --set authorizedFileDirectory.hostPath="$HOME/sandbox/helmchart/authorized" \
+        --set profile.hostPath="$HOME/sandbox/helmchart/config" \
         --debug \
         --wait
     helm_exit=$?

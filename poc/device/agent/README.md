@@ -95,7 +95,7 @@ vim config/config.yaml
 - `wfm.sbiUrl` — the WFM SBI endpoint.
 - `stateSeeking.interval` — desired-state polling interval in seconds.
 - `runtimes` — enabled runtime clients. The checked-in example enables Kubernetes/Helm; Docker Compose can be enabled by adding a `DOCKER` entry with its Docker socket URL.
-- `deviceProfile.readFromFile` — path to the workload target profiles JSON document.
+- `workloadTargetProfile.readFromFile` — path to the workload target profiles JSON document.
 
 Paths are resolved by the process, so use paths valid from the directory where the agent is started. The MIAF certificate, private key, CA certificate and trust bundle are sensitive trust material and must be readable only by the agent account.
 
@@ -124,7 +124,7 @@ runtimes:
   - type: KUBERNETES
     kubernetes:
       kubeconfigPath: /root/.kube/config
-deviceProfile:
+workloadTargetProfile:
   readFromFile: ./config/profiles.json
 ```
 

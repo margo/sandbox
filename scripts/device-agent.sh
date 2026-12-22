@@ -424,10 +424,10 @@ validate_and_copy_certs() {
 # ----------------------------
 install_basic_utilities() {
   sudo apt update -y
-  sudo apt install -y curl git dos2unix build-essential gcc libc6-dev
+  sudo apt install -y curl git dos2unix build-essential gcc libc6-dev nano
   sudo wget "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_${YQ_ARCH}" -O /usr/local/bin/yq
   sudo chmod +x /usr/local/bin/yq
-  echo "Installation complete: curl, git, and build tools installed."
+  echo "Installation complete: curl, git, nano, and build tools installed."
 
   # Only install Helm for k3s device type
   if [ "$DEVICE_TYPE" = "k3s" ]; then
@@ -669,6 +669,97 @@ generate_svid_instructions() {
   fi
 }
 
+update_workload_target_profile() {
+  local runtime_subpath
+  if [[ "$DEVICE_TYPE" == "docker" ]]; then
+    runtime_subpath="docker-compose/config/profiles.json"
+  else
+    runtime_subpath="helmchart/config/profiles.json"
+  fi
+
+  local repo_root
+  repo_root="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+  local profile_file=""
+  local is_fallback=false
+
+  for candidate in \
+    "$HOME/sandbox/$runtime_subpath" \
+    "$repo_root/$runtime_subpath"; do
+    if [[ -f "$candidate" ]]; then
+      profile_file="$candidate"
+      break
+    fi
+  done
+
+  if [[ -z "$profile_file" ]]; then
+    for candidate in \
+      "$HOME/sandbox/poc/device/agent/config/profiles.json" \
+      "$repo_root/poc/device/agent/config/profiles.json"; do
+      if [[ -f "$candidate" ]]; then
+        profile_file="$candidate"
+        is_fallback=true
+        break
+      fi
+    done
+  fi
+
+  if [[ -z "$profile_file" ]]; then
+    echo "[ERROR] profiles.json not found for device type '$DEVICE_TYPE'."
+    return 1
+  fi
+
+  if [[ "$is_fallback" == true ]]; then
+    echo "[WARN] Active runtime profiles.json not found at '$HOME/sandbox/$runtime_subpath'."
+    echo "[INFO] Falling back to template profile file: $profile_file"
+  fi
+
+  if ! command -v nano >/dev/null 2>&1; then
+    echo "[ERROR] 'nano' editor is not installed. Please install nano and try again."
+    return 1
+  fi
+
+  local backup_file
+  backup_file="$(mktemp)"
+  cp "$profile_file" "$backup_file"
+
+  echo "[INFO] Opening WorkloadTarget profile file in nano: $profile_file"
+
+  while true; do
+    if ! nano "$profile_file"; then
+      echo "[ERROR] nano exited with an error. Restoring previous content."
+      cp "$backup_file" "$profile_file"
+      rm -f "$backup_file"
+      return 1
+    fi
+
+    if cmp -s "$backup_file" "$profile_file"; then
+      echo "[INFO] No changes made to $profile_file."
+      break
+    fi
+
+    if command -v jq >/dev/null 2>&1; then
+      if ! jq empty "$profile_file" >/dev/null 2>&1; then
+        echo "[ERROR] Invalid JSON syntax in $profile_file."
+        read -rp "Re-open in nano to fix? (y/N to revert): " retry_choice
+        if [[ "$retry_choice" =~ ^[Yy]$ ]]; then
+          continue
+        else
+          cp "$backup_file" "$profile_file"
+          echo "[INFO] Reverted $profile_file to previous content."
+          rm -f "$backup_file"
+          return 1
+        fi
+      fi
+    fi
+
+    echo "[INFO] Updated WorkloadTarget profile characteristics in: $profile_file"
+    break
+  done
+
+  rm -f "$backup_file"
+}
+
 # ----------------------------
 # Menu Functions
 # ----------------------------
@@ -687,8 +778,9 @@ show_menu() {
   echo "10) cleanup-residual"
   echo "11) Generate Private Key & CSR (Enrolled Mode)"
   echo "12) Generate SVID certificate & key (Installed Mode)"
-  echo "13) Exit"
-  read -rp "Enter choice [1-13]: " choice
+  echo "13) Update WorkloadTarget profile characteristics"
+  echo "14) Exit"
+  read -rp "Enter choice [1-14]: " choice
   case $choice in
     1) install_prerequisites;;
     2) uninstall_prerequisites;;
@@ -702,7 +794,8 @@ show_menu() {
     10) cleanup_residual ;;
     11) generate_private_key_and_csr ;;
     12) generate_svid_instructions ;;
-    13) echo "👋 Goodbye!"; exit 0 ;;
+    13) update_workload_target_profile || true ;;
+    14) echo "👋 Goodbye!"; exit 0 ;;
     *) echo "Invalid choice" ;;
   esac
 
@@ -752,9 +845,10 @@ elif [[ "$1" == "docker" || "$1" == "k3s" ]] && [[ -n "$2" ]]; then
     otel-uninstall) uninstall_otel_collector_promtail_wrapper ;;
     cleanup) cleanup_residual ;;
     generate-csr) generate_private_key_and_csr ;;
+    update-profile) update_workload_target_profile ;;
     *)
       echo "[ERROR] Unknown command: $2"
-      echo "Available: install, uninstall, start-docker, stop-docker, start-k3s, stop-k3s, status, otel-install, otel-uninstall, cleanup, generate-csr"
+      echo "Available: install, uninstall, start-docker, stop-docker, start-k3s, stop-k3s, status, otel-install, otel-uninstall, cleanup, generate-csr, update-profile"
       exit 1
       ;;
   esac

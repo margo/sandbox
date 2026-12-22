@@ -472,7 +472,7 @@ type AppDeploymentProfile struct {
 	// Components Components of the deployment profile
 	Components []ApplicationDeploymentProfileComponent `json:"components"`
 
-	// Key Defines the deployment technology key for this deployment profile, e.g. `margo.org/deployment/helm` or `margo.org/deployment/compose`.
+	// Key Defines the deployment technology key for this deployment profile. See the applicable deployment technology specification for details on the key to use for the intended deployment technology.
 	Key string `json:"key"`
 
 	// PlacementConstraints Placement constraint match expressions, copied unchanged from the selected application description deployment profile, required for the application to be placed on a Workload Target.
@@ -509,7 +509,7 @@ type AppParameterValue struct {
 	Value interface{} `json:"value"`
 }
 
-// ApplicationDeploymentProfileComponent A component within a deployment profile. Uses the unified ComponentProperties shape — both Helm and Compose components share the same OCI coordinate structure.
+// ApplicationDeploymentProfileComponent A component within a deployment profile. Uses the unified ComponentProperties shape — all deployment technology components share the same OCI coordinate structure.
 type ApplicationDeploymentProfileComponent struct {
 	// Name Name of the component
 	Name       string `json:"name"`

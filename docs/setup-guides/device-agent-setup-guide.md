@@ -2,12 +2,12 @@
 
 # Workload Fleet Management Client Setup Guide
 
-This guide installs, operates, and cleans up the Workload Fleet Management Client (WFM Client) on a device VM. The WFM Client runs on K3s (Helm-capable device) or Docker (Compose-capable device). It uses an X.509-SVID issued by MIS to identify itself to WFM.
+This guide installs, operates, and cleans up the Workload Fleet Management Client (WFM Client) on a Workload Target VM. The WFM Client runs on K3s (Helm-capable device) or Docker (Compose-capable device). It uses an X.509-SVID issued by MIS to identify itself to WFM.
 
 > **Before you start:**
 > - MIS and WFM are running on the main VM. See the [WFM Setup Guide](./wfm-setup-guide.md).
 > - The WFM Client SPIFFE ID is authorized in WFM.
-> - Steps 1 and 2 of the [Setting Up the Code First Sandbox](./setup-guide.md) guide are complete on this device VM.
+> - Steps 1 and 2 of the [Setting Up the Code First Sandbox](./setup-guide.md) guide are complete on this Workload Target VM.
 
 ## Section 1: Installation
 
@@ -29,16 +29,16 @@ Set the WFM Client variables in `device-agent.env` before you run `device-agent.
 
 ### 1.2 Prepare the Identity Folder
 
-The WFM Client identity files are stored on the device VM in a directory for its device type.
+The WFM Client identity files are stored on the Workload Target VM in a directory for its Workload Target type.
 
-1. Create the folder for your device type:
+1. Create the folder for your Workload Target type:
 
-   **Compose-capable device (Docker):**
+   **Compose-capable Workload Target (Docker):**
    ```bash
    mkdir -p $HOME/certs/compose-identity
    ```
 
-   **Helm-capable device (K3s):**
+   **Helm-capable Workload Target (K3s):**
    ```bash
    mkdir -p $HOME/certs/helm-identity
    ```
@@ -51,8 +51,8 @@ The WFM Client needs an X.509-SVID and a private key. Choose one mode:
 
 | Mode | Who generates the private key | Use when |
 |------|------------------------------|----------|
-| **Installed** | The operator generates the key pair and certificate, using MIS | The private key can leave the device VM. |
-| **Enrolled** | The WFM Client generates its own key and CSR | The private key must stay on the device VM, for example in an HSM. |
+| **Installed** | The operator generates the key pair and certificate, using MIS | The private key can leave the Workload Target VM. |
+| **Enrolled** | The WFM Client generates its own key and CSR | The private key must stay on the Workload Target VM, for example in an HSM. |
 
 #### Option A: Installed Mode
 
@@ -62,7 +62,7 @@ Use Installed mode when MIS should generate the private key for the WFM Client.
    - WFM ID: `wfm1`
    - WFM Client ID: `compose-client` (Compose device) or `helm-client` (Helm device)
 
-2. On the **device VM**, copy the generated files into the identity folder. If you use `scp`, run the command for your device type. Replace `<user>` and `<ip of main vm>` with your values.
+2. On the **Workload Target VM**, copy the generated files into the identity folder. If you use `scp`, run the command for your Workload Target type. Replace `<user>` and `<ip of main vm>` with your values.
 
    **Compose-capable device:**
    ```bash
@@ -82,18 +82,18 @@ Use Installed mode when MIS should generate the private key for the WFM Client.
 
 #### Option B: Enrolled Mode
 
-Use Enrolled mode when the WFM Client private key must stay on the device VM.
+Use Enrolled mode when the WFM Client private key must stay on the Workload Target VM.
 
-1. On the **device VM**, open the WFM Client menu:
+1. On the **Workload Target VM**, open the WFM Client menu:
    ```bash
    cd $HOME/workspace/sandbox/scripts
    sudo -E bash device-agent.sh
    ```
-2. Select **11) Generate Private Key & CSR (Enrolled Mode)**. The script asks for an optional SPIFFE ID. It creates the private key and CSR in `$HOME/certs/compose-identity` or `$HOME/certs/helm-identity`, based on the device type you selected.
+2. Select **11) Generate Private Key & CSR (Enrolled Mode)**. The script asks for an optional SPIFFE ID. It creates the private key and CSR in `$HOME/certs/compose-identity` or `$HOME/certs/helm-identity`, based on the Workload Target type you selected.
 
    > **Note (renewal):** If a valid private key already exists in the identity folder, the script reuses it and creates only a fresh CSR. The key pair does not change.
 
-3. Copy the CSR to the main VM. Run these commands on the **device VM**. Replace `<user>` and `<ip of main vm>` with your values.
+3. Copy the CSR to the main VM. Run these commands on the **Workload Target VM**. Replace `<user>` and `<ip of main vm>` with your values.
 
    **Compose-capable device:**
    ```bash
@@ -109,7 +109,7 @@ Use Enrolled mode when the WFM Client private key must stay on the device VM.
    - WFM ID: `wfm1`
    - WFM Client ID: `compose-client` (Compose device) or `helm-client` (Helm device)
 
-5. On the **device VM**, copy the signed certificate back. Run the command for your device type:
+5. On the **Workload Target VM**, copy the signed certificate back. Run the command for your Workload Target type:
 
    **Compose-capable device:**
    ```bash
@@ -125,7 +125,7 @@ Use Enrolled mode when the WFM Client private key must stay on the device VM.
 
 ### 1.4 Copy Shared Trust Material (Both Modes)
 
-Run these steps on the **device VM** for both Installed and Enrolled modes. Replace `<user>` and `<IP of main VM>` with your values.
+Run these steps on the **Workload Target VM** for both Installed and Enrolled modes. Replace `<user>` and `<IP of main VM>` with your values.
 
 ```bash
 scp <user>@<IP of main VM>:$HOME/mis-deployment/certs/https-ca.crt $HOME/certs/
@@ -166,7 +166,7 @@ scp <user>@<IP of main VM>:$HOME/mis-deployment/certs/https-ca-trust-pin.txt $HO
 
 ### 1.6 Start the WFM Client
 
-From the WFM Client menu, select the option for your device type:
+From the WFM Client menu, select the option for your Workload Target type:
 
 - **3) WFM-Client-Start(docker-compose-device)** for a Compose-capable device.
 - **5) WFM-Client-Start(k3s-device)** for a Helm-capable device. 
@@ -184,7 +184,7 @@ The script checks the identity files and trust material before it starts. If it 
 
 ### 1.8 Add Monitoring (Observability)
 
-From the WFM Client menu, select **8) OTEL-collector-promtail-installation**. This option installs the OTEL Collector and Promtail on the device VM.
+From the WFM Client menu, select **8) OTEL-collector-promtail-installation**. This option installs the OTEL Collector and Promtail on the Workload Target VM.
 
 The observability stack pushes data to the following ports on the main VM:
 
@@ -200,7 +200,7 @@ The observability stack pushes data to the following ports on the main VM:
 >
 > Next, choose one of the following:
 > - **Continue operations:** Return to the [Setting Up the Code First Sandbox - Operations](./setup-guide.md#operation) guide to interact with the Sandbox.
-> - **Clean up:** Read [Section 2: Cleanup](#section-2-cleanup) to learn how to remove the WFM Client and, optionally, reset the device identity.
+> - **Clean up:** Read [Section 2: Cleanup](#section-2-cleanup) to learn how to remove the WFM Client and, optionally, reset the Workload Target identity.
 
 
 ## Section 2: Cleanup
@@ -218,7 +218,7 @@ Run the steps in order. Each step depends on the previous one.
    sudo -E bash device-agent.sh
    ```
 3. Uninstall the observability stack. Select **9) OTEL-collector-promtail-uninstallation**. This option removes the OTEL Collector and Promtail installed in step 1.9.
-4. Stop the WFM Client for your device type:
+4. Stop the WFM Client for your Workload Target type:
    - **4) WFM-Client-Stop (docker-compose-device)** for a Compose-capable device
    - **6) WFM-Client-Stop (k3s-device)** for a Helm-capable device
 
@@ -229,7 +229,7 @@ Run the steps in order. Each step depends on the previous one.
 
 > **End of step 2.1.** The WFM Client and its installation files are removed.
 
-### 2.2 Remove the Device Identity and Trust Material (Manual, Optional)
+### 2.2 Remove the Workload Target Identity and Trust Material (Manual, Optional)
 
 The cleanup in step 2.1 does not remove `$HOME/certs`. Remove this directory manually only when you want to reset the entire identity, including the SVID, private key, and trust material.
 
@@ -239,7 +239,7 @@ The cleanup in step 2.1 does not remove `$HOME/certs`. Remove this directory man
 rm -rf $HOME/certs
 ```
 
-> **End of step 2.2.** The device identity is reset.
+> **End of step 2.2.** The Workload Target identity is reset.
 ---
 
 **Next:** Return to the [Setting Up the Code First Sandbox - Cleanup](./setup-guide.md#cleanup) guide.

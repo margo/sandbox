@@ -297,7 +297,7 @@ func (dm *DeploymentManager) deployOrUpdate(
 		//  Check if Helm client is available
 		if dm.helmClient == nil {
 			err = fmt.Errorf(
-				"helm client not initialized (device may not support Helm deployments)",
+				"helm client not initialized (Workload Target may not support Helm deployments)",
 			)
 		} else {
 			err = dm.deployOrUpdateHelm(ctx, deploymentId, appDeployment)
@@ -307,7 +307,7 @@ func (dm *DeploymentManager) deployOrUpdate(
 		// Check if Compose client is available
 		if dm.composeClient == nil {
 			err = fmt.Errorf(
-				"docker Compose client not initialized (device may not support Compose deployments)",
+				"docker Compose client not initialized (Workload Target may not support Compose deployments)",
 			)
 		} else {
 			err = dm.deployOrUpdateCompose(ctx, deploymentId, appDeployment)

@@ -46,7 +46,7 @@ func NewDeviceSettings(
 ) (*DeviceClientSettings, error) {
 	existingRecord, err := db.GetDeviceSettings()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get device settings from database, %s", err.Error())
+		return nil, fmt.Errorf("failed to get Workload Target settings from database: %w", err)
 	}
 
 	settings := &DeviceClientSettings{

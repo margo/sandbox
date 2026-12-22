@@ -63,20 +63,20 @@ func extractRefreshHint(bundle []byte) (uint32, bool) {
 	return uint32(*doc.RefreshHint), true
 }
 
-// Start initialises the trust bundle getter from device settings, performs an
+// Start initialises the trust bundle getter from Workload Target settings, performs an
 // immediate trust bundle fetch, and launches a background goroutine that
 // refreshes the bundle on the configured (or hint-derived) interval.
 //
-// If device settings cannot be read or the getter cannot be constructed, Start
+// If Workload Target settings cannot be read or the getter cannot be constructed, Start
 // logs the error and returns without launching the background goroutine.
 func (tbc *TrustBundleCacher) Start() error {
 	tbc.log.Infow("TrustBundleCacher starting")
 
-	// ── Step 1: Read device settings to configure the trust bundle getter ─────
+	// ── Step 1: Read Workload Target settings to configure the trust bundle getter ─────
 
 	deviceSettings, err := tbc.database.GetDeviceSettings()
 	if err != nil {
-		tbc.log.Errorw("Failed to fetch device settings; TrustBundleCacher will not start",
+		tbc.log.Errorw("Failed to fetch Workload Target settings; TrustBundleCacher will not start",
 			"error", err)
 		return err
 	}

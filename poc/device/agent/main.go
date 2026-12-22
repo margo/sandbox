@@ -30,8 +30,8 @@ import (
 	"go.uber.org/zap"
 )
 
-// 1. Device onboarding on wfm
-// 2. Device profile reporting to the wfm
+// 1. Workload Target onboarding on wfm
+// 2. Workload Target profile reporting to the wfm
 // 3. State seeking/syncing with wfm
 // 4. Deployment status updates to the wfm
 type Agent struct {
@@ -185,11 +185,11 @@ func NewAgent(configPath string) (*Agent, error) {
 	var deviceSettings *DeviceClientSettings
 	deviceSettings, err = NewDeviceSettings(wfmClient, db, log, opts...)
 	if err != nil {
-		return nil, fmt.Errorf("failed to initialize device settings: %w", err)
+		return nil, fmt.Errorf("failed to initialize Workload Target settings: %w", err)
 	}
 
 	log.Infow(
-		"Device details",
+		"Workload Target details",
 		"workloadTargetId", workloadTargetProfile.WorkloadTargetId,
 	)
 
@@ -281,11 +281,11 @@ func (a *Agent) Start() error {
 	for {
 		reported := a.profileWatcher.Report(a.worklaodTargetProfile)
 		if reported {
-			// device profile reported successfully. Break from this loop.
+			// Workload Target profile reported successfully. Break from this loop.
 			break
 		}
 		a.log.Errorw(
-			"failed to report the device profile, will try again in 5 seconds",
+			"failed to report the Workload Target profile, will try again in 5 seconds",
 			"err",
 			err,
 		)
@@ -334,11 +334,11 @@ func main() {
 	configPath := flag.String(
 		"config",
 		"poc/device/agent/config/config.yaml", // default value
-		"Path to the YAML configuration file for the Margo device agent",
+		"Path to the YAML configuration file for the Margo Workload Target agent",
 	)
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: %s [options]\n", os.Args[0])
-		fmt.Fprintf(os.Stderr, "\nMargo Device Workload Fleet Management Client\n\n")
+		fmt.Fprintf(os.Stderr, "\nMargo Workload Target Workload Fleet Management Client\n\n")
 		fmt.Fprintf(os.Stderr, "Options:\n")
 		flag.PrintDefaults()
 	}

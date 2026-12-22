@@ -1,5 +1,5 @@
 #!/bin/bash
-# modules/device/agent.sh - Device agent management functions
+# modules/device/agent.sh -   WFM client management functions
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 

@@ -513,7 +513,7 @@ jobs:
           docker logs symphony-api-container --tail=100 2>&1 || \
             echo "Could not retrieve Symphony logs"
 
-      # ── Device agents: SVIDs + MIS trust anchor + trust bundle (no authorized.json) ──
+      # ── WFM client : SVIDs + MIS trust anchor + trust bundle (no authorized.json) ──
       - name: WFM-Client - Setup
         working-directory: scripts
         run: |

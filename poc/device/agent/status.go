@@ -234,8 +234,8 @@ func (sr *StatusReporter) reportStatus(appID string, record *database.Deployment
 			)
 			// 403 — Workload Target relationship retired, stop retrying
 			if pd.Status == http.StatusForbidden {
-				sr.log.Errorw("Workload Target not authorized — workload profile characteristics may need re-registration",
-					"appId", appID, "type", pd.Type)
+				sr.log.Errorw("Workload Target not authorized"+
+					"workload profile characteristics may need re-registration", "appId", appID, "type", pd.Type)
 			}
 		} else {
 			sr.log.Errorw("Failed to report status", "appId", appID, "error", err)

@@ -27,7 +27,7 @@ Ensure the following before proceeding:
 
 For MIS startup instructions, see [MIS Setup Guide](./setup-guides/mis-setup-guide.md) for the sandbox deployment or [Run locally](../mis/README.md#run-locally) for the MIS binary.
 
-👉 Note: The WFM Client is not strictly dependent on the observability stack, but skipping it may result in non-compliance with Margo workloadtarget requirements.
+👉 Note: The WFM Client is not strictly dependent on the observability stack, but skipping it may result in non-compliance with Margo Workload Target requirements.
 
 ---
 
@@ -48,7 +48,7 @@ If other components (e.g., WFM) are running on the same machine, additional reso
 
 ## ⚙️ Getting Started
 
-### ✅ Step 1: Obtain workloadtarget Identity (X.509 SVID)
+### ✅ Step 1: Obtain Workload Target Identity (X.509 SVID)
 
 The WFM Client requires an X.509 SVID issued by a MIS. Choose the path that matches your setup.
 
@@ -56,7 +56,7 @@ The WFM Client requires an X.509 SVID issued by a MIS. Choose the path that matc
 
 #### 🔹 Option A: Using Your Operator's MIS
 
-If your operator provides a MIS, mint an X.509 SVID and key for the workloadtarget using that MIS, and obtain the MIS HTTPS CA certificate from your operator.
+If your operator provides a MIS, mint an X.509 SVID and key for the Workload Target using that MIS, and obtain the MIS HTTPS CA certificate from your operator.
 
 Once you have the files, place them as follows:
 
@@ -82,8 +82,8 @@ The script will guide you through:
 
 1. **Trust Domain** — e.g. `margo.org`
 2. **Principal** — select `2) WFM Client` for a WFM Client identity
-3. **WFM ID** — identifies the Workflow Manager this workloadtarget belongs to
-4. **WFM Client ID** — uniquely identifies this workloadtarget within the WFM
+3. **WFM ID** — identifies the Workflow Manager this Workload Target belongs to
+4. **WFM Client ID** — uniquely identifies this Workload Target within the WFM
 5. **TTL** — validity period in seconds (default: 90 days / `7776000`)
 6. **DNS SANs** — optional; press Enter to skip
 

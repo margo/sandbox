@@ -44,7 +44,7 @@ Development toolsets used and their purposes:
 
 #### K3s (Lightweight Kubernetes)
 - **Version**: v1.31.4+k3s1 (`K3S_VERSION`)
-- **Installed by**: `wfm.sh` (`setup_k3s`), `device-agent.sh` (k3s workloadtarget type only)
+- **Installed by**: `wfm.sh` (`setup_k3s`), `device-agent.sh` (k3s Workload Target type only)
 - **Uses**:
   - Running Workload Fleet Management Client pods with ServiceAccount authentication
   - Container orchestration for production workloads
@@ -52,7 +52,7 @@ Development toolsets used and their purposes:
 
 #### Helm
 - **Version**: 3.15.1
-- **Installed by**: `wfm.sh` (always), `device-agent.sh` (k3s workloadtarget type only)
+- **Installed by**: `wfm.sh` (always), `device-agent.sh` (k3s Workload Target type only)
 - **Uses**:
   - Package management for Kubernetes applications
   - Deploying Workload Fleet Management Client and workload charts
@@ -129,7 +129,7 @@ Development toolsets used and their purposes:
 #### OpenSSL
 - **Uses**:
   - Root CA certificate generation (MIS Minting and Normative Server)
-  - Certificate generation for workloadtarget and WFM identities
+  - Certificate generation for Workload Target and WFM identities
 
 ---
 
@@ -194,6 +194,6 @@ Development toolsets used and their purposes:
 - **Uses**:
   - Custom telemetry application.
   - Test application for deploying a custom application with telemetry capabilities.
-  - This is a sample online ordering application written in GO language which sends metrics and traces to OpenTelemetry collector. This application is defined as MARGO-specified application package and deployed as a workload on workloadtarget along with the collector. The MARGO package and application source code is available at [Custom OTEL](../poc/tests/artefacts/custom-otel-helm-app)
+  - This is a sample online ordering application written in GO language which sends metrics and traces to OpenTelemetry collector. This application is defined as MARGO-specified application package and deployed as a workload on Workload Target along with the collector. The MARGO package and application source code is available at [Custom OTEL](../poc/tests/artefacts/custom-otel-helm-app)
 
   - Demonstration of observability integration

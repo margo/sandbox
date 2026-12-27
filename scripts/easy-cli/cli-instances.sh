@@ -189,17 +189,27 @@ deploy_instance() {
   echo "🚀 Deploying '$package_id' to workloadTarget '$workload_target_id'..."
   
   if check_maestro_cli; then
-    if ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" apply -f "$deploy_file"; then
+    local deploy_output
+    local deploy_status=0
+    # Keep failures inside a conditional so set -e cannot bypass cleanup.
+    deploy_output=$("${MAESTRO_CLI_PATH}/maestro" wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" apply -f "$deploy_file" 2>&1) || deploy_status=$?
+    echo "$deploy_output"
+    if [ "$deploy_status" -eq 0 ] && ! echo "$deploy_output" | grep -Eqi "failed|error"; then
       echo "✅ Instance deployment request sent successfully!"
-      
       echo ""
       echo "📋 Updated deployments:"
-      ${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list deployment
+      "${MAESTRO_CLI_PATH}/maestro" wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" list deployment
     else
       echo "❌ Failed to deploy instance"
+      rm -f "$temp_instance_file"
+      return 1
     fi
+  else
+    echo "❌ Maestro CLI not available"
+    rm -f "$temp_instance_file"
+    return 1
   fi
-  
+
   # Cleanup temporary file
   rm -f "$temp_instance_file"
   
@@ -300,9 +310,9 @@ deploy_instance_non_interactive() {
   echo "🚀 Deploying '$package_id' to workloadTarget '$workload_target_id'..."
   if check_maestro_cli; then
     local deploy_output
-    deploy_output=$(${MAESTRO_CLI_PATH}/maestro wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" apply -f "$deploy_file" 2>&1)
-    # local deploy_status=$? contains the exit status of the most recently executed command
-    local deploy_status=$?
+    local deploy_status=0
+    # Guard the assignment: set -e must not bypass the error branch/cleanup.
+    deploy_output=$("${MAESTRO_CLI_PATH}/maestro" wfm --host "$EXPOSED_SYMPHONY_HOST" --port "$EXPOSED_SYMPHONY_PORT" apply -f "$deploy_file" 2>&1) || deploy_status=$?
     echo "$deploy_output"
 
     if [ $deploy_status -eq 0 ] && ! echo "$deploy_output" | grep -Eqi "failed|error"; then

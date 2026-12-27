@@ -45,3 +45,8 @@ persistence:
   # Storage class name (leave empty to use cluster default)
   # Examples: "standard", "gp2", "local-path"
   storageClassName: ""
+
+# Workload target profile hostPath configuration
+# Host directory containing profiles.json, mounted into the pod at /profile.
+profile:
+  hostPath: ""

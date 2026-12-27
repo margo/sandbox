@@ -25,28 +25,28 @@ type DeploymentMonitorIfc interface {
 }
 
 type DeploymentMonitor struct {
-	database      database.DatabaseIfc
-	deviceProfile *types.DeviceProfile
-	helmClient    *workloads.HelmClient
-	composeClient *operation.DockerComposeClient
-	log           *zap.SugaredLogger
-	stopChan      chan struct{}
+	database              database.DatabaseIfc
+	workloadTargetProfile *types.WorkloadTargetProfile
+	helmClient            *workloads.HelmClient
+	composeClient         *operation.DockerComposeClient
+	log                   *zap.SugaredLogger
+	stopChan              chan struct{}
 }
 
 func NewDeploymentMonitor(
 	db database.DatabaseIfc,
-	deviceProfile *types.DeviceProfile,
+	workloadTargetProfile *types.WorkloadTargetProfile,
 	helmClient *workloads.HelmClient,
 	composeClient *operation.DockerComposeClient,
 	log *zap.SugaredLogger,
 ) *DeploymentMonitor {
 	return &DeploymentMonitor{
-		database:      db,
-		helmClient:    helmClient,
-		composeClient: composeClient,
-		deviceProfile: deviceProfile,
-		log:           log,
-		stopChan:      make(chan struct{}),
+		database:              db,
+		helmClient:            helmClient,
+		composeClient:         composeClient,
+		workloadTargetProfile: workloadTargetProfile,
+		log:                   log,
+		stopChan:              make(chan struct{}),
 	}
 }
 
@@ -119,7 +119,7 @@ func (hm *DeploymentMonitor) checkDeployment(appID string) {
 				}{
 					Code:    GetAddress("HELM_STATUS_ERROR"),
 					Message: &errMsg,
-					Source:  pointers.Ptr(hm.deviceProfile.WorkloadTargetId),
+					Source:  pointers.Ptr(hm.workloadTargetProfile.WorkloadTargetId),
 				},
 			})
 			continue

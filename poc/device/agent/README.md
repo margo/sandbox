@@ -18,7 +18,7 @@ This repository contains a code-first-sandbox implementation that supports multi
 
 ## Overview
 
-The Device Workload Fleet Management Client runs on edge devices and provides these core responsibilities:
+The workloadtarget Workload Fleet Management Client runs on edge devices and provides these core responsibilities:
 
 - Establishing MIAF identity and authorization with the Margo compliant WFM
 - Reporting workload target profile characteristics (resources, peripherals, interfaces, and supported deployment technologies)
@@ -95,7 +95,7 @@ vim config/config.yaml
 - `wfm.sbiUrl` — the WFM SBI endpoint.
 - `stateSeeking.interval` — desired-state polling interval in seconds.
 - `runtimes` — enabled runtime clients. The checked-in example enables Kubernetes/Helm; Docker Compose can be enabled by adding a `DOCKER` entry with its Docker socket URL.
-- `deviceProfile.readFromFile` — path to the workload target profiles JSON document.
+- `workloadTargetProfile.readFromFile` — path to the workload target profiles JSON document.
 
 Paths are resolved by the process, so use paths valid from the directory where the agent is started. The MIAF certificate, private key, CA certificate and trust bundle are sensitive trust material and must be readable only by the agent account.
 
@@ -124,7 +124,7 @@ runtimes:
   - type: KUBERNETES
     kubernetes:
       kubeconfigPath: /root/.kube/config
-deviceProfile:
+workloadTargetProfile:
   readFromFile: ./config/profiles.json
 ```
 
@@ -203,7 +203,7 @@ placementConstraints:
 
 All expressions within `placementConstraints` must evaluate to `true` (logical AND). If the workload target does not satisfy the placement constraints, the deployment fails locally with the matching failure reason, reports the failure status back to the WFM, and skips runtime deployment.
 
-This check complements WFM placement. While the WFM uses placement constraints to schedule workloads to eligible workload targets across the fleet, the device agent retains local responsibility for validating that the workload can safely run on its currently available characteristics.
+This check complements WFM placement. While the WFM uses placement constraints to schedule workloads to eligible workload targets across the fleet, the workloadtarget agent retains local responsibility for validating that the workload can safely run on its currently available characteristics.
 
 ## Development & tests
 
@@ -254,7 +254,7 @@ When you add runtime clients, also add small integration or smoke tests where fe
 
 #### Development Extension Example: Adding Podman Runtime Support
 
-The following example tries to extend the device workload-fleet-management-client to support Podman as a new container runtime,
+The following example tries to extend the workloadtarget workload-fleet-management-client to support Podman as a new container runtime,
 this is just exemplary code. : )
 
 #### Step 1: Add Configuration Support

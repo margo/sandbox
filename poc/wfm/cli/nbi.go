@@ -547,7 +547,7 @@ func (cli *NbiApiClient) ListDevices(appPkgId *string) (*DeviceListResp, error) 
 
 	deviceListResp, err := nonStdWfmNbi.ParseListDevicesResponse(resp)
 	if err != nil {
-		return nil, fmt.Errorf("failed to parse list device response: %w", err)
+		return nil, fmt.Errorf("failed to parse list Workload Target response: %w", err)
 	}
 
 	switch deviceListResp.StatusCode() {

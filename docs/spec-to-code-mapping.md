@@ -11,11 +11,11 @@ This section maps Margo specification features to their implementation in the sa
 
 | Margo Specification Feature | Implementation Location | Key Files & Functions |
 |----------------------------|------------------------|----------------------|
-| **Workload Target Profile Characteristics  Reporting** | Device Agent → WFM | • Device: `poc/device/agent/main.go::ReportDeviceProfile()`<br>• WFM: `symphony-margo/api/pkg/apis/v1alpha1/managers/margo/device.go::UpdateWorkloadTargetProfile()`<br>• API: `symphony-margo/api/pkg/apis/v1alpha1/vendors/margo/device-agent-vendor.go::updateWorkloadTargetProfile()`<br>• [Here is Spec](https://docs.margo.org/specification/margo-management-interface/profiles) |
+| **Workload Target Profile Characteristics  Reporting** | WFM client → WFM | • Device: `poc/device/agent/main.go::ReportDeviceProfile()`<br>• WFM: `symphony-margo/api/pkg/apis/v1alpha1/managers/margo/device.go::UpdateWorkloadTargetProfile()`<br>• API: `symphony-margo/api/pkg/apis/v1alpha1/vendors/margo/device-agent-vendor.go::updateWorkloadTargetProfile()`<br>• [Here is Spec](https://docs.margo.org/specification/margo-management-interface/profiles) |
 | **Application Package Onboarding** | WFM Server | • Manager: `symphony-margo/api/pkg/apis/v1alpha1/managers/margo/appPkg.go::OnboardAppPkg()`<br>• State Machine: `symphony-margo/api/pkg/apis/v1alpha1/managers/margo/appPkgStateMachine.go`<br>• API: `symphony-margo/api/pkg/apis/v1alpha1/vendors/margo/workload-mgmt-vendor.go::onboardAppPkg()`<br>• [Here is Spec](https://docs.margo.org/specification/applications/application-registry#uploading-an-application-package) |
 | **Application Package Processing** | WFM Server | • OCI: `symphony-margo/api/pkg/apis/v1alpha1/managers/margo/appPkg.go::processOciRepositoryWithStateTracking()`<br>• Package Manager: `non-standard/pkg/packageManager/` |
 | **Deployment Creation** | WFM Server | • Manager: `symphony-margo/api/pkg/apis/v1alpha1/managers/margo/deployment.go::CreateDeployment()`<br>• State Machine: `symphony-margo/api/pkg/apis/v1alpha1/managers/margo/deploymentStateMachine.go`<br>• API: `symphony-margo/api/pkg/apis/v1alpha1/vendors/margo/workload-mgmt-vendor.go::createDeployment()` |
-| **Desired State Distribution** | WFM Server → WFM Client | • WFM Bundle: `symphony-margo/api/pkg/apis/v1alpha1/managers/margo/deploymentBundle.go::rebuildTheBundleForDevice()`<br>• WFM API: `symphony-margo/api/pkg/apis/v1alpha1/vendors/margo/device-agent-vendor.go::getDesiredManifest()`<br>• Device Sync: `poc/device/agent/stateSync.go::performSync()`<br>•[Here is Spec](https://docs.margo.org/specification/margo-management-interface/desired-state) |
+| **Desired State Distribution** | WFM Server → WFM Client | • WFM Bundle: `symphony-margo/api/pkg/apis/v1alpha1/managers/margo/deploymentBundle.go::rebuildTheBundleForDevice()`<br>• WFM API: `symphony-margo/api/pkg/apis/v1alpha1/vendors/margo/device-agent-vendor.go::getDesiredManifest()`<br>• Workload Target Sync: `poc/device/agent/stateSync.go::performSync()`<br>•[Here is Spec](https://docs.margo.org/specification/margo-management-interface/desired-state) |
 | **Bundle Download** | WFM Client ← WFM | • WFM: `symphony-margo/api/pkg/apis/v1alpha1/vendors/margo/device-agent-vendor.go::downloadBundle()`<br>• Device: `poc/device/agent/stateSync.go::downloadAndExtractBundle()`<br>• Archive Lib: `shared-lib/archive/` |
 | **Individual Deployment Fetch** | WFM Client ← WFM | • WFM: `symphony-margo/api/pkg/apis/v1alpha1/vendors/margo/device-agent-vendor.go::downloadDeployment()`<br>• Device: `poc/device/agent/stateSync.go::fetchDeploymentYAML()` |
 | **Deployment Execution (Helm)** | WFM Client | • Manager: `poc/device/agent/deployment.go::deployOrUpdateHelm()`<br>• Client: `shared-lib/workloads/helm.go`<br>• Monitor: `poc/device/agent/monitor.go::checkDeployment()` |
@@ -60,13 +60,13 @@ User Request → workload-mgmt-vendor.go::createDeployment()
            ↓
     deploymentBundle.go::rebuildTheBundleForDevice() (async bundle generation)
            ↓
-    Device polls → device-agent-vendor.go::getDesiredManifest()
+    Workload Target polls → device-agent-vendor.go::getDesiredManifest()
            ↓
-    Device downloads → stateSync.go::performSync()
+    Workload Target downloads → stateSync.go::performSync()
            ↓
-    Device executes → deployment.go::deployOrUpdate()
+    Workload Target executes → deployment.go::deployOrUpdate()
            ↓
-    Device reports → statusReporter.go::reportStatus()
+    Workload Target reports → statusReporter.go::reportStatus()
            ↓
     WFM updates → device.go::OnDeploymentStatus()
 ```
@@ -79,7 +79,7 @@ User Request → workload-mgmt-vendor.go::createDeployment()
 
 #### 3. **Desired State Synchronization (Pull-Based)**
 ```
-Device Timer → stateSync.go::syncLoop() (every 15s)
+Workload Target Timer → stateSync.go::syncLoop() (every 15s)
            ↓
     stateSync.go::performSync()
            ↓

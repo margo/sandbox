@@ -121,7 +121,7 @@ get_mis_domain_hosts() {
     done
 }
 
-configure_coredns_hosts() {
+configure_coredns_hosts() (
     set -euo pipefail
 
     local namespace="kube-system"
@@ -222,4 +222,4 @@ EOF
 
     echo "[INFO] CoreDNS restarted and running successfully."
     echo "[INFO] Custom host entries are now active for: $zone_list"
-}
+)

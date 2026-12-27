@@ -273,7 +273,7 @@ Generated files are written to `./x509svid-<id>/` in the folder from which you r
 
 #### Re-issuance
 
-Re-issuance gives an SVID to a replacement principal, for example after a device is replaced. Unlike renewal, it creates a new principal.
+Re-issuance gives an SVID to a replacement principal, for example after a Workload Target is replaced. Unlike renewal, it creates a new principal.
 
 1. Choose a fresh SPIFFE ID for the replacement. Reuse the original SPIFFE ID only if the retired principal's private key is destroyed, or if the overlap with its old SVID is acceptable.
 2. Generate the SVID with **6) Generate SVID**, as described in [2.2 Generate SVID](#22-generate-svid).

@@ -1,0 +1,41 @@
+name: EasyCLI error regression
+
+on:
+  push:
+    paths:
+      - 'scripts/easy-cli/cli-instances.sh'
+      - 'scripts/easy-cli/cli-yaml-gen.sh'
+      - 'scripts/tests/test_deploy_errors.py'
+      - '.github/workflows/cli-error-regression.yml'
+  pull_request:
+    paths:
+      - 'scripts/easy-cli/cli-instances.sh'
+      - 'scripts/easy-cli/cli-yaml-gen.sh'
+      - 'scripts/tests/test_deploy_errors.py'
+      - '.github/workflows/cli-error-regression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cli-error-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check required offline tools
+        run: |
+          command -v jq
+          command -v shellcheck
+      - name: Check shell syntax and error-level diagnostics
+        run: |
+          bash -n scripts/easy-cli/cli-instances.sh
+          shellcheck --severity=error scripts/easy-cli/cli-instances.sh
+      - name: Offline deployment regression cases
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -m unittest discover -s scripts/tests -p test_deploy_errors.py

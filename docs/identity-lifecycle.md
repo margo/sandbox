@@ -121,10 +121,10 @@ sudo docker logs -f symphony-api-container
 
 On the WFM VM, generate the SVID for the compose-capable WFM Client (`<compose-client-id>`).
 
-Transfer the files to the Compose-Capable Device VM:
+Transfer the files to the Compose-Capable Workload Target VM:
 
 ```bash
-# Run from the Compose-Capable Device VM
+# Run from the Compose-Capable Workload Target VM
 scp username@WFM-VM-IP:~/workspace/sandbox/scripts/x509svid-<compose-client-id>/payload-cert.pem \
     $HOME/sandbox/docker-compose/config/identity/payload-cert.pem
 
@@ -132,7 +132,7 @@ scp username@WFM-VM-IP:~/workspace/sandbox/scripts/x509svid-<compose-client-id>/
     $HOME/sandbox/docker-compose/config/identity/payload-key.pem
 ```
 
-Restart the WFM Client on the Compose-Capable Device VM:
+Restart the WFM Client on the Compose-Capable Workload Target VM:
 
 ```bash
 cd $HOME/workspace/sandbox/scripts
@@ -152,10 +152,10 @@ sudo docker logs -f workload-fleet-management-client
 
 On the WFM VM, generate the SVID for the helm-capable WFM Client (`<helm-client-id>`).
 
-Transfer the files to the Helm-Capable Device VM:
+Transfer the files to the Helm-Capable Workload Target VM:
 
 ```bash
-# Run from the Helm-Capable Device VM
+# Run from the Helm-Capable Workload Target VM
 scp username@WFM-VM-IP:~/workspace/sandbox/scripts/x509svid-<helm-client-id>/payload-cert.pem \
     $HOME/sandbox/helmchart/config/helm-identity/payload-cert.pem
 
@@ -163,7 +163,7 @@ scp username@WFM-VM-IP:~/workspace/sandbox/scripts/x509svid-<helm-client-id>/pay
     $HOME/sandbox/helmchart/config/helm-identity/payload-key.pem
 ```
 
-Restart the WFM Client on the Helm-Capable Device VM:
+Restart the WFM Client on the Helm-Capable Workload Target VM:
 
 ```bash
 cd $HOME/workspace/sandbox/scripts
@@ -181,7 +181,7 @@ sudo kubectl logs -f <pod-name> -n default
 
 ## Re-issuance
 
-Re-issuance gives an SVID to a replacement principal, for example after a device is replaced. Re-issuance is separate from renewal. Renewal keeps the same SPIFFE ID and the same principal. Re-issuance creates a new principal.
+Re-issuance gives an SVID to a replacement principal, for example after a Workload Target is replaced. Re-issuance is separate from renewal. Renewal keeps the same SPIFFE ID and the same principal. Re-issuance creates a new principal.
 
 > **Specification:** "Reusing the original SPIFFE ID keeps the retired principal's SVID valid under the same identity until it expires, and no allowlist removal can withdraw the old credential without also withdrawing the replacement's access. An operator SHOULD assign a fresh SPIFFE ID unless the retired principal's private key is known to be destroyed, or its SVID is close enough to expiry that the operator accepts the overlap."
 
@@ -301,7 +301,7 @@ The sandbox disables keep-alive connections between the WFM Client and the WFM. 
 The following items are described in the specification but are not covered by this document or implemented in the sandbox.
 
 - Automated enrollment, renewal, revocation, and re-issuance protocols (enrollment profile).
-- Device identity profile, including WFM-independent device identity.
+- Workload Target identity profile, including WFM-independent Workload Target identity.
 - Local SVID delivery over the SPIFFE Workload API.
 - Automated bootstrap mechanisms such as FDO or BRSKI.
 - External PKI as the issuing authority. It is possible but not tested.

@@ -1,0 +1,171 @@
+---
+# tasks file for roles/start_wfm_client_helm
+- name: Ensure authorized directory exists for helmchart
+  ansible.builtin.file:
+    path: "{{ client_authorized_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Check if CI image exists in k3s containerd
+  ansible.builtin.command: k3s crictl images
+  register: _k3s_crictl_images
+  changed_when: false
+  when: wfm_client_image_ref is search(':ci-test$')
+
+- name: Import local CI image from Docker into k3s containerd
+  ansible.builtin.shell: "set -o pipefail && docker save {{ wfm_client_image_ref }} | k3s ctr images import -"
+  args:
+    executable: /bin/bash
+  when:
+    - wfm_client_image_ref is search(':ci-test$')
+    - "'workload-fleet-management-client' not in (_k3s_crictl_images.stdout | default(''))"
+  changed_when: true
+
+- name: Pull WFM client image into k3s containerd
+  ansible.builtin.command: "k3s crictl pull {{ wfm_client_image_ref }}"
+  when: not (wfm_client_image_ref is search(':ci-test$'))
+  changed_when: true
+
+- name: Check optional https-ca.crt in client config/mis
+  ansible.builtin.stat:
+    path: "{{ client_config_dir }}/mis/https-ca.crt"
+  register: _helm_https_ca_stat
+
+- name: Verify Harbor CA exists on k3s client
+  ansible.builtin.stat:
+    path: "{{ client_certs_dir }}/harbor.crt"
+  register: _helm_harbor_stat
+
+- name: Fail if Harbor CA is missing
+  ansible.builtin.assert:
+    that:
+      - _helm_harbor_stat.stat.exists
+    fail_msg: "Harbor CA certificate not found at {{ client_certs_dir }}/harbor.crt"
+
+- name: Apply WFM client configuration Secret idempotently
+  ansible.builtin.shell: |
+    set -o pipefail
+    k3s kubectl create secret generic {{ wfm_client_release_name }}-certs \
+      --namespace={{ wfm_client_namespace }} \
+      --from-file=payload-cert.pem="{{ client_config_dir }}/identity/payload-cert.pem" \
+      --from-file=payload-key.pem="{{ client_config_dir }}/identity/payload-key.pem" \
+      --from-file=trust-bundle.json="{{ client_config_dir }}/mis/trust-bundle.json" \
+      --from-file=harbor.crt="{{ client_certs_dir }}/harbor.crt" \
+      {% if _helm_https_ca_stat.stat.exists %}--from-file=https-ca.crt="{{ client_config_dir }}/mis/https-ca.crt" {% endif %} \
+      --dry-run=client -o yaml | k3s kubectl apply -f -
+  args:
+    executable: /bin/bash
+  register: _k8s_secret_apply
+  changed_when: "'unchanged' not in _k8s_secret_apply.stdout"
+
+- name: Check if WFM client Helm release is already installed
+  ansible.builtin.command: "helm status {{ wfm_client_release_name }} -n {{ wfm_client_namespace }}"
+  environment:
+    KUBECONFIG: "{{ k3s_kubeconfig_src }}"
+  register: _helm_release_status
+  changed_when: false
+  failed_when: false
+
+- name: Remove orphaned RBAC resources before fresh Helm install
+  ansible.builtin.command: "k3s kubectl delete {{ item }} --ignore-not-found"
+  loop:
+    - "clusterrole/{{ wfm_client_release_name }}-role"
+    - "clusterrolebinding/{{ wfm_client_release_name }}-binding"
+  when: _helm_release_status.rc != 0
+  changed_when: true
+
+- name: Prepare secret items list and install/upgrade Helm chart
+  block:
+    - name: Build secret items override structure
+      ansible.builtin.set_fact:
+        _secret_items: >-
+          {{
+            [
+              {'key': 'payload-cert.pem', 'path': 'identity/payload-cert.pem'},
+              {'key': 'payload-key.pem', 'path': 'identity/payload-key.pem'},
+              {'key': 'trust-bundle.json', 'path': 'mis/trust-bundle.json'}
+            ]
+            + ([{'key': 'https-ca.crt', 'path': 'mis/https-ca.crt'}] if _helm_https_ca_stat.stat.exists else [])
+          }}
+        _image_parts: "{{ wfm_client_image_ref.split(':') }}"
+
+    - name: Resolve image repository and tag
+      ansible.builtin.set_fact:
+        _image_repo: "{{ _image_parts[:-1] | join(':') }}"
+        _image_tag: "{{ _image_parts[-1] }}"
+
+    - name: Create temporary Helm values file for secrets.items
+      ansible.builtin.tempfile:
+        state: file
+        suffix: .yaml
+      register: _helm_items_tempfile
+
+    - name: Write secrets.items override file
+      ansible.builtin.copy:
+        dest: "{{ _helm_items_tempfile.path }}"
+        content: "{{ {'secrets': {'items': _secret_items}} | to_nice_yaml(indent=2) }}"
+        mode: "0600"
+
+    - name: Install or upgrade WFM client Helm release
+      ansible.builtin.command:
+        argv:
+          - helm
+          - upgrade
+          - --install
+          - "{{ wfm_client_release_name }}"
+          - .
+          - --namespace
+          - "{{ wfm_client_namespace }}"
+          - -f
+          - "{{ _helm_items_tempfile.path }}"
+          - --set
+          - "image.repository={{ _image_repo }}"
+          - --set
+          - "image.tag={{ _image_tag }}"
+          - --set
+          - "image.pullPolicy=IfNotPresent"
+          - --set
+          - "serviceAccount.create=true"
+          - --set
+          - "secrets.create=false"
+          - --set
+          - "secrets.existingSecret={{ wfm_client_release_name }}-certs"
+          - --set
+          - "persistence.enabled=true"
+          - --set
+          - "persistence.size={{ wfm_client_pvc_size }}"
+          - --set
+          - "authorizedFileDirectory.hostPath={{ client_authorized_dir }}"
+          - --set
+          - "profile.hostPath={{ client_config_dir }}"
+          - --wait
+      args:
+        chdir: "{{ client_helmchart_dir }}"
+      environment:
+        KUBECONFIG: "{{ k3s_kubeconfig_src }}"
+      register: _helm_install_result
+      changed_when: true
+  always:
+    - name: Remove temporary Helm values file
+      ansible.builtin.file:
+        path: "{{ _helm_items_tempfile.path }}"
+        state: absent
+      when: _helm_items_tempfile.path is defined
+
+- name: Verify WFM client ServiceAccount RBAC permissions
+  ansible.builtin.command: >-
+    k3s kubectl auth can-i create secrets
+    --as=system:serviceaccount:{{ wfm_client_namespace }}:{{ wfm_client_release_name }}-sa
+    -n {{ wfm_client_namespace }}
+  register: _rbac_check
+  changed_when: false
+  failed_when: "'yes' not in _rbac_check.stdout"
+
+- name: Verify WFM client PVC and pod status
+  ansible.builtin.command: "k3s kubectl get pods,pvc,sa -n {{ wfm_client_namespace }} -l app.kubernetes.io/instance={{ wfm_client_release_name }}"
+  register: _helm_verify
+  changed_when: false
+
+- name: Show WFM client Kubernetes deployment summary
+  ansible.builtin.debug:
+    msg: "{{ _helm_verify.stdout_lines }}"

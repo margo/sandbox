@@ -1,0 +1,4 @@
+---
+# defaults file for roles/configure_k3s_harbor_coredns
+coredns_custom_manifest_path: "{{ ansible_env.HOME }}/custom-coredns-hosts.yaml"
+mis_domain_hosts: []

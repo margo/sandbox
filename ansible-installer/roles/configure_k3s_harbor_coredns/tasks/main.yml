@@ -1,0 +1,132 @@
+---
+# tasks file for roles/configure_k3s_harbor_coredns
+- name: Verify Harbor CA certificate exists on k3s client
+  ansible.builtin.stat:
+    path: "{{ client_certs_dir }}/harbor.crt"
+  register: _k3s_harbor_crt
+
+- name: Fail if Harbor CA certificate is missing
+  ansible.builtin.assert:
+    that:
+      - _k3s_harbor_crt.stat.exists
+      - _k3s_harbor_crt.stat.isreg
+    fail_msg: "Harbor certificate not found at {{ client_certs_dir }}/harbor.crt"
+
+- name: Ensure k3s containerd certs.d directory exists for Harbor
+  ansible.builtin.file:
+    path: "/var/lib/rancher/k3s/agent/etc/containerd/certs.d/{{ harbor_domain }}:{{ harbor_port }}"
+    state: directory
+    mode: "0755"
+
+- name: Copy Harbor CA into k3s containerd and system trust store
+  ansible.builtin.copy:
+    src: "{{ client_certs_dir }}/harbor.crt"
+    dest: "{{ item }}"
+    remote_src: true
+    mode: "0644"
+  loop:
+    - "/var/lib/rancher/k3s/agent/etc/containerd/certs.d/{{ harbor_domain }}:{{ harbor_port }}/ca.crt"
+    - /usr/local/share/ca-certificates/harbor.crt
+  register: _k3s_harbor_ca_copy
+
+- name: Write containerd hosts.toml for Harbor registry
+  ansible.builtin.copy:
+    dest: "/var/lib/rancher/k3s/agent/etc/containerd/certs.d/{{ harbor_domain }}:{{ harbor_port }}/hosts.toml"
+    content: |
+      server = "https://{{ harbor_domain }}:{{ harbor_port }}"
+
+      [host."https://{{ harbor_domain }}:{{ harbor_port }}"]
+        capabilities = ["pull", "resolve"]
+        ca = "ca.crt"
+    mode: "0644"
+  register: _k3s_hosts_toml
+
+- name: Update system CA store
+  ansible.builtin.command: update-ca-certificates
+  changed_when: true
+  when: _k3s_harbor_ca_copy.changed
+
+- name: Restart k3s to activate containerd Harbor trust
+  ansible.builtin.systemd:
+    name: k3s
+    state: restarted
+  when: _k3s_harbor_ca_copy.changed or _k3s_hosts_toml.changed
+
+- name: Wait for k3s node to become Ready after restart
+  ansible.builtin.command: k3s kubectl get nodes
+  register: _k3s_ready_check
+  until: _k3s_ready_check.rc == 0 and ' Ready' in _k3s_ready_check.stdout
+  retries: 30
+  delay: 5
+  changed_when: false
+  when: _k3s_harbor_ca_copy.changed or _k3s_hosts_toml.changed
+
+- name: Resolve hostnames from /etc/hosts for CoreDNS custom hosts
+  ansible.builtin.shell: |
+    awk -v host="{{ item }}" '
+      /^[[:space:]]*#/ { next }
+      NF >= 2 && $2 == host { print $1; exit }
+    ' /etc/hosts
+  loop: "{{ ([harbor_domain, wfm_domain] + mis_domain_hosts) | unique }}"
+  register: _coredns_host_ips
+  changed_when: false
+
+- name: Assert required WFM and Harbor hostnames resolved in /etc/hosts
+  ansible.builtin.assert:
+    that:
+      - item.stdout | trim is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$')
+    fail_msg: "Hostname '{{ item.item }}' not found or invalid IPv4 in /etc/hosts."
+  loop: "{{ _coredns_host_ips.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.item in [harbor_domain, wfm_domain] or (identity.mis_type == 'sandbox' and item.item == mis_domain)
+
+- name: Filter resolved CoreDNS host entries
+  ansible.builtin.set_fact:
+    _coredns_resolved_entries: >-
+      {{
+        _coredns_host_ips.results
+        | selectattr('stdout', 'defined')
+        | selectattr('stdout', 'match', '^\s*([0-9]{1,3}\.){3}[0-9]{1,3}\s*$')
+        | list
+      }}
+
+- name: Render custom-coredns-hosts.yaml ConfigMap
+  ansible.builtin.copy:
+    dest: "{{ coredns_custom_manifest_path }}"
+    content: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: coredns-custom
+        namespace: kube-system
+      data:
+        custom.server: |
+          {% for r in _coredns_resolved_entries %}{{ r.item }}:53{% if not loop.last %} {% endif %}{% endfor %} {
+              hosts {
+      {% for r in _coredns_resolved_entries %}
+                {{ r.stdout | trim }} {{ r.item }}
+      {% endfor %}
+                fallthrough
+              }
+              cache 30
+              log
+              errors
+          }
+    mode: "0644"
+  register: _coredns_manifest
+
+- name: Apply coredns-custom ConfigMap to k3s cluster
+  ansible.builtin.command: "k3s kubectl apply -f {{ coredns_custom_manifest_path }}"
+  register: _coredns_apply
+  changed_when: "'unchanged' not in _coredns_apply.stdout"
+
+- name: Restart CoreDNS deployment to load updated host entries
+  ansible.builtin.command: k3s kubectl -n kube-system rollout restart deployment/coredns
+  when: _coredns_manifest.changed or _coredns_apply.changed
+  changed_when: true
+
+- name: Wait for CoreDNS rollout to complete
+  ansible.builtin.command: k3s kubectl -n kube-system rollout status deployment/coredns --timeout=60s
+  when: _coredns_manifest.changed or _coredns_apply.changed
+  changed_when: false

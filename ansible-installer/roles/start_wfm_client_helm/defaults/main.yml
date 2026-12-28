@@ -1,0 +1,3 @@
+---
+# defaults file for roles/start_wfm_client_helm
+wfm_client_pvc_size: "1Gi"

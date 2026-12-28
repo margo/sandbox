@@ -1,18 +1,18 @@
 all:
   hosts:
     mis:
-      ansible_host: 172.25.66.96
+      ansible_host: 172.31.160.227
       ansible_connection: local
-      ansible_user: pshar138
+      ansible_user: rsinghp1
     wfm:
-      ansible_host: 172.25.66.96
+      ansible_host: 172.31.160.227
       ansible_connection: local
-      ansible_user: pshar138
+      ansible_user: rsinghp1
     compose_client:
-      ansible_host: 172.25.66.96
+      ansible_host: 172.31.160.227
       ansible_connection: local
-      ansible_user: pshar138
+      ansible_user: rsinghp1
     helm_client:
-      ansible_host: 172.25.66.96
+      ansible_host: 172.31.160.227
       ansible_connection: local
-      ansible_user: pshar138
+      ansible_user: rsinghp1

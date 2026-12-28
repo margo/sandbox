@@ -1,0 +1,12 @@
+---
+# WFM Client (Docker Compose) host variables
+wfm_client_container_name: "workload-fleet-management-client"
+wfm_client_image_tag: "latest"
+wfm_client_image_ref: "ghcr.io/margo/margo.org/workload-fleet-management-client:{{ wfm_client_image_tag }}"  # set to a *:ci-test or local tag to skip GHCR
+
+client_certs_dir: "{{ ansible_env.HOME }}/certs"
+client_identity_dir: "{{ client_certs_dir }}/compose-identity"
+client_mis_dir: "{{ client_certs_dir }}/mis"
+client_compose_dir: "{{ sandbox_clone_dir }}/docker-compose"
+client_config_dir: "{{ client_compose_dir }}/config"
+client_data_dir: "{{ client_compose_dir }}/data"

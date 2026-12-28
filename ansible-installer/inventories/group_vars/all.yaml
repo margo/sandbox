@@ -95,6 +95,7 @@ basic_utilities_packages:
     - gcc
     - libc6-dev
     - make
+    - nano
 
 go_version: "1.25.10"
 go_install_dir: /usr/local
@@ -137,6 +138,8 @@ oras_extract_dir: "/tmp/oras-{{ oras_version }}-{{ oras_arch }}"
 
 
 
+harbor_port: 8443
+
 # Identity Mode : Installed ; Sandbox Provided MIS
 # roles/installed_mode_identity_gen/defaults/main.yaml
 svid_gen_script: "{{ sandbox_clone_dir }}/scripts/lib/mis/svid-gen.sh"
@@ -146,8 +149,11 @@ svid_host_root: "{{ ansible_env.HOME }}/svids"
 svid_local_dir: "{{ playbook_dir }}/../output/svids"
 trustbundle_local_dir: "{{ playbook_dir }}/../output/trustbundle"
 trustanchor_local_dir: "{{ playbook_dir }}/../output/trustanchor"
+harbor_cert_local_dir: "{{ playbook_dir }}/../output/harbor"
 
 wfm_csr_local_dest_dir: "{{ playbook_dir }}/../output/csr/wfm"
+compose_client_csr_local_dest_dir: "{{ playbook_dir }}/../output/csr/compose-client"
+helm_client_csr_local_dest_dir: "{{ playbook_dir }}/../output/csr/helm-client"
 
 # Identity Mode : Enrolled ; Sandbox Provided MIS
 # Staging dir on the mis host for uploaded CSRs

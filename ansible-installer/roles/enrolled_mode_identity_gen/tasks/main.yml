@@ -16,8 +16,7 @@
   when: identity_name == 'compose-client'
   vars:
     principal: wfm-client
-    # TODO: supply correct CSR path
-    csr_path: "{{ identity.compose_client.csr_path }}"
+    csr_path: "{{ compose_client_csr_local_dest_dir }}/payload-req.csr"
     spiffe_id: "spiffe://{{ trustdomain }}/margo/wfm/{{ identity.compose_client.sandbox_mis.wfm_id }}/client/{{ identity.compose_client.sandbox_mis.wfm_client_id }}"
     output_subdir: x509svid-wfmclient
     ttl: "{{ identity.compose_client.sandbox_mis.ttl }}"
@@ -27,8 +26,7 @@
   when: identity_name == 'helm-client'
   vars:
     principal: wfm-client
-    # TODO: supply correct CSR path
-    csr_path: "{{ identity.helm_client.csr_path }}"
+    csr_path: "{{ helm_client_csr_local_dest_dir }}/payload-req.csr"
     spiffe_id: "spiffe://{{ trustdomain }}/margo/wfm/{{ identity.helm_client.sandbox_mis.wfm_id }}/client/{{ identity.helm_client.sandbox_mis.wfm_client_id }}"
     output_subdir: x509svid-wfmclient
     ttl: "{{ identity.helm_client.sandbox_mis.ttl }}"

@@ -1,0 +1,32 @@
+---
+# tasks file for roles/start_wfm_client_compose
+- name: Ensure WFM client data directory exists
+  ansible.builtin.file:
+    path: "{{ client_data_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Pull WFM client image from GHCR (skipped for local or :ci-test tags)
+  ansible.builtin.command: "docker pull {{ wfm_client_image_ref }}"
+  register: _wfm_client_pull
+  changed_when: "'Image is up to date' not in _wfm_client_pull.stdout"
+  when:
+    - wfm_client_image_ref is match('ghcr.io/')
+    - not (wfm_client_image_ref is search(':ci-test$'))
+
+- name: Start WFM client Docker Compose stack
+  ansible.builtin.command: docker compose up -d
+  args:
+    chdir: "{{ client_compose_dir }}"
+  environment:
+    workload_Fleet_Management_Client_IMAGE_REF: "{{ wfm_client_image_ref }}"
+  register: _wfm_client_compose_up
+  changed_when: _wfm_client_compose_up.stderr is search('(Created|Recreated|Started)')
+
+- name: Wait until WFM client container is running
+  ansible.builtin.command: "docker ps -q --filter name=^{{ wfm_client_container_name }}$ --filter status=running"
+  register: _wfm_client_running
+  changed_when: false
+  until: _wfm_client_running.stdout | length > 0
+  retries: 10
+  delay: 2

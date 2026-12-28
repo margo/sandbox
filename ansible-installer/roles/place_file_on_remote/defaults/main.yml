@@ -4,3 +4,5 @@
 src_file: ""
 # Destination file path on the remote node
 dest_file: ""
+# File permissions on the remote node
+dest_mode: "0644"

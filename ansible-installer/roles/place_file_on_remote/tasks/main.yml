@@ -31,4 +31,4 @@
     dest: "{{ dest_file }}"
     owner: "{{ ansible_user_id }}"
     group: "{{ ansible_user_id }}"
-    mode: "0644"
+    mode: "{{ dest_mode | default('0644') }}"

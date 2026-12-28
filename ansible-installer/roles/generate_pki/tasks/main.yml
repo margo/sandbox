@@ -32,7 +32,7 @@
       - "{{ mis_ip_address_effective }}"
   args:
     chdir: "{{ mis_deploy_dir }}"
-    creates: "{{ mis_certs_dir }}/https-ca-trust-pin.txt"
+    creates: "{{ mis_certs_dir }}/https-ca-trust-pin.txt"   #If a matching file already exists, this step will not be run. 
   register: pki_gen_result
 
 - name: Show pki_gen.sh output

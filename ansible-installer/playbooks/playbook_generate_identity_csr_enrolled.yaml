@@ -16,9 +16,8 @@
   roles:
     - role: enrolled_mode_csr_gen
       vars:
-      # TODO: Provide $HOME/sandbox/docker-compose/config/identity from compose-client.yaml hosts_var
-        csr_remote_dir: "{{ ansible_env.HOME }}/csr/compose-client"
-        csr_local_dest_dir: "{{ playbook_dir }}/../output/csr/compose-client"
+        csr_remote_dir: "{{ client_identity_dir }}"
+        csr_local_dest_dir: "{{ compose_client_csr_local_dest_dir }}"
 
 - name: Generate CSR for helm-client
   hosts: helm_client
@@ -27,6 +26,5 @@
   roles:
     - role: enrolled_mode_csr_gen
       vars:
-      # TODO: Provide $HOME/sandbox/helmchart/config/helm-identity from helm-client.yaml hosts_var
-        csr_remote_dir: "{{ ansible_env.HOME }}/csr/helm-client"
-        csr_local_dest_dir: "{{ playbook_dir }}/../output/csr/helm-client"
+        csr_remote_dir: "{{ client_identity_dir }}"
+        csr_local_dest_dir: "{{ helm_client_csr_local_dest_dir }}"

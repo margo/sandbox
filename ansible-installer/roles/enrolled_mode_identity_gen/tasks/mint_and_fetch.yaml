@@ -40,8 +40,6 @@
       - "{{ spiffe_id }}"
       - --csr-path
       - "{{ csr_remote.dest }}"
-      - --ttl
-      - "{{ ttl }}"
   environment:
     MIS_TRUSTDOMAIN: "{{ trustdomain }}"
     SVID_OUTPUT_ROOT: "{{ svid_host_root }}/{{ identity_name }}"

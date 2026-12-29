@@ -189,10 +189,5 @@
 - name: Write client profiles.json
   ansible.builtin.copy:
     dest: "{{ client_config_dir }}/profiles.json"
-    content: >-
-      {{
-        (_profile_parsed
-         | combine({'workloadTargetId': _updated_target_id, 'characteristics': _updated_characteristics})
-         | to_nice_json(indent=2)) ~ "\n"
-      }}
+    content: "{{ _profile_parsed | combine({'workloadTargetId': _updated_target_id, 'characteristics': _updated_characteristics}) | to_nice_json(indent=2) }}\n"
     mode: "0644"

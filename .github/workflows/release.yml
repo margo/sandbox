@@ -26,7 +26,8 @@ jobs:
 
       - name: Extract spec version
         run: |
-          MARGO_SPEC_VERSION=$(grep -A 0 '  version:' ./standard/snapshot.spec.yaml | tail -1 | awk '{print $2}')
+          MARGO_SPEC_VERSION=$(grep -A 0 '  version:' ./standard/snapshot.spec.yaml \
+            | tail -1 | awk '{print $2}')
           echo "MARGO_SPEC_VERSION=${MARGO_SPEC_VERSION}" >> $GITHUB_ENV
 
       - name: Set up Docker Buildx

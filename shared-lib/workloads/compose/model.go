@@ -316,7 +316,7 @@ func toComposeDownOptions(d DownOptions) api.DownOptions {
 	downOption := api.DownOptions{
 		RemoveOrphans: d.RemoveOrphans,
 		Project:       toComposeProject(&d.Project),
-		Images:        d.Images,
+		Images:        api.ImagePruneMode(d.Images),
 		Volumes:       d.Volumes,
 	}
 

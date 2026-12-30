@@ -7,7 +7,7 @@ Development toolsets used and their purposes:
 ### ⚙️ Core Development Tools
 
 #### Go (Golang)
-- **Version**: 1.25.10
+- **Version**: 1.26.12
 - **Installed by**: `wfm.sh`, `mis.sh` (`install_go`)
 - **Uses**:
   - Building Symphony API server

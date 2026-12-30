@@ -1,5 +1,5 @@
 # Stage 1: Build for correct OS Architecture
-FROM --platform=$BUILDPLATFORM golang:1.25.10 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26.12 AS builder
 
 ARG TARGETOS
 ARG TARGETARCH

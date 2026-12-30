@@ -348,8 +348,7 @@ func ValidateCertKeyPair(certPEM, keyPEM []byte) error {
 			return fmt.Errorf("certificate and private key do not match: RSA public key mismatch")
 		}
 	case *ecdsa.PublicKey:
-		derived, ok := derivedPub.(*ecdsa.PublicKey)
-		if !ok || pub.X.Cmp(derived.X) != 0 || pub.Y.Cmp(derived.Y) != 0 {
+		if !pub.Equal(derivedPub) {
 			return fmt.Errorf("certificate and private key do not match: ECDSA public key mismatch")
 		}
 	case ed25519.PublicKey:

@@ -1,0 +1,92 @@
+---
+# tasks file for roles/uninstall_wfm_client_helm
+- name: Check if k3s and helm binaries exist
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/local/bin/k3s
+    - "{{ helm_install_dir }}/helm"
+    - "{{ k3s_kubeconfig_src }}"
+  register: _k3s_uninstall_prereqs
+
+- name: Clean up Kubernetes resources for WFM client
+  when: _k3s_uninstall_prereqs.results[0].stat.exists and _k3s_uninstall_prereqs.results[2].stat.exists
+  block:
+    - name: Preserve WFM client PVC before Helm uninstall when purge is disabled
+      ansible.builtin.command: >-
+        k3s kubectl annotate pvc {{ wfm_client_release_name }}-data
+        -n {{ wfm_client_namespace }}
+        helm.sh/resource-policy=keep --overwrite
+      when: not (purge_wfm_client_data | bool)
+      failed_when: false
+      changed_when: false
+
+    - name: Check if WFM client Helm release is installed
+      ansible.builtin.command: "helm status {{ wfm_client_release_name }} -n {{ wfm_client_namespace }}"
+      environment:
+        KUBECONFIG: "{{ k3s_kubeconfig_src }}"
+      register: _helm_client_status
+      when: _k3s_uninstall_prereqs.results[1].stat.exists
+      failed_when: false
+      changed_when: false
+
+    - name: Uninstall WFM client Helm release
+      ansible.builtin.command: "helm uninstall {{ wfm_client_release_name }} --namespace {{ wfm_client_namespace }}"
+      environment:
+        KUBECONFIG: "{{ k3s_kubeconfig_src }}"
+      when:
+        - _k3s_uninstall_prereqs.results[1].stat.exists
+        - _helm_client_status.rc | default(1) == 0
+      failed_when: false
+      changed_when: true
+
+    - name: Fallback delete WFM client deployment if Helm release was absent
+      ansible.builtin.command: >-
+        k3s kubectl delete deployment {{ wfm_client_release_name }}-deploy
+        -n {{ wfm_client_namespace }} --ignore-not-found
+      when: not _k3s_uninstall_prereqs.results[1].stat.exists or (_helm_client_status.rc | default(1) != 0)
+      failed_when: false
+      changed_when: true
+
+    - name: Delete WFM client ServiceAccount, RBAC, ConfigMap, and Secret
+      ansible.builtin.command: "k3s kubectl delete {{ item }} --ignore-not-found"
+      loop:
+        - "serviceaccount/{{ wfm_client_release_name }}-sa -n {{ wfm_client_namespace }}"
+        - "clusterrole/{{ wfm_client_release_name }}-role"
+        - "clusterrolebinding/{{ wfm_client_release_name }}-binding"
+        - "configmap/{{ wfm_client_release_name }}-cm -n {{ wfm_client_namespace }}"
+        - "secret/{{ wfm_client_release_name }}-certs -n {{ wfm_client_namespace }}"
+      failed_when: false
+      changed_when: true
+
+    - name: Delete WFM client PVC when purge is enabled
+      ansible.builtin.command: >-
+        k3s kubectl delete pvc {{ wfm_client_release_name }}-data
+        -n {{ wfm_client_namespace }} --ignore-not-found
+      when: purge_wfm_client_data | bool
+      failed_when: false
+      changed_when: true
+
+    - name: Remove helm.sh/resource-policy annotation when PVC is preserved
+      ansible.builtin.command: >-
+        k3s kubectl annotate pvc {{ wfm_client_release_name }}-data
+        -n {{ wfm_client_namespace }}
+        helm.sh/resource-policy-
+      when: not (purge_wfm_client_data | bool)
+      failed_when: false
+      changed_when: false
+
+    - name: Remove custom CoreDNS ConfigMap
+      ansible.builtin.command: k3s kubectl delete configmap coredns-custom -n kube-system --ignore-not-found
+      failed_when: false
+      changed_when: true
+
+- name: Remove k3s containerd Harbor trust directory and CoreDNS manifest
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/var/lib/rancher/k3s/agent/etc/containerd/certs.d/{{ harbor_domain }}:{{ harbor_port }}"
+    - "{{ coredns_custom_manifest_path }}"
+    - "{{ client_config_dir }}"
+    - "{{ client_authorized_dir }}"

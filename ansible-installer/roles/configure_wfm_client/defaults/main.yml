@@ -1,0 +1,8 @@
+---
+# defaults file for roles/configure_wfm_client
+client_runtime: "DOCKER"          # DOCKER or KUBERNETES
+deployment_capability: "compose"  # compose or helm
+discovery_url: ""
+trust_bundle_uri: ""
+trust_pins: []
+trust_anchor: false

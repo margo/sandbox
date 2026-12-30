@@ -1,0 +1,58 @@
+---
+- name: Check if helm and k3s kubeconfig exist
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ helm_install_dir }}/helm"
+    - "{{ observability_kubeconfig }}"
+  register: _obs_k3s_tools
+
+- name: Uninstall Promtail and OTEL Collector Helm releases
+  when: _obs_k3s_tools.results[0].stat.exists and _obs_k3s_tools.results[1].stat.exists
+  block:
+    - name: Check client observability Helm releases
+      ansible.builtin.command:
+        argv:
+          - helm
+          - status
+          - "{{ item }}"
+          - --namespace
+          - "{{ observability_namespace }}"
+      environment:
+        KUBECONFIG: "{{ observability_kubeconfig }}"
+      loop:
+        - "{{ promtail_release }}"
+        - "{{ otel_release }}"
+      register: _client_obs_status
+      failed_when: false
+      changed_when: false
+
+    - name: Uninstall client observability Helm releases
+      ansible.builtin.command:
+        argv:
+          - helm
+          - uninstall
+          - "{{ item.item }}"
+          - --namespace
+          - "{{ observability_namespace }}"
+      environment:
+        KUBECONFIG: "{{ observability_kubeconfig }}"
+      loop: "{{ _client_obs_status.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.rc == 0
+
+- name: Remove generated k3s observability values files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ observability_dir }}/promtail-values.yaml"
+    - "{{ observability_dir }}/otel-values.yaml"
+
+- name: Remove open-telemetry Helm repository
+  ansible.builtin.command: helm repo remove open-telemetry
+  when: _obs_k3s_tools.results[0].stat.exists
+  register: _otel_repo_rm
+  failed_when: false
+  changed_when: _otel_repo_rm.rc == 0

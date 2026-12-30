@@ -1,0 +1,82 @@
+# tasks file for roles/uninstall_symphony
+---
+- name: Check whether Docker CLI is available
+  ansible.builtin.command: docker --version
+  register: symphony_docker_cli
+  changed_when: false
+  failed_when: false
+
+- name: Check whether Docker Compose is available
+  ansible.builtin.command: docker compose version
+  register: symphony_docker_compose
+  changed_when: false
+  failed_when: false
+  when: symphony_docker_cli.rc == 0
+
+- name: Check whether the Symphony compose file exists
+  ansible.builtin.stat:
+    path: "{{ symphony_api_dir }}/margo-docker-compose.yaml"
+  register: symphony_compose_file
+  when: symphony_docker_cli.rc == 0
+
+- name: Remove Symphony containers with Docker Compose
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - margo-docker-compose.yaml
+      - down
+      - --volumes
+      - --remove-orphans
+  args:
+    chdir: "{{ symphony_api_dir }}"
+  register: symphony_compose_down
+  changed_when: >-
+    symphony_compose_down.stdout is search('Removing|Network.*Removed') or
+    symphony_compose_down.stderr is search('Removing|Network.*Removed')
+  failed_when: false
+  when:
+    - symphony_docker_cli.rc == 0
+    - symphony_docker_compose is not skipped
+    - symphony_docker_compose.rc == 0
+    - symphony_compose_file.stat.exists | default(false)
+
+# Fallback for systems where the Docker Compose plugin is unavailable.
+# It also removes containers that Docker Compose may have left behind.
+- name: Inspect Symphony containers
+  ansible.builtin.command:
+    argv:
+      - docker
+      - container
+      - inspect
+      - "{{ item }}"
+  loop:
+    - "{{ symphony_container_name }}"
+    - "{{ redis_container_name }}"
+  register: symphony_container_inspect
+  changed_when: false
+  failed_when: false
+  when: symphony_docker_cli.rc == 0
+
+- name: Remove remaining Symphony containers
+  ansible.builtin.command:
+    argv:
+      - docker
+      - container
+      - rm
+      - --force
+      - --volumes
+      - "{{ item.item }}"
+  loop: "{{ symphony_container_inspect.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item | default('unknown') }}"
+  when:
+    - not (item.skipped | default(false))
+    - item.rc | default(1) == 0
+  changed_when: true
+
+- name: Remove the copied Harbor CA from Symphony
+  ansible.builtin.file:
+    path: "{{ symphony_harbor_cert_dest }}"
+    state: absent

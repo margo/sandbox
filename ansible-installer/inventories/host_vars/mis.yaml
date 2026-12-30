@@ -1,0 +1,16 @@
+
+mis_registry: "ghcr.io"
+mis_registry_org: "margo"
+mis_image_name: "margo-identity-service"
+mis_image_tag: "latest"
+
+
+mis_image_reference: "{{ mis_registry }}/{{ mis_registry_org }}/{{ mis_image_name }}:{{ mis_image_tag }}"
+mis_docker_compose_dest: "{{ mis_deploy_dir }}/docker-compose.yaml"
+
+mis_docker_compose_src: "{{ mis_source_dir }}/docker-compose.yaml"
+mis_configuration_src: "{{ mis_source_dir }}/pkg/conf/configuration.json"
+
+trust_bundle_max_retries: 10
+trust_bundle_retry_delay: 5
+trust_bundle_connect_timeout: 5

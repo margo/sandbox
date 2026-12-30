@@ -1,0 +1,4 @@
+---
+# defaults file for roles/uninstall_wfm_client_helm
+purge_wfm_client_data: false
+coredns_custom_manifest_path: "{{ ansible_env.HOME }}/custom-coredns-hosts.yaml"

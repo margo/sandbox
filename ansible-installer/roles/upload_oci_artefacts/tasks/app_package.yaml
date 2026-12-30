@@ -1,0 +1,44 @@
+---
+# Inputs: oci_pkg_dir, oci_pkg_repo
+- name: Read margo.yaml
+  ansible.builtin.slurp:
+    src: "{{ oci_pkg_dir }}/margo.yaml"
+  register: _pkg_margo
+
+- name: Find resource files
+  ansible.builtin.find:
+    paths: "{{ oci_pkg_dir }}/resources"
+    recurse: true
+    file_type: file
+  register: _pkg_resources
+
+- name: Compute files with media types
+  ansible.builtin.set_fact:
+    _pkg_push_files: "{{ lookup('ansible.builtin.template', 'push-files.j2') | from_json }}"
+  vars:
+    pkg_dir: "{{ oci_pkg_dir }}"
+    pkg_files: "{{ _pkg_resources.files | map(attribute='path') | list }}"
+    pkg_app: "{{ (_pkg_margo.content | b64decode | from_yaml).metadata.catalog.application }}"
+
+- name: Get current remote digest
+  ansible.builtin.command: "oras manifest fetch --descriptor {{ oci_registry }}/{{ oci_pkg_repo }}:{{ oci_package_tag }}"
+  register: _pkg_before
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Push application package
+  ansible.builtin.command:
+    argv: >-
+      {{ ['oras', 'push',
+          '--artifact-type', app_package_artifact_type,
+          '--annotation', 'org.opencontainers.image.created=' ~ oci_packages_created,
+          oci_registry ~ '/' ~ oci_pkg_repo ~ ':' ~ oci_package_tag]
+         + _pkg_push_files }}
+    chdir: "{{ oci_pkg_dir }}"
+  register: _pkg_push
+  when: not ansible_check_mode
+  changed_when: >-
+    _pkg_before.rc != 0 or
+    (_pkg_push.stdout ~ _pkg_push.stderr | regex_search('sha256:[0-9a-f]{64}') | default('', true))
+    not in _pkg_before.stdout

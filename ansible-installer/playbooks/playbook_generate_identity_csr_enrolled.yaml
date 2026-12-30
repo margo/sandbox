@@ -1,0 +1,30 @@
+---
+- name: Generate CSR for WFM
+  hosts: wfm
+  gather_facts: true
+  tags: [wfm]
+  roles:
+    - role: enrolled_mode_csr_gen
+      vars:
+        csr_remote_dir: "{{ symphony_cert_dir }}"
+        csr_local_dest_dir: "{{ playbook_dir }}/../output/csr/wfm"
+
+- name: Generate CSR for compose-client
+  hosts: compose_client
+  gather_facts: true
+  tags: [compose-client]
+  roles:
+    - role: enrolled_mode_csr_gen
+      vars:
+        csr_remote_dir: "{{ client_identity_dir }}"
+        csr_local_dest_dir: "{{ compose_client_csr_local_dest_dir }}"
+
+- name: Generate CSR for helm-client
+  hosts: helm_client
+  gather_facts: true
+  tags: [helm-client]
+  roles:
+    - role: enrolled_mode_csr_gen
+      vars:
+        csr_remote_dir: "{{ client_identity_dir }}"
+        csr_local_dest_dir: "{{ helm_client_csr_local_dest_dir }}"

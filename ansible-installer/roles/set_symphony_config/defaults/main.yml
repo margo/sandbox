@@ -1,0 +1,6 @@
+---
+# defaults file for roles/set_symphony_config
+discovery_url: ""
+trust_bundle_uri: ""
+trust_pins: []
+trust_anchor: true

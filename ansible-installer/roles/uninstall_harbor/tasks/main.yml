@@ -1,0 +1,102 @@
+---
+# tasks file for roles/uninstall_harbor
+
+# ---------- Docker availability (skip Docker steps if not installed) ----------
+- name: Check whether Docker CLI is installed
+  ansible.builtin.command: docker --version
+  register: harbor_docker_version
+  changed_when: false
+  failed_when: false
+
+- name: Set Docker availability flag
+  ansible.builtin.set_fact:
+    harbor_docker_available: "{{ harbor_docker_version.rc == 0 }}"
+
+# ---------- Stop and remove the compose stack (containers, networks, volumes) ----------
+- name: Check for generated docker-compose.yml
+  ansible.builtin.stat:
+    path: "{{ harbor_install_dir }}/docker-compose.yml"
+  register: harbor_compose_stat
+
+- name: Stop and remove Harbor compose stack
+  ansible.builtin.command:
+    argv: "{{ ['docker', 'compose', '-f', harbor_install_dir ~ '/docker-compose.yml', 'down', '--volumes', '--remove-orphans'] + (['--rmi', 'all'] if harbor_remove_images else []) }}"
+  args:
+    chdir: "{{ harbor_install_dir }}"
+  register: harbor_down
+  changed_when: "'Removed' in (harbor_down.stdout ~ harbor_down.stderr)"
+  when:
+    - harbor_docker_available
+    - harbor_compose_stat.stat.exists
+
+# ---------- Fallback: leftovers labelled with the compose project "harbor" ----------
+- name: Find leftover Harbor containers
+  ansible.builtin.command: docker ps -aq --filter label=com.docker.compose.project=harbor
+  register: harbor_leftover_containers
+  changed_when: false
+  when: harbor_docker_available
+
+- name: Remove leftover Harbor containers
+  ansible.builtin.command: docker rm -f {{ harbor_leftover_containers.stdout_lines | join(' ') }}
+  when:
+    - harbor_docker_available
+    - harbor_leftover_containers.stdout_lines | default([]) | length > 0
+
+- name: Find leftover Harbor networks
+  ansible.builtin.command: docker network ls -q --filter label=com.docker.compose.project=harbor
+  register: harbor_leftover_networks
+  changed_when: false
+  when: harbor_docker_available
+
+- name: Remove leftover Harbor networks
+  ansible.builtin.command: docker network rm {{ harbor_leftover_networks.stdout_lines | join(' ') }}
+  when:
+    - harbor_docker_available
+    - harbor_leftover_networks.stdout_lines | default([]) | length > 0
+
+- name: Find leftover Harbor volumes
+  ansible.builtin.command: docker volume ls -q --filter label=com.docker.compose.project=harbor
+  register: harbor_leftover_volumes
+  changed_when: false
+  when: harbor_docker_available
+
+- name: Remove leftover Harbor volumes
+  ansible.builtin.command: docker volume rm {{ harbor_leftover_volumes.stdout_lines | join(' ') }}
+  when:
+    - harbor_docker_available
+    - harbor_leftover_volumes.stdout_lines | default([]) | length > 0
+
+# ---------- Trust (undo install role) ----------
+- name: Remove Harbor CA from system trust store
+  ansible.builtin.file:
+    path: /usr/local/share/ca-certificates/harbor.crt
+    state: absent
+  register: harbor_system_ca
+
+- name: Remove Harbor CA from Docker certs directory
+  ansible.builtin.file:
+    path: "/etc/docker/certs.d/{{ harbor_domain }}:{{ harbor_port }}"
+    state: absent
+
+- name: Refresh system CA store
+  ansible.builtin.command: update-ca-certificates --fresh
+  changed_when: true
+  when: harbor_system_ca.changed
+
+# ---------- Certificates and data ----------
+- name: Remove Harbor certificate directory
+  ansible.builtin.file:
+    path: "{{ harbor_cert_dir }}"
+    state: absent
+
+- name: Remove Harbor data volume (only when harbor_purge_data is true)
+  ansible.builtin.file:
+    path: "{{ harbor_data_volume }}"
+    state: absent
+  when: harbor_purge_data | bool
+
+# ---------- Install directory ----------
+- name: Remove Harbor install directory
+  ansible.builtin.file:
+    path: "{{ harbor_install_dir }}"
+    state: absent

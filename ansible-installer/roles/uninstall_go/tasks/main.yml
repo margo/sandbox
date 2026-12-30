@@ -1,0 +1,28 @@
+# tasks file for roles/uninstall_go
+---
+- name: Map host architecture to Go architecture
+  ansible.builtin.set_fact:
+    go_arch: "{{ supported_architectures[ansible_facts['architecture']] }}"
+
+- name: Remove Go symlinks from /usr/local/bin
+  ansible.builtin.file:
+    path: "/usr/local/bin/{{ item }}"
+    state: absent
+  loop:
+    - go
+    - gofmt
+
+- name: Remove Go PATH profile script
+  ansible.builtin.file:
+    path: /etc/profile.d/go.sh
+    state: absent
+
+- name: Remove Go installation directory
+  ansible.builtin.file:
+    path: "{{ go_install_dir }}/go"
+    state: absent
+
+- name: Remove leftover Go tarball
+  ansible.builtin.file:
+    path: "{{ go_tarball }}"
+    state: absent

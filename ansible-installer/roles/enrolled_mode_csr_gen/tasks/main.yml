@@ -1,0 +1,51 @@
+---
+- name: Validate that the caller provided the required directories
+  ansible.builtin.assert:
+    that:
+      - csr_remote_dir is defined
+      - csr_remote_dir | length > 0
+      - csr_local_dest_dir is defined
+      - csr_local_dest_dir | length > 0
+    fail_msg: "Variables 'csr_remote_dir' and 'csr_local_dest_dir' must be provided by the caller of this role."
+    quiet: true
+
+- name: Check that csr_gen.sh exists
+  ansible.builtin.stat:
+    path: "{{ csr_gen_script }}"
+  register: _csr_gen_script_stat
+
+- name: Fail if csr_gen.sh is missing
+  ansible.builtin.fail:
+    msg: "Script not found: {{ csr_gen_script }}"
+  when: not _csr_gen_script_stat.stat.exists
+
+- name: Ensure the remote directory for key and CSR exists
+  ansible.builtin.file:
+    path: "{{ csr_remote_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Run csr_gen.sh (no options; key is reused if it already exists)
+  ansible.builtin.command:
+    cmd: "bash {{ csr_gen_script }}"
+    chdir: "{{ csr_remote_dir }}"
+  register: csr_gen_result
+  changed_when: true
+
+- name: Show csr_gen.sh output
+  ansible.builtin.debug:
+    msg: "{{ csr_gen_result.stdout_lines + csr_gen_result.stderr_lines }}"
+
+- name: Ensure local destination directory exists on the control node
+  ansible.builtin.file:
+    path: "{{ csr_local_dest_dir }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  become: false
+
+- name: Fetch the generated CSR to the control node
+  ansible.builtin.fetch:
+    src: "{{ csr_remote_dir | regex_replace('/$', '') }}/payload-req.csr"
+    dest: "{{ csr_local_dest_dir | regex_replace('/$', '') }}/payload-req.csr"
+    flat: true

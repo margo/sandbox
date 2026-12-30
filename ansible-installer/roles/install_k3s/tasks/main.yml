@@ -1,0 +1,88 @@
+# tasks file for roles/install_k3s
+---
+- name: Map host architecture to k3s architecture
+  ansible.builtin.set_fact:
+    k3s_arch: "{{ supported_architectures[ansible_facts['architecture']] }}"
+
+- name: Set K3s user
+  ansible.builtin.set_fact:
+    k3s_kubeconfig_user: "{{ ansible_facts['env']['SUDO_USER'] | default(ansible_facts['user_id']) }}"
+
+- name: Check installed k3s version
+  ansible.builtin.command: k3s --version
+  register: k3s_installed
+  changed_when: false
+  failed_when: false
+
+- name: Set flag when the required k3s version is already installed
+  ansible.builtin.set_fact:
+    k3s_version_matches: "{{ k3s_version in (k3s_installed.stdout | default('')) }}"
+
+- name: Show k3s version status
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'k3s ' ~ k3s_version ~ ' already installed, skipping installation'
+         if k3s_version_matches
+         else 'Installing k3s ' ~ k3s_version ~ ' (' ~ k3s_arch ~ ')' }}
+
+- name: Download k3s install script
+  ansible.builtin.get_url:
+    url: "{{ k3s_install_script_url }}"
+    dest: "{{ k3s_install_script }}"
+    mode: "0755"
+  when: not k3s_version_matches
+
+- name: Install k3s
+  ansible.builtin.command: "{{ k3s_install_script }}"
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+  when: not k3s_version_matches
+  changed_when: true
+
+- name: Remove k3s install script
+  ansible.builtin.file:
+    path: "{{ k3s_install_script }}"
+    state: absent
+  when: not k3s_version_matches
+
+- name: Ensure k3s service is enabled and running
+  ansible.builtin.systemd:
+    name: k3s
+    state: started
+    enabled: true
+
+- name: Wait for k3s node to be Ready
+  ansible.builtin.command: k3s kubectl get nodes
+  register: k3s_nodes
+  until: k3s_nodes.rc == 0 and ' Ready' in k3s_nodes.stdout
+  retries: 30
+  delay: 5
+  changed_when: false
+
+- name: Get target user info
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ k3s_kubeconfig_user }}"
+
+- name: Set kubeconfig facts
+  ansible.builtin.set_fact:
+    k3s_user_home: "{{ getent_passwd[k3s_kubeconfig_user][4] }}"
+    k3s_user_uid: "{{ getent_passwd[k3s_kubeconfig_user][1] }}"
+    k3s_user_gid: "{{ getent_passwd[k3s_kubeconfig_user][2] }}"
+
+- name: Ensure ~/.kube directory exists
+  ansible.builtin.file:
+    path: "{{ k3s_user_home }}/.kube"
+    state: directory
+    owner: "{{ k3s_user_uid }}"
+    group: "{{ k3s_user_gid }}"
+    mode: "0700"
+
+- name: Copy kubeconfig to user's ~/.kube/config
+  ansible.builtin.copy:
+    src: "{{ k3s_kubeconfig_src }}"
+    dest: "{{ k3s_user_home }}/.kube/config"
+    remote_src: true
+    owner: "{{ k3s_user_uid }}"
+    group: "{{ k3s_user_gid }}"
+    mode: "0600"

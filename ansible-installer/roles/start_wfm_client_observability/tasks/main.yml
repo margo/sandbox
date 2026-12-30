@@ -1,0 +1,21 @@
+---
+# tasks file for roles/start_wfm_client_observability
+- name: Validate client_observability_mode
+  ansible.builtin.assert:
+    that:
+      - client_observability_mode in ['docker', 'k3s']
+    fail_msg: "client_observability_mode must be 'docker' or 'k3s' (got '{{ client_observability_mode }}')."
+
+- name: Ensure observability working directory exists
+  ansible.builtin.file:
+    path: "{{ observability_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Start Docker-based observability stack (compose_client)
+  ansible.builtin.include_tasks: docker.yaml
+  when: client_observability_mode == 'docker'
+
+- name: Start K3s-based observability stack (helm_client)
+  ansible.builtin.include_tasks: k3s.yaml
+  when: client_observability_mode == 'k3s'

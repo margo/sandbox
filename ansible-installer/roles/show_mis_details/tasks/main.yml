@@ -1,0 +1,52 @@
+# tasks file for roles/show_mis_details
+---
+- name: Use configured MIS IP address if set
+  ansible.builtin.set_fact:
+    mis_display_ip_address: "{{ mis_ip_address | trim }}"
+  when: mis_ip_address | default('') | trim | length > 0
+
+- name: Auto-detect MIS IP address from hostname -I
+  ansible.builtin.command: hostname -I
+  register: mis_hostname_ips
+  changed_when: false
+  when: mis_ip_address | default('') | trim | length == 0
+
+- name: Set auto-detected MIS IP address
+  ansible.builtin.set_fact:
+    mis_display_ip_address: "{{ (mis_hostname_ips.stdout | trim).split() | first | default('') }}"
+  when: mis_ip_address | default('') | trim | length == 0
+
+- name: Verify MIS IP address is available
+  ansible.builtin.assert:
+    that:
+      - mis_display_ip_address | default('') | trim | length > 0
+      - mis_display_ip_address != '0.0.0.0'
+    fail_msg: >-
+      Unable to determine the MIS IP address. Set mis_ip_address in all.yaml
+      to a valid IPv4 address.
+
+- name: Build MIS installation information lines
+  ansible.builtin.set_fact:
+    mis_info_lines:
+      - "MIS installation information:"
+      - ""
+      - "MIS Discovery URL:"
+      - "  https://{{ mis_domain }}:{{ mis_port }}/.well-known/margo"
+      - "  https://{{ mis_display_ip_address }}:{{ mis_port }}/.well-known/margo"
+      - ""
+      - "Trust Bundle URI:"
+      - "  https://{{ mis_domain }}:{{ mis_port }}/{{ serving_trustbundleuri }}"
+      - "  https://{{ mis_display_ip_address }}:{{ mis_port }}/{{ serving_trustbundleuri }}"
+      - ""
+      - "Static trust bundle on MIS host (operator fallback):"
+      - "  {{ trust_bundle_output_file }}"
+      - ""
+      - "Trust pins file on MIS host (use with IP-based URLs):"
+      - "  {{ mis_certs_dir }}/https-ca-trust-pin.txt"
+      - ""
+      - "Trust Anchor on MIS host (use with domain-based URLs):"
+      - "  {{ trust_bundle_ca_cert }}"
+
+- name: Display MIS connection and trust information
+  ansible.builtin.debug:
+    msg: "{{ mis_info_lines }}"

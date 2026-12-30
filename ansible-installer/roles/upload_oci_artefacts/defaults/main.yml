@@ -1,0 +1,10 @@
+---
+# Fixed timestamp keeps OCI manifests reproducible (same content => same digest)
+oci_packages_created: "2020-01-01T00:00:00Z"
+
+# Catalog keys in margo.yaml that reference resource files
+oci_packages_catalog_kinds:
+  - icon
+  - descriptionFile
+  - releaseNotes
+  - licenseFile

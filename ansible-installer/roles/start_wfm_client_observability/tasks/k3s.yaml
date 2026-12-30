@@ -1,0 +1,21 @@
+---
+- name: Add Grafana and OpenTelemetry Helm repositories
+  ansible.builtin.command: "helm repo add {{ item.name }} {{ item.url }} --force-update"
+  loop:
+    - { name: grafana, url: "https://grafana.github.io/helm-charts" }
+    - { name: open-telemetry, url: "https://open-telemetry.github.io/opentelemetry-helm-charts" }
+  register: _client_obs_repos
+  changed_when: "'has been added' in _client_obs_repos.stdout"
+
+- name: Update Helm repositories
+  ansible.builtin.command: helm repo update
+  changed_when: false
+
+- name: Create observability namespace
+  ansible.builtin.include_tasks: namespace.yaml
+
+- name: Install Promtail
+  ansible.builtin.include_tasks: promtail.yaml
+
+- name: Install OTEL Collector
+  ansible.builtin.include_tasks: otel.yaml

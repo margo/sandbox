@@ -1,0 +1,16 @@
+---
+- name: Check observability namespace
+  ansible.builtin.command: "k3s kubectl get namespace {{ observability_namespace }}"
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: ns_check
+  failed_when: false
+  changed_when: false
+  become: true
+
+- name: Create observability namespace
+  ansible.builtin.command: "k3s kubectl create namespace {{ observability_namespace }}"
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  when: ns_check.rc != 0
+  become: true

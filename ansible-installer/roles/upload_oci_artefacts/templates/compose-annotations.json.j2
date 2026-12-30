@@ -1,0 +1,15 @@
+{
+  "$manifest": {
+    "org.opencontainers.image.created": {{ oci_packages_created | to_json }},
+    "org.opencontainers.image.title": {{ nextcloud_compose_component_name | to_json }},
+    "org.opencontainers.image.version": {{ nextcloud_compose_revision | to_json }},
+    "org.margo.component.type": "compose",
+    "org.margo.component.version": {{ nextcloud_compose_revision | to_json }}
+  },
+  {{ _archive_name | to_json }}: {
+    "org.margo.component.type": "compose",
+    "org.margo.component.version": {{ nextcloud_compose_revision | to_json }},
+    "org.opencontainers.image.authors": {{ nextcloud_compose_author | to_json }},
+    "org.opencontainers.image.description": {{ nextcloud_compose_description | to_json }}
+  }
+}

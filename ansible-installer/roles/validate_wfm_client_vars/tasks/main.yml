@@ -1,0 +1,30 @@
+# tasks file for roles/validate_wfm_client_vars
+---
+- name: Validate sandbox_branch is defined and non-empty
+  ansible.builtin.assert:
+    that:
+      - sandbox_branch is defined
+      - sandbox_branch is string
+      - (sandbox_branch | trim | length) > 0
+    fail_msg: "Required variable 'sandbox_branch' must be defined and non-empty."
+    success_msg: "sandbox_branch '{{ sandbox_branch }}' is valid."
+
+- name: Validate symphony_mmi_port is a valid port (1-65535)
+  ansible.builtin.assert:
+    that:
+      - symphony_mmi_port is defined
+      - (symphony_mmi_port | string | trim) is match('^[0-9]+$')
+      - (symphony_mmi_port | int) >= 1
+      - (symphony_mmi_port | int) <= 65535
+    fail_msg: "Required variable 'symphony_mmi_port' must be a valid port between 1 and 65535 (got '{{ symphony_mmi_port | default('') }}')."
+    success_msg: "symphony_mmi_port '{{ symphony_mmi_port }}' is valid."
+
+- name: Validate symphony_nbi_port is a valid port (1-65535)
+  ansible.builtin.assert:
+    that:
+      - symphony_nbi_port is defined
+      - (symphony_nbi_port | string | trim) is match('^[0-9]+$')
+      - (symphony_nbi_port | int) >= 1
+      - (symphony_nbi_port | int) <= 65535
+    fail_msg: "Required variable 'symphony_nbi_port' must be a valid port between 1 and 65535 (got '{{ symphony_nbi_port | default('') }}')."
+    success_msg: "symphony_nbi_port '{{ symphony_nbi_port }}' is valid."

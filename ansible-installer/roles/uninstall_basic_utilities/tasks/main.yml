@@ -1,0 +1,7 @@
+---
+# tasks file for roles/uninstall_basic_utilities
+- name: Remove basic utilities for the detected OS
+  ansible.builtin.apt:
+    name: "{{ basic_utilities_packages[ansible_facts['distribution']] }}"
+    state: absent
+  when: ansible_facts['distribution'] in basic_utilities_packages

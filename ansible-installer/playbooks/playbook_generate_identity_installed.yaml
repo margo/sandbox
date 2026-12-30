@@ -1,0 +1,18 @@
+# ansible-installer/playbooks/generate_svids.yaml
+- name: Generate installed-mode SVIDs on MIS host
+  hosts: mis
+  become: false
+  gather_facts: true
+  roles:
+    - role: installed_mode_identity_gen
+      tags: [wfm]
+      vars:
+        identity_name: "wfm"
+    - role: installed_mode_identity_gen
+      tags: [compose_client]
+      vars:
+        identity_name: "compose-client"
+    - role: installed_mode_identity_gen
+      tags: [helm_client]
+      vars:
+        identity_name: "helm-client"

@@ -1,0 +1,13 @@
+---
+# WFM Client (K3s / Helm) host variables
+wfm_client_release_name: "workload-fleet-management-client"
+wfm_client_namespace: "default"
+wfm_client_image_tag: "latest"
+wfm_client_image_ref: "ghcr.io/margo/margo.org/workload-fleet-management-client:{{ wfm_client_image_tag }}"  # set to a *:ci-test or local tag to skip GHCR
+
+client_certs_dir: "{{ ansible_env.HOME }}/certs"
+client_identity_dir: "{{ client_certs_dir }}/helm-identity"
+client_mis_dir: "{{ client_certs_dir }}/mis"
+client_helmchart_dir: "{{ sandbox_clone_dir }}/helmchart"
+client_config_dir: "{{ client_helmchart_dir }}/config"
+client_authorized_dir: "{{ client_helmchart_dir }}/authorized"

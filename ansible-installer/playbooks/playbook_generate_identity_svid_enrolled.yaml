@@ -1,0 +1,21 @@
+---
+- name: Generate SVIDs from CSRs (enrolled mode)
+  hosts: mis
+  gather_facts: false
+  pre_tasks:
+    - name: Gather minimal facts (needed for ansible_env)
+      ansible.builtin.setup:
+        gather_subset: min
+  roles:
+    - role: enrolled_mode_identity_gen
+      vars:
+        identity_name: "wfm"
+      tags: [wfm]
+    - role: enrolled_mode_identity_gen
+      vars:
+        identity_name: "compose-client"
+      tags: [compose_client]
+    - role: enrolled_mode_identity_gen
+      vars:
+        identity_name: "helm-client"
+      tags: [helm_client]

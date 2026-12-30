@@ -1,0 +1,26 @@
+---
+- name: Render OTEL Collector values file
+  ansible.builtin.template:
+    src: otel-values.yaml.j2
+    dest: "{{ observability_dir }}/otel-values.yaml"
+    mode: "0644"
+
+- name: Check OTEL Collector release
+  ansible.builtin.command: "helm status {{ otel_release }} -n {{ observability_namespace }}"
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: otel_status
+  failed_when: false
+  changed_when: false
+  become: true
+
+- name: Install or upgrade OTEL Collector
+  ansible.builtin.command: >-
+    helm upgrade --install {{ otel_release }} open-telemetry/opentelemetry-collector
+    --version {{ otel_collector_chart_version }}
+    -f {{ observability_dir }}/otel-values.yaml
+    --namespace {{ observability_namespace }}
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  become: true
+  changed_when: otel_status.rc != 0

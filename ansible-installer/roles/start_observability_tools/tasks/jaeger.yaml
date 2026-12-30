@@ -1,0 +1,61 @@
+- name: Check Jaeger release
+  ansible.builtin.command: "helm status {{ jaeger_release }} -n {{ observability_namespace }}"
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: jaeger_status
+  failed_when: false
+  changed_when: false
+  become: true
+
+- name: Install Jaeger
+  ansible.builtin.command: >-
+    helm install {{ jaeger_release }} jaegertracing/jaeger
+    --version {{ jaeger_chart_version }}
+    --namespace {{ observability_namespace }}
+    --set agent.enabled=false
+    --set collector.enabled=true
+    --set collector.otlp.enabled=true
+    --set collector.service.type=NodePort
+    --set collector.service.nodePort={{ jaeger_otlp_grpc_node_port }}
+    --set collector.service.additionalPorts[0].name=otlp-grpc
+    --set collector.service.additionalPorts[0].port=4317
+    --set collector.service.additionalPorts[0].protocol=TCP
+    --set query.enabled=true
+    --set query.service.type=NodePort
+    --set query.service.nodePort={{ jaeger_query_node_port }}
+    --set cassandra.config.cluster_size=1
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  when: jaeger_status.rc != 0
+  become: true
+
+- name: Wait for Jaeger collector service
+  ansible.builtin.command: "kubectl get svc {{ jaeger_release }}-collector -n {{ observability_namespace }}"
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: jaeger_svc
+  until: jaeger_svc.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false
+  become: true
+
+- name: Read Jaeger collector service ports
+  ansible.builtin.command: >-
+    kubectl get svc {{ jaeger_release }}-collector -n {{ observability_namespace }}
+    -o jsonpath='{.spec.ports[*].name}'
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: jaeger_ports
+  changed_when: false
+  become: true
+
+- name: Patch Jaeger collector with OTLP HTTP port (idempotent)
+  ansible.builtin.command: >-
+    kubectl patch svc {{ jaeger_release }}-collector -n {{ observability_namespace }}
+    --type=json
+    -p='[{"op":"add","path":"/spec/ports/-","value":{"name":"otlp-http","port":4318,"protocol":"TCP","targetPort":4318,"nodePort":{{ jaeger_otlp_http_node_port }}}}]'
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  when: "'otlp-http' not in jaeger_ports.stdout.split()"
+  become: true

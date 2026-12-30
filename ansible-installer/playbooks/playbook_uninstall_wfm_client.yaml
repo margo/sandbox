@@ -1,0 +1,142 @@
+---
+- name: Uninstall WFM Client (compose_client)
+  hosts: compose_client
+  become: false
+  gather_facts: true
+
+  pre_tasks:
+    - name: Validate host prerequisites
+      ansible.builtin.import_role:
+        name: preflight
+      tags: always
+
+  roles:
+    - role: uninstall_wfm_client_observability
+      vars:
+        client_observability_mode: "docker"
+      tags: [observability, compose_client]
+
+    - role: uninstall_wfm_client_compose
+      vars:
+        purge_wfm_client_data: "{{ (purge_client_data | default(false) | bool) or ('hard' in ansible_run_tags) }}"
+      tags: [uninstall_wfm_client, compose_client, hard]
+
+    - role: remove_sandbox_repo
+      tags: [cleanup_residual, compose_client]
+
+    - role: remove_wfm_domain
+      become: true
+      tags: [never, hard]
+
+    - role: remove_mis_domain
+      become: true
+      tags: [never, hard]
+
+    - role: uninstall_docker
+      become: true
+      tags: [never, hard]
+
+    - role: uninstall_go
+      become: true
+      tags: [never, hard]
+
+    - role: uninstall_basic_utilities
+      become: true
+      tags: [never, hard]
+
+  tasks:
+    - name: Remove client identity, trust certs, and Harbor CA (hard uninstall)
+      become: true
+      tags: [never, hard]
+      block:
+        - name: Remove WFM client certs directory
+          ansible.builtin.file:
+            path: "{{ client_certs_dir }}"
+            state: absent
+
+        - name: Remove Harbor CA from system trust store
+          ansible.builtin.file:
+            path: /usr/local/share/ca-certificates/harbor.crt
+            state: absent
+          register: _compose_harbor_ca_rm
+
+        - name: Refresh system CA certificates
+          ansible.builtin.command: update-ca-certificates --fresh
+          when: _compose_harbor_ca_rm.changed
+          changed_when: true
+
+- name: Uninstall WFM Client (helm_client)
+  hosts: helm_client
+  become: false
+  gather_facts: true
+
+  pre_tasks:
+    - name: Validate host prerequisites
+      ansible.builtin.import_role:
+        name: preflight
+      tags: always
+
+  roles:
+    - role: uninstall_wfm_client_observability
+      become: true
+      vars:
+        client_observability_mode: "k3s"
+      tags: [observability, helm_client]
+
+    - role: uninstall_wfm_client_helm
+      become: true
+      vars:
+        purge_wfm_client_data: "{{ (purge_client_data | default(false) | bool) or ('hard' in ansible_run_tags) }}"
+      tags: [uninstall_wfm_client, helm_client, hard]
+
+    - role: remove_sandbox_repo
+      tags: [cleanup_residual, helm_client, hard]
+
+    - role: remove_wfm_domain
+      become: true
+      tags: [never, hard]
+
+    - role: remove_mis_domain
+      become: true
+      tags: [never, hard]
+
+    - role: uninstall_helm
+      become: true
+      tags: [never, hard]
+
+    - role: uninstall_k3s
+      become: true
+      tags: [never, hard]
+
+    - role: uninstall_docker
+      become: true
+      tags: [never, hard]
+
+    - role: uninstall_go
+      become: true
+      tags: [never, hard]
+
+    - role: uninstall_basic_utilities
+      become: true
+      tags: [never, hard]
+
+  tasks:
+    - name: Remove client identity, trust certs, and Harbor CA (hard uninstall)
+      become: true
+      tags: [never, hard]
+      block:
+        - name: Remove WFM client certs directory
+          ansible.builtin.file:
+            path: "{{ client_certs_dir }}"
+            state: absent
+
+        - name: Remove Harbor CA from system trust store
+          ansible.builtin.file:
+            path: /usr/local/share/ca-certificates/harbor.crt
+            state: absent
+          register: _helm_harbor_ca_rm
+
+        - name: Refresh system CA certificates
+          ansible.builtin.command: update-ca-certificates --fresh
+          when: _helm_harbor_ca_rm.changed
+          changed_when: true

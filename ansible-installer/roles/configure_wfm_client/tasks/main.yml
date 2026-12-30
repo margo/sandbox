@@ -1,0 +1,193 @@
+---
+# tasks file for roles/configure_wfm_client
+- name: Validate caller arguments for configure_wfm_client
+  ansible.builtin.assert:
+    that:
+      - client_runtime in ['DOCKER', 'KUBERNETES']
+      - deployment_capability in ['compose', 'helm']
+      - client_config_dir | default('') | length > 0
+      - client_identity_dir | default('') | length > 0
+      - client_mis_dir | default('') | length > 0
+    fail_msg: "configure_wfm_client requires valid client_runtime, deployment_capability, and directory vars."
+
+- name: Verify required identity and trust-bundle files exist on client
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ client_identity_dir }}/payload-cert.pem"
+    - "{{ client_identity_dir }}/payload-key.pem"
+    - "{{ client_mis_dir }}/trust-bundle.json"
+  register: _client_required_files
+
+- name: Fail if any required identity or trust-bundle file is missing
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.isreg
+    fail_msg: "Required WFM client file missing: {{ item.item }}"
+  loop: "{{ _client_required_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Check optional https-ca.crt presence in client MIS dir
+  ansible.builtin.stat:
+    path: "{{ client_mis_dir }}/https-ca.crt"
+  register: _client_https_ca_stat
+
+- name: Ensure client config identity and mis subdirectories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ client_config_dir }}"
+    - "{{ client_config_dir }}/identity"
+    - "{{ client_config_dir }}/mis"
+
+- name: Copy SVID certificate chain into client config/identity
+  ansible.builtin.copy:
+    src: "{{ client_identity_dir }}/payload-cert.pem"
+    dest: "{{ client_config_dir }}/identity/payload-cert.pem"
+    remote_src: true
+    mode: "0644"
+
+- name: Copy SVID private key into client config/identity
+  ansible.builtin.copy:
+    src: "{{ client_identity_dir }}/payload-key.pem"
+    dest: "{{ client_config_dir }}/identity/payload-key.pem"
+    remote_src: true
+    mode: "0600"
+
+- name: Copy static trust bundle into client config/mis
+  ansible.builtin.copy:
+    src: "{{ client_mis_dir }}/trust-bundle.json"
+    dest: "{{ client_config_dir }}/mis/trust-bundle.json"
+    remote_src: true
+    mode: "0644"
+
+- name: Copy https-ca.crt into client config/mis when present
+  ansible.builtin.copy:
+    src: "{{ client_mis_dir }}/https-ca.crt"
+    dest: "{{ client_config_dir }}/mis/https-ca.crt"
+    remote_src: true
+    mode: "0644"
+  when: _client_https_ca_stat.stat.exists
+
+- name: Remove stale https-ca.crt from client config/mis when absent
+  ansible.builtin.file:
+    path: "{{ client_config_dir }}/mis/https-ca.crt"
+    state: absent
+  when: not _client_https_ca_stat.stat.exists
+
+- name: Read base agent config.yaml from sandbox repository
+  ansible.builtin.slurp:
+    src: "{{ sandbox_clone_dir }}/poc/device/agent/config/config.yaml"
+  register: _base_agent_config_raw
+
+- name: Parse base agent config.yaml
+  ansible.builtin.set_fact:
+    _base_agent_config: "{{ _base_agent_config_raw.content | b64decode | from_yaml }}"
+
+- name: Build updated miaf.mis and runtimes configuration
+  ansible.builtin.set_fact:
+    _mis_src: "{{ _base_agent_config.miaf.mis | default({}) }}"
+    _runtime_block: >-
+      {{
+        [{'type': 'DOCKER', 'docker': {
+          'url': 'unix:///var/run/docker.sock',
+          'tlsSkipVerification': true,
+          'tls': {'cacertPath': none, 'certPath': none, 'keyPath': none}
+        }}]
+        if client_runtime == 'DOCKER'
+        else [{'type': 'KUBERNETES', 'kubernetes': {'kubeconfigPath': ''}}]
+      }}
+
+- name: Compute updated miaf.mis dictionary
+  ansible.builtin.set_fact:
+    _mis_tb_base: >-
+      {{
+        (_mis_src.trustBundle | default({}) | combine({'uri': trust_bundle_uri}))
+        if (trust_bundle_uri | length > 0)
+        else (_mis_src.trustBundle | default({}) | dict2items | rejectattr('key', 'equalto', 'uri') | items2dict)
+      }}
+    _mis_clean: >-
+      {{
+        _mis_src | dict2items
+        | rejectattr('key', 'in', ['discoveryDocumentURL', 'trustPins', 'trustAnchorPath', 'trustBundle'])
+        | items2dict
+      }}
+
+- name: Assemble final agent config.yaml
+  ansible.builtin.set_fact:
+    _mis_final: >-
+      {{
+        _mis_clean
+        | combine({'discoveryDocumentURL': discovery_url} if (discovery_url | length > 0) else {})
+        | combine({'trustAnchorPath': './config/mis/https-ca.crt'} if (trust_anchor | bool and _client_https_ca_stat.stat.exists) else {})
+        | combine({'trustPins': trust_pins} if (trust_pins | length > 0) else {})
+        | combine({'trustBundle': _mis_tb_base})
+      }}
+    _wfm_final: "{{ _base_agent_config.wfm | default({}) | combine({'sbiUrl': 'https://' ~ wfm_domain ~ ':' ~ symphony_mmi_port ~ '/v1alpha2/margo'}) }}"
+    _profile_read_path: "{{ '/profile/profiles.json' if client_runtime == 'KUBERNETES' else './config/profiles.json' }}"
+
+- name: Write client config.yaml
+  ansible.builtin.copy:
+    dest: "{{ client_config_dir }}/config.yaml"
+    content: >-
+      {{
+        (_base_agent_config
+         | dict2items
+         | rejectattr('key', 'equalto', 'deviceProfile')
+         | items2dict)
+        | combine({
+            'miaf': (_base_agent_config.miaf | combine({'mis': _mis_final})),
+            'wfm': _wfm_final,
+            'runtimes': _runtime_block,
+            'workloadTargetProfile': {'readFromFile': _profile_read_path}
+          })
+        | to_nice_yaml(indent=2)
+      }}
+    mode: "0644"
+
+- name: Check if client profiles.json already exists
+  ansible.builtin.stat:
+    path: "{{ client_config_dir }}/profiles.json"
+  register: _existing_profile_stat
+
+- name: Read profiles.json (preserving existing workloadTargetId if present)
+  ansible.builtin.slurp:
+    src: >-
+      {{
+        (client_config_dir ~ '/profiles.json')
+        if _existing_profile_stat.stat.exists
+        else (sandbox_clone_dir ~ '/poc/device/agent/config/profiles.json')
+      }}
+  register: _profile_raw
+
+- name: Update profiles.json deployment characteristic and workloadTargetId
+  ansible.builtin.set_fact:
+    _profile_parsed: "{{ _profile_raw.content | b64decode | from_json }}"
+    _runtime_label: "{{ 'docker' if deployment_capability == 'compose' else 'k3s' }}"
+    _id_suffix: "{{ (ansible_facts['machine_id'] | default(inventory_hostname) | hash('sha256'))[:5] }}"
+
+- name: Build updated profiles.json content
+  ansible.builtin.set_fact:
+    _updated_characteristics: >-
+      {{
+        (_profile_parsed.characteristics | default([])
+         | rejectattr('key', 'match', '^margo\.org/deployment/')
+         | list)
+        + [{'key': 'margo.org/deployment/' ~ deployment_capability, 'properties': {}}]
+      }}
+    _updated_target_id: >-
+      {{
+        ('northstarida.xtapro.' ~ _runtime_label ~ '.edge.' ~ _id_suffix)
+        if (_profile_parsed.workloadTargetId | default('') == 'northstarida.xtapro.k8s.edge')
+        else _profile_parsed.workloadTargetId
+      }}
+
+- name: Write client profiles.json
+  ansible.builtin.copy:
+    dest: "{{ client_config_dir }}/profiles.json"
+    content: "{{ _profile_parsed | combine({'workloadTargetId': _updated_target_id, 'characteristics': _updated_characteristics}) | to_nice_json(indent=2) }}\n"
+    mode: "0644"

@@ -1,0 +1,41 @@
+---
+# tasks file for roles/trust_harbor_docker
+- name: Verify Harbor CA certificate exists on client
+  ansible.builtin.stat:
+    path: "{{ client_certs_dir }}/harbor.crt"
+  register: _client_harbor_crt
+
+- name: Fail if Harbor CA certificate is missing
+  ansible.builtin.assert:
+    that:
+      - _client_harbor_crt.stat.exists
+      - _client_harbor_crt.stat.isreg
+    fail_msg: "Harbor certificate not found at {{ client_certs_dir }}/harbor.crt"
+
+- name: Ensure Docker Harbor cert directory exists
+  ansible.builtin.file:
+    path: "/etc/docker/certs.d/{{ harbor_domain }}:{{ harbor_port }}"
+    state: directory
+    mode: "0755"
+
+- name: Install Harbor CA into system and Docker trust stores
+  ansible.builtin.copy:
+    src: "{{ client_certs_dir }}/harbor.crt"
+    dest: "{{ item }}"
+    remote_src: true
+    mode: "0644"
+  loop:
+    - /usr/local/share/ca-certificates/harbor.crt
+    - "/etc/docker/certs.d/{{ harbor_domain }}:{{ harbor_port }}/ca.crt"
+  register: _docker_harbor_trust
+
+- name: Update system CA certificates
+  ansible.builtin.command: update-ca-certificates
+  changed_when: true
+  when: _docker_harbor_trust.changed
+
+- name: Restart Docker daemon to reload Harbor CA trust
+  ansible.builtin.service:
+    name: docker
+    state: restarted
+  when: _docker_harbor_trust.changed

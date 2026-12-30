@@ -1,0 +1,6 @@
+# tasks file for roles/restart_docker
+---
+- name: Restart Docker so it reloads the CA store
+  ansible.builtin.service:
+    name: docker
+    state: restarted

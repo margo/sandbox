@@ -1,0 +1,52 @@
+---
+- name: Look up docker group GID
+  ansible.builtin.getent:
+    database: group
+    key: docker
+
+- name: Set docker GID and host IP facts
+  ansible.builtin.set_fact:
+    _obs_docker_gid: "{{ getent_group['docker'][1] }}"
+    _obs_host_ip: "{{ ansible_facts['default_ipv4']['address'] | default(ansible_host) }}"
+
+- name: Render Promtail Docker configuration
+  ansible.builtin.template:
+    src: promtail-config.yml.j2
+    dest: "{{ observability_dir }}/promtail-config.yml"
+    mode: "0644"
+
+- name: Render OTEL Collector Docker configuration
+  ansible.builtin.template:
+    src: otel-collector-config.yml.j2
+    dest: "{{ observability_dir }}/otel-collector-config.yml"
+    mode: "0644"
+
+- name: Render docker-compose-observability.yml
+  ansible.builtin.template:
+    src: docker-compose-observability.yml.j2
+    dest: "{{ observability_dir }}/docker-compose-observability.yml"
+    mode: "0644"
+
+- name: Start device observability Docker Compose stack
+  ansible.builtin.command: docker compose -f docker-compose-observability.yml up -d
+  args:
+    chdir: "{{ observability_dir }}"
+  environment:
+    HOST_IP: "{{ _obs_host_ip }}"
+  register: _obs_compose_up
+  changed_when: _obs_compose_up.stderr is search('(Created|Recreated|Started)')
+
+- name: Render systemd service for device observability auto-start
+  ansible.builtin.template:
+    src: observability.service.j2
+    dest: /etc/systemd/system/observability.service
+    mode: "0644"
+  become: true
+  register: _obs_systemd_unit
+
+- name: Enable observability systemd service
+  ansible.builtin.systemd:
+    name: observability.service
+    enabled: true
+    daemon_reload: "{{ _obs_systemd_unit.changed }}"
+  become: true

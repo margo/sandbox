@@ -1,0 +1,6 @@
+
+# defaults file for roles/build_maestro_cli
+---
+# Go environment values applied to the build tasks
+go_env_vars_val: "{{ go_vars_val }}"
+go_bin_dir: "{{ go_install_dir }}/go/bin"

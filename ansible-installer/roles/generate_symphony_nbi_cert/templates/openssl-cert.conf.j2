@@ -1,0 +1,29 @@
+[req]
+default_bits = {{ tls_cert_key_bits }}
+prompt = no
+distinguished_name = dn
+{% if cert_type == 'server' %}
+req_extensions = v3_req
+{% endif %}
+
+[dn]
+C={{ tls_cert_country }}
+ST={{ tls_cert_state }}
+L={{ tls_cert_locality }}
+O={{ tls_cert_org }}
+CN={{ tls_cert_cn }}
+emailAddress={{ tls_cert_email }}
+
+[v3_req]
+basicConstraints = CA:TRUE
+keyUsage = keyEncipherment, dataEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @alt_names
+
+[alt_names]
+{% for d in tls_cert_san_dns %}
+DNS.{{ loop.index }} = {{ d }}
+{% endfor %}
+{% for ip in tls_cert_san_ips %}
+IP.{{ loop.index }} = {{ ip }}
+{% endfor %}

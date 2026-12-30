@@ -1,0 +1,10 @@
+---
+# vars file for roles/validate_identity_mode
+valid_modes:
+  - enrolled
+  - installed
+
+valid_identity_types:
+  - wfm
+  - helm-client
+  - compose-client

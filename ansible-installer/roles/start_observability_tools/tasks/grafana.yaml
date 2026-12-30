@@ -1,0 +1,23 @@
+- name: Check Grafana release
+  ansible.builtin.command: "helm status {{ grafana_release }} -n {{ observability_namespace }}"
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: grafana_status
+  failed_when: false
+  changed_when: false
+  become: true
+
+- name: Install Grafana
+  ansible.builtin.command: >-
+    helm install {{ grafana_release }} grafana/grafana
+    --version {{ grafana_chart_version }}
+    --namespace {{ observability_namespace }}
+    --set service.type=NodePort
+    --set service.nodePort={{ grafana_node_port }}
+    --set adminPassword={{ grafana_admin_password | quote }}
+    --set persistence.enabled=false
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  when: grafana_status.rc != 0
+  become: true
+  no_log: true

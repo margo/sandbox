@@ -57,6 +57,7 @@ usage() {
   echo -e "                                    When provided, only the certificate is generated (Enrolled mode)."
   echo -e "                                    When omitted, key + certificate are generated (Installed mode)."
   echo -e "  --dns <name>                      Optional: DNS SAN (can be repeated)"
+  echo -e "  --ttl <seconds>                   Optional: TTL in seconds (default: ${DEFAULT_TTL} = 7 days)"
   echo -e ""
   echo -e "${BOLD}Examples:${RESET}"
   echo -e "  # Interactive mode"

@@ -1,0 +1,5 @@
+#SPDX-License-Identifier: MIT-0
+---
+# defaults file for roles/uninstall_docker
+# Optional override. If empty, the user that invoked ansible-playbook (SUDO_USER) is added.
+docker_users: []

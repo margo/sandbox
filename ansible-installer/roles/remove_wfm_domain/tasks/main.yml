@@ -1,0 +1,13 @@
+---
+# tasks file for roles/remove_wfm_domain
+- name: Manage /etc/hosts entry for {{ wfm_domain }} & {{ harbor_domain }}
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} ANSIBLE MANAGED WFM HOSTS"
+    state: absent
+
+
+
+
+
+

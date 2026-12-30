@@ -1,0 +1,59 @@
+---
+# tasks file for roles/stop_mis
+
+- name: Check whether docker CLI is installed
+  ansible.builtin.command:
+    argv:
+      - docker
+      - --version
+  register: docker_cli_check
+  changed_when: false
+  failed_when: false
+
+- name: Check whether MIS container is running
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --filter
+      - "name=^margo-identity-service$"
+      - --format
+      - "{{ '{{' }}.Names{{ '}}' }}"
+  register: mis_container_check
+  changed_when: false
+  failed_when: false
+  when: docker_cli_check.rc == 0
+
+- name: Set MIS running flag
+  ansible.builtin.set_fact:
+    mis_running: >-
+      {{ docker_cli_check.rc == 0
+         and mis_container_check.rc | default(1) == 0
+         and 'margo-identity-service' in (mis_container_check.stdout_lines | default([]) | map('trim') | list) }}
+
+- name: Stop MIS using docker compose
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - "{{ mis_docker_compose_dest }}"
+      - down
+  args:
+    chdir: "{{ mis_deploy_dir }}"
+  environment:
+    mis_IMAGE_REF: "{{ mis_image_reference }}"
+    EXPOSED_MIS_PORT: "{{ mis_port | string }}"
+  register: stop_mis_result
+  when: mis_running | bool
+  changed_when: "'Stopped' in stop_mis_result.stdout or 'Stopped' in stop_mis_result.stderr"
+
+- name: Show stop_mis output
+  ansible.builtin.debug:
+    msg: "{{ (stop_mis_result.stdout_lines + stop_mis_result.stderr_lines) }}"
+  when: mis_running | bool
+
+- name: Report MIS not running
+  ansible.builtin.debug:
+    msg: "MIS container 'margo-identity-service' is not running; nothing to stop."
+  when: not (mis_running | bool)

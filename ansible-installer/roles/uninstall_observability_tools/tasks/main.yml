@@ -1,0 +1,90 @@
+# tasks file for roles/uninstall_observability_tools
+---
+- name: Check observability Helm releases
+  ansible.builtin.command:
+    argv:
+      - helm
+      - status
+      - "{{ item }}"
+      - --namespace
+      - "{{ observability_namespace }}"
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  loop:
+    - "{{ jaeger_release }}"
+    - "{{ prometheus_release }}"
+    - "{{ grafana_release }}"
+    - "{{ loki_release }}"
+  register: observability_release_status
+  failed_when: false
+  changed_when: false
+  become: true
+
+- name: Uninstall observability Helm releases
+  ansible.builtin.command:
+    argv:
+      - helm
+      - uninstall
+      - "{{ item.item }}"
+      - --namespace
+      - "{{ observability_namespace }}"
+      - --wait
+      - --timeout
+      - 10m
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  loop: "{{ observability_release_status.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc == 0
+  become: true
+
+- name: Check observability namespace
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - get
+      - namespace
+      - "{{ observability_namespace }}"
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: observability_namespace_status
+  failed_when: false
+  changed_when: false
+  become: true
+
+- name: Delete observability namespace
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - delete
+      - namespace
+      - "{{ observability_namespace }}"
+      - --ignore-not-found=true
+      - --wait=true
+      - --timeout=5m
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  when: observability_namespace_status.rc == 0
+  become: true
+
+- name: Remove generated observability values files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ observability_dir }}/prometheus-values.yaml"
+    - "{{ observability_dir }}/loki-values.yaml"
+  become: true
+
+- name: Remove observability Helm repositories
+  ansible.builtin.command:
+    argv:
+      - helm
+      - repo
+      - remove
+      - "{{ item }}"
+  loop: "{{ observability_helm_repositories }}"
+  register: observability_repo_remove
+  failed_when: false
+  changed_when: observability_repo_remove.rc == 0

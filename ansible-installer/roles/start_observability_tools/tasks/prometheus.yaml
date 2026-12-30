@@ -1,0 +1,47 @@
+
+- name: Render Prometheus values file
+  ansible.builtin.template:
+    src: prometheus-values.yaml.j2
+    dest: "{{ observability_dir }}/prometheus-values.yaml"
+    mode: "0644"
+
+- name: Check Prometheus release
+  ansible.builtin.command: 
+    "helm status {{ prometheus_release }} -n {{ observability_namespace }}"
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: prom_status
+  failed_when: false
+  changed_when: false
+  become: true
+
+- name: Install Prometheus
+  ansible.builtin.command: >-
+    helm install {{ prometheus_release }} prometheus-community/prometheus
+    --version {{ prometheus_chart_version }}
+    --namespace {{ observability_namespace }}
+    -f {{ observability_dir }}/prometheus-values.yaml
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  when: prom_status.rc != 0
+  become: true
+
+- name: Read Prometheus server service ports
+  ansible.builtin.command: >-
+    kubectl get svc prometheus-server -n {{ observability_namespace }}
+    -o jsonpath='{.spec.ports[*].name}'
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: prom_ports
+  changed_when: false
+  become: true
+
+- name: Patch Prometheus service with remote-write port (idempotent)
+  ansible.builtin.command: >-
+    kubectl patch svc prometheus-server -n {{ observability_namespace }}
+    --type=json
+    -p='[{"op":"add","path":"/spec/ports/-","value":{"name":"remote-write","port":9090,"protocol":"TCP","targetPort":9090,"nodePort":{{ prometheus_remote_write_node_port }}}}]'
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  when: "'remote-write' not in prom_ports.stdout.split()"
+  become: true

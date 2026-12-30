@@ -1,0 +1,26 @@
+---
+- name: Render Promtail values file
+  ansible.builtin.template:
+    src: promtail-values.yaml.j2
+    dest: "{{ observability_dir }}/promtail-values.yaml"
+    mode: "0644"
+
+- name: Check Promtail release
+  ansible.builtin.command: "helm status {{ promtail_release }} -n {{ observability_namespace }}"
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  register: promtail_status
+  failed_when: false
+  changed_when: false
+  become: true
+
+- name: Install or upgrade Promtail
+  ansible.builtin.command: >-
+    helm upgrade --install {{ promtail_release }} grafana/promtail
+    --version {{ promtail_chart_version }}
+    -f {{ observability_dir }}/promtail-values.yaml
+    --namespace {{ observability_namespace }}
+  environment:
+    KUBECONFIG: "{{ observability_kubeconfig }}"
+  become: true
+  changed_when: promtail_status.rc != 0

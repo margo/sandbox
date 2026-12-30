@@ -1,0 +1,6 @@
+---
+# tasks file for roles/remove_mis_artifacts
+- name: Remove mis deployment directory 
+  ansible.builtin.file:
+    path: "{{ mis_deploy_dir }}"
+    state: absent

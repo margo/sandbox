@@ -1,0 +1,39 @@
+- name: Uninstall Symphony (WFM)
+  hosts: wfm
+  become: false
+  gather_facts: true
+
+  pre_tasks:
+    - name: Validate host prerequisites
+      ansible.builtin.import_role:
+        name: preflight
+      tags: always
+  
+  roles:
+    - role: uninstall_observability_tools
+      tags: [observability]
+    - role: uninstall_symphony
+      tags: [uninstall_symphony]
+    - role: remove_symphony_repo
+      tags: [uninstall_symphony]
+    - role: uninstall_harbor
+      become: true
+    - role: uninstall_helm
+      become: true
+      tags: [never, hard]
+    - role: uninstall_oras
+      become: true
+      tags: [never, hard]
+    - role: uninstall_k3s
+      become: true
+      tags: [never, hard]
+    - role: uninstall_docker
+      become: true
+      tags: [never, hard]
+    - role: uninstall_go
+      become: true
+      tags: [never, hard]
+    - role: uninstall_basic_utilities
+      become: true
+      tags: [never, hard]
+    

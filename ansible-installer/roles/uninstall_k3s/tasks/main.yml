@@ -1,0 +1,47 @@
+# tasks file for roles/uninstall_k3s
+---
+- name: Set K3s user
+  ansible.builtin.set_fact:
+    k3s_kubeconfig_user: "{{ ansible_facts['env']['SUDO_USER'] | default(ansible_facts['user_id']) }}"
+
+- name: Get target user info
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ k3s_kubeconfig_user }}"
+
+- name: Set kubeconfig facts
+  ansible.builtin.set_fact:
+    k3s_user_home: "{{ getent_passwd[k3s_kubeconfig_user][4] }}"
+
+- name: Check for k3s uninstall script
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s-uninstall.sh
+  register: k3s_uninstall_script
+
+- name: Check for k3s systemd unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/k3s.service
+  register: k3s_unit
+
+- name: Stop and disable k3s service
+  ansible.builtin.systemd:
+    name: k3s
+    state: stopped
+    enabled: false
+  when: k3s_unit.stat.exists
+  failed_when: false
+
+- name: Run k3s uninstall script
+  ansible.builtin.command: /usr/local/bin/k3s-uninstall.sh
+  when: k3s_uninstall_script.stat.exists
+  changed_when: true
+
+- name: Remove copied kubeconfig from user's ~/.kube/config
+  ansible.builtin.file:
+    path: "{{ k3s_user_home }}/.kube/config"
+    state: absent
+
+- name: Remove k3s install script
+  ansible.builtin.file:
+    path: "{{ k3s_install_script }}"
+    state: absent

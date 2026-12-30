@@ -1,0 +1,3 @@
+---
+# defaults file for roles/uninstall_wfm_client_compose
+purge_wfm_client_data: false

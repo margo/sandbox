@@ -370,6 +370,11 @@
     - role: start_wfm_client_compose
       tags: [start_wfm_client]
 
+    - role: start_wfm_client_observability
+      vars:
+        client_observability_mode: "docker"
+      tags: [observability]
+
 - name: Place identity/trust files, configure, and start WFM Client (helm_client)
   hosts: helm_client
   become: false
@@ -492,3 +497,9 @@
     - role: start_wfm_client_helm
       become: true
       tags: [start_wfm_client]
+
+    - role: start_wfm_client_observability
+      become: true
+      vars:
+        client_observability_mode: "k3s"
+      tags: [observability]

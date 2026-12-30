@@ -1,0 +1,20 @@
+# Managed by Ansible
+config:
+  server:
+    http_listen_port: 9080
+    grpc_listen_port: 0
+
+  positions:
+    filename: /tmp/positions.yaml
+
+  clients:
+    - url: http://{{ wfm_domain }}:{{ loki_node_port }}/loki/api/v1/push
+
+  scrape_configs:
+    - job_name: pod-logs
+      static_configs:
+        - targets:
+            - localhost
+          labels:
+            job: podlogs
+            __path__: /var/log/pods/*/*/*.log

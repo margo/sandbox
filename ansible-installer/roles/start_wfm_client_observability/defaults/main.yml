@@ -1,0 +1,25 @@
+---
+# defaults file for roles/start_wfm_client_observability
+client_observability_mode: "docker"  # docker or k3s
+
+# Shared observability layout (matches start_observability_tools)
+observability_namespace: "observability"
+observability_kubeconfig: "{{ k3s_kubeconfig_src }}"
+observability_dir: "{{ sandbox_clone_dir }}/scripts/observability"
+
+# Release names
+promtail_release: "promtail"
+otel_release: "otel-collector"
+
+# WFM observability target ports
+loki_node_port: 32100
+jaeger_otlp_grpc_node_port: 30417
+prometheus_remote_write_node_port: 30909
+
+# Docker images (compose_client)
+promtail_docker_image: "grafana/promtail:2.9.10"
+otel_collector_docker_image: "otel/opentelemetry-collector-contrib:0.140.0"
+
+# Helm chart versions (helm_client)
+promtail_chart_version: "6.17.1"
+otel_collector_chart_version: "0.140.0"

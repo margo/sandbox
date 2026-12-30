@@ -11,8 +11,8 @@ Ansible resolves variables in this order (later wins): `group_vars/all.yaml` app
 | `inventories/group_vars/all.yaml` | All hosts (`mis`, `wfm`, `compose_client`, `helm_client`) | In use |
 | `inventories/host_vars/mis.yaml` | Host `mis` only | In use |
 | `inventories/host_vars/wfm.yaml` | Host `wfm` only | In use |
-| `inventories/host_vars/compose_client.yaml` | Host `compose_client` only | Empty placeholder |
-| `inventories/host_vars/helm_client.yaml` | Host `helm_client` only | Empty placeholder |
+| `inventories/host_vars/compose_client.yaml` | Host `compose_client` only | In use |
+| `inventories/host_vars/helm_client.yaml` | Host `helm_client` only | In use |
 
 The hosts themselves are declared in `inventories/hosts.yaml`. The `mis` and `wfm` hosts share the same IP address.
 
@@ -31,7 +31,8 @@ Shared settings used by most playbooks and roles.
 | `harbor_domain` | `harbor.machine` | Hostname for Harbor registry. Written to `/etc/hosts` by `add_wfm_domain`. |
 | `mis_ip_address` | `""` | Empty means auto-detect from `hostname -I`. Set an IPv4 address to override. Used by `generate_pki`, `prepare_mis`, `show_mis_details`. |
 | `mis_port` | `9443` | MIS HTTPS port. Used to build `trust_bundle_discovery_url`. |
-| `symphony_nbi_port` / `symphony_mmi_port` | `8082` / `8084` | Symphony northbound and management interface ports. |
+| `harbor_port` | `8443` | Harbor HTTPS port shared across `wfm`, `compose_client`, and `helm_client`. |
+| `symphony_nbi_port` / `symphony_mmi_port` | `8082` / `8084` | Symphony northbound and management interface ports. Validated on clients by `validate_wfm_client_vars`. |
 
 ### The `identity` dictionary
 
@@ -59,14 +60,15 @@ The `identity` dictionary controls how WFM and the two clients obtain their SVID
 | `mis_deploy_dir`, `mis_certs_dir` | Runtime MIS directory (`~/mis-deployment`) and certificates directory. |
 | `trust_bundle_output_file`, `trust_bundle_ca_cert`, `trust_bundle_discovery_url` | Where MIS writes its trust bundle and CA certificate, and the discovery URL. Used by `download_trust_bundle` and the trust bundle playbooks. |
 | `svid_host_root`, `csr_remote_dir` | Output and staging directories on the MIS host. Removed by `playbook_uninstall_mis.yaml`. |
-| `svid_local_dir`, `trustbundle_local_dir`, `trustanchor_local_dir`, `wfm_csr_local_dest_dir` | Control-node output directories under `output/`. |
+| `svid_local_dir`, `trustbundle_local_dir`, `trustanchor_local_dir`, `harbor_cert_local_dir` | Control-node output directories under `output/` for SVIDs, trust bundle, trust anchor, and `harbor.crt`. |
+| `wfm_csr_local_dest_dir`, `compose_client_csr_local_dest_dir`, `helm_client_csr_local_dest_dir` | Control-node CSR output directories under `output/csr/` for WFM and both clients. |
 
 ### Software versions and install settings
 
 | Group | Variables | Used by |
 |-------|-----------|---------|
 | Supported platform | `supported_operating_systems` (Ubuntu 24.04), `supported_architectures` (`x86_64` to `amd64`, `aarch64` to `arm64`) | `preflight` |
-| Base packages | `basic_utilities_packages` (git, curl, dos2unix, build-essential, gcc, libc6-dev, make) | `basic_utilities`, `uninstall_basic_utilities` |
+| Base packages | `basic_utilities_packages` (git, curl, dos2unix, build-essential, gcc, libc6-dev, make, nano) | `basic_utilities`, `uninstall_basic_utilities` |
 | Go | `go_version` (1.25.10), `go_install_dir`, `go_download_url`, `go_tarball` | `install_go`, `uninstall_go` |
 | Docker | `docker_ce_version`, `containerd_version`, `docker_buildx_version`, `docker_compose_version`, repo and GPG URLs, `docker_legacy_packages` | `install_docker`, `uninstall_docker` |
 | Helm | `helm_version` (3.15.1), install dir, download URL | `install_helm`, `uninstall_helm` |
@@ -106,6 +108,24 @@ Settings for WFM (Symphony), Harbor, OCI packages, TLS, and observability.
 | TLS (Symphony API) | `tls_cert_*`, `tls_cert_cn` (`{{ wfm_domain }}`), `tls_cert_san_dns`, `tls_cert_san_ips`, `tls_cert_key_bits` (4096), `tls_cert_validity_days` (365) | Subject and SANs for the Symphony NBI self-signed certificate. | `generate_symphony_nbi_cert` |
 | Observability | `observability_namespace`, `*_release` names, `observability_kubeconfig`, `observability_dir` | Namespace and Helm release names for Jaeger, Prometheus, Grafana, and Loki, plus the kubeconfig path. | `start_observability_tools`, `uninstall_observability_tools` |
 
-## host_vars/compose_client.yaml and host_vars/helm_client.yaml
+## host_vars/compose_client.yaml
 
-Both files are empty. They are placeholders for future per-client settings. Client identity values come from `group_vars/all.yaml` under `identity.compose_client` and `identity.helm_client`. The CSR playbook has TODO comments to move the client's identity directory here later.
+Settings for the Docker Compose WFM Client (`compose_client`). Identity mode and SPIFFE settings come from `group_vars/all.yaml` under `identity.compose_client`.
+
+| Variable | Default | Purpose | Used by |
+|----------|---------|---------|---------|
+| `wfm_client_container_name` | `workload-fleet-management-client` | Container name for the Compose client. | `start_wfm_client_compose`, `uninstall_wfm_client_compose` |
+| `wfm_client_image_tag`, `wfm_client_image_ref` | `latest`, `ghcr.io/margo/margo.org/workload-fleet-management-client:{{ wfm_client_image_tag }}` | WFM Client container image (use `:ci-test` or a local tag to skip GHCR). | `start_wfm_client_compose` |
+| `client_certs_dir`, `client_identity_dir`, `client_mis_dir` | `~/certs`, `~/certs/compose-identity`, `~/certs/mis` | Host paths for Harbor CA, client SVID/key, and MIS trust files. | `playbook_generate_identity_csr_enrolled.yaml`, `playbook_install_wfm_client.yaml`, `trust_harbor_docker`, `configure_wfm_client`, `playbook_uninstall_wfm_client.yaml` |
+| `client_compose_dir`, `client_config_dir`, `client_data_dir` | `~/sandbox/docker-compose`, `.../config`, `.../data` | Compose working directory, mounted runtime config, and persistent data directory. | `configure_wfm_client`, `start_wfm_client_compose`, `uninstall_wfm_client_compose` |
+
+## host_vars/helm_client.yaml
+
+Settings for the K3s/Helm WFM Client (`helm_client`). Identity mode and SPIFFE settings come from `group_vars/all.yaml` under `identity.helm_client`.
+
+| Variable | Default | Purpose | Used by |
+|----------|---------|---------|---------|
+| `wfm_client_release_name`, `wfm_client_namespace` | `workload-fleet-management-client`, `default` | Helm release name and target Kubernetes namespace. | `start_wfm_client_helm`, `uninstall_wfm_client_helm` |
+| `wfm_client_image_tag`, `wfm_client_image_ref` | `latest`, `ghcr.io/margo/margo.org/workload-fleet-management-client:{{ wfm_client_image_tag }}` | WFM Client container image (use `:ci-test` or a local tag to skip GHCR). | `start_wfm_client_helm` |
+| `client_certs_dir`, `client_identity_dir`, `client_mis_dir` | `~/certs`, `~/certs/helm-identity`, `~/certs/mis` | Host paths for Harbor CA, client SVID/key, and MIS trust files. | `playbook_generate_identity_csr_enrolled.yaml`, `playbook_install_wfm_client.yaml`, `configure_k3s_harbor_coredns`, `configure_wfm_client`, `start_wfm_client_helm`, `playbook_uninstall_wfm_client.yaml` |
+| `client_helmchart_dir`, `client_config_dir`, `client_authorized_dir` | `~/sandbox/helmchart`, `.../config`, `.../authorized` | Helm chart directory, mounted `profile.hostPath` config directory, and authorized files hostPath. | `configure_wfm_client`, `start_wfm_client_helm`, `uninstall_wfm_client_helm` |

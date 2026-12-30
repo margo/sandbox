@@ -1,0 +1,30 @@
+# Managed by Ansible
+version: '3.8'
+
+services:
+  promtail:
+    image: {{ promtail_docker_image }}
+    container_name: promtail
+    volumes:
+      - /var/log:/var/log:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./promtail-config.yml:/etc/promtail/config.yml
+    command: -config.file=/etc/promtail/config.yml
+    restart: unless-stopped
+    network_mode: host
+
+  otel-collector:
+    image: {{ otel_collector_docker_image }}
+    container_name: otel-collector
+    user: "0:{{ _obs_docker_gid }}"
+    volumes:
+      - ./otel-collector-config.yml:/etc/otel/config.yml
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: --config=/etc/otel/config.yml
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      - HOST_IP=${HOST_IP:-127.0.0.1}

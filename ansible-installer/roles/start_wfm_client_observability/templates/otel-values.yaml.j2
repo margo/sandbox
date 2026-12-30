@@ -1,0 +1,72 @@
+# Managed by Ansible
+mode: deployment
+image:
+  repository: otel/opentelemetry-collector-contrib
+
+extraEnvs:
+  - name: KUBE_NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+
+config:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318
+        grpc:
+          endpoint: 0.0.0.0:4317
+
+    hostmetrics:
+      collection_interval: 30s
+      scrapers:
+        cpu:
+        memory:
+        disk:
+        filesystem:
+        load:
+        network:
+        processes:
+        paging:
+
+    kubeletstats:
+      collection_interval: 30s
+      auth_type: "serviceAccount"
+      endpoint: "https://${KUBE_NODE_NAME}:10250"
+      insecure_skip_verify: true
+      metric_groups:
+        - container
+        - pod
+        - node
+
+  exporters:
+    otlp:
+      endpoint: {{ wfm_domain }}:{{ jaeger_otlp_grpc_node_port }}
+      tls:
+        insecure: true
+
+    prometheusremotewrite:
+      endpoint: http://{{ wfm_domain }}:{{ prometheus_remote_write_node_port }}/api/v1/write
+      tls:
+        insecure: true
+      resource_to_telemetry_conversion:
+        enabled: true
+
+    debug:
+      verbosity: detailed
+
+  processors:
+    batch: {}
+
+  service:
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [batch]
+        exporters: [otlp, debug]
+
+      metrics:
+        receivers: [otlp, hostmetrics, kubeletstats]
+        processors: [batch]
+        exporters: [prometheusremotewrite, debug]

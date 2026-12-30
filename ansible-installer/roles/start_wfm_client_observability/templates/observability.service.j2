@@ -1,0 +1,17 @@
+[Unit]
+Description=Margo Observability Stack (OTEL Collector + Promtail)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory={{ observability_dir }}
+ExecStartPre=/bin/sleep 10
+ExecStart=/usr/bin/docker compose -f docker-compose-observability.yml up -d
+ExecStop=/usr/bin/docker compose -f docker-compose-observability.yml down
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

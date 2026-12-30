@@ -1,0 +1,68 @@
+# Managed by Ansible
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+  hostmetrics:
+    collection_interval: 30s
+    scrapers:
+      cpu:
+      memory:
+      disk:
+      filesystem:
+      load:
+      network:
+      processes:
+      paging:
+
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 10s
+    timeout: 5s
+    api_version: "1.44"
+
+exporters:
+  otlp/jaeger:
+    endpoint: {{ wfm_domain }}:{{ jaeger_otlp_grpc_node_port }}
+    tls:
+      insecure: true
+
+  prometheusremotewrite:
+    endpoint: http://{{ wfm_domain }}:{{ prometheus_remote_write_node_port }}/api/v1/write
+    tls:
+      insecure: true
+    resource_to_telemetry_conversion:
+      enabled: true
+
+  debug:
+    verbosity: detailed
+
+processors:
+  batch:
+    timeout: 10s
+    send_batch_size: 1024
+
+  resource:
+    attributes:
+      - key: device.type
+        value: docker
+        action: insert
+      - key: device.ip
+        value: ${HOST_IP}
+        action: insert
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch, resource]
+      exporters: [otlp/jaeger, debug]
+
+    metrics:
+      receivers: [otlp, hostmetrics, docker_stats]
+      processors: [batch, resource]
+      exporters: [prometheusremotewrite, debug]

@@ -1,0 +1,58 @@
+---
+- name: Check observability systemd unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/observability.service
+  register: _obs_service_unit
+
+- name: Stop and disable observability systemd service
+  ansible.builtin.systemd:
+    name: observability.service
+    state: stopped
+    enabled: false
+  when: _obs_service_unit.stat.exists
+  failed_when: false
+  become: true
+
+- name: Remove observability systemd unit file
+  ansible.builtin.file:
+    path: /etc/systemd/system/observability.service
+    state: absent
+  when: _obs_service_unit.stat.exists
+  become: true
+
+- name: Reload systemd daemon after observability unit removal
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: _obs_service_unit.stat.exists
+  become: true
+
+- name: Check docker-compose-observability.yml exists
+  ansible.builtin.stat:
+    path: "{{ observability_dir }}/docker-compose-observability.yml"
+  register: _obs_compose_file
+
+- name: Stop and remove observability containers
+  ansible.builtin.command: docker compose -f docker-compose-observability.yml down --remove-orphans
+  args:
+    chdir: "{{ observability_dir }}"
+  when: _obs_compose_file.stat.exists
+  failed_when: false
+  changed_when: true
+
+- name: Force-remove leftover promtail or otel-collector containers
+  ansible.builtin.command: "docker rm -f {{ item }}"
+  loop:
+    - promtail
+    - otel-collector
+  register: _obs_rm
+  failed_when: false
+  changed_when: _obs_rm.rc == 0
+
+- name: Remove generated Docker observability config files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ observability_dir }}/docker-compose-observability.yml"
+    - "{{ observability_dir }}/promtail-config.yml"
+    - "{{ observability_dir }}/otel-collector-config.yml"

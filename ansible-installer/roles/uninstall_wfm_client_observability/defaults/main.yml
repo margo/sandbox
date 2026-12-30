@@ -1,0 +1,11 @@
+---
+# defaults file for roles/uninstall_wfm_client_observability
+client_observability_mode: "docker"  # docker or k3s
+
+# Shared observability layout (matches start_wfm_client_observability & uninstall_observability_tools)
+observability_namespace: "observability"
+observability_kubeconfig: "{{ k3s_kubeconfig_src }}"
+observability_dir: "{{ sandbox_clone_dir }}/scripts/observability"
+
+promtail_release: "promtail"
+otel_release: "otel-collector"

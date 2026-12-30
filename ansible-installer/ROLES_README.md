@@ -10,6 +10,7 @@ This document lists every role in `roles/` with a short summary of what it does.
 - **validate_identity_mode**: Checks that `identity_type` is valid and that the matching client's `mode` (`enrolled` or `installed`) is valid.
 - **validate_other_mis_conf**: For an operator-provided MIS, checks the discovery URL, trust bundle URI, trust pins, and that the trust bundle file exists and is a regular file.
 - **validate_other_svid_creds**: For an operator-provided MIS, checks that the SVID certificate and key paths are set and point to `.pem` files, based on the identity mode.
+- **validate_wfm_client_vars**: Checks that `sandbox_branch` is defined and non-empty, and that `symphony_mmi_port` and `symphony_nbi_port` are valid TCP ports (`1-65535`). Used by `playbook_install_wfm_client.yaml`.
 
 ## Host preparation and base software
 
@@ -24,12 +25,12 @@ This document lists every role in `roles/` with a short summary of what it does.
 - **add_mis_domain**: Adds the MIS hostname (`mis_domain`) to `/etc/hosts`.
 - **remove_mis_domain**: Removes the MIS hostname entry from `/etc/hosts`.
 - **add_wfm_domain**: Adds the WFM (`wfm_domain`) and Harbor (`harbor_domain`) hostnames to `/etc/hosts` using the `wfm` host IP.
-- **remove_wfm_domain**: Removes the WFM and Harbor hostname entries from `/etc/hosts`. Not referenced by any playbook in this installer.
+- **remove_wfm_domain**: Removes the WFM and Harbor hostname entries from `/etc/hosts`. Used by `playbook_uninstall_wfm_client.yaml` under `--tags hard`.
 
 ## Repositories
 
 - **clone_sandbox**: Clones the sandbox repo (`sandbox_repo_url`, branch `sandbox_branch`) into `sandbox_clone_dir`.
-- **remove_sandbox_repo**: Deletes the cloned sandbox directory. Not referenced by any playbook in this installer.
+- **remove_sandbox_repo**: Deletes the cloned sandbox directory. Used by `playbook_uninstall_wfm_client.yaml`.
 - **clone_symphony**: Clones the Symphony repo. If the destination already exists and is not a Git repo, it preserves the existing content and merges it after cloning.
 - **remove_symphony_repo**: Deletes the cloned Symphony directory.
 
@@ -49,7 +50,7 @@ This document lists every role in `roles/` with a short summary of what it does.
 - **enrolled_mode_identity_gen**: In enrolled mode, takes the CSR for one identity, uploads it to MIS, runs `svid-gen.sh` to sign it, and fetches the resulting SVID to the control node (`mint_and_fetch.yaml`).
 - **installed_mode_identity_gen**: In installed mode, runs `svid-gen.sh` on MIS to create the key and SVID for one identity, then fetches the generated files to the control node (`mint_and_fetch.yaml`).
 - **add_authorized_wfm_clients**: Checks the SPIFFE IDs of the allowed WFM clients and adds them to Symphony's `authorized-clients.json`.
-- **place_file_on_remote**: Checks that a file exists on the control node and copies it to a given path on the remote host. Used for operator-provided certificates, keys, and trust files.
+- **place_file_on_remote**: Checks that a file exists on the control node and copies it to a given path on the remote host (with optional `dest_mode`, defaulting to `0644`). Used for certificates, keys, and trust files on WFM and WFM clients.
 
 ## Symphony (WFM)
 
@@ -62,8 +63,18 @@ This document lists every role in `roles/` with a short summary of what it does.
 
 ## Observability
 
-- **start_observability_tools**: Adds the Helm repos and installs Prometheus, Grafana, Jaeger, and Loki into the `observability` namespace. Each release is installed only if it is missing.
-- **uninstall_observability_tools**: Uninstalls the observability Helm releases and removes the `observability` namespace.
+- **start_observability_tools**: Adds the Helm repos and installs Prometheus, Grafana, Jaeger, and Loki into the `observability` namespace on WFM. Each release is installed only if it is missing.
+- **uninstall_observability_tools**: Uninstalls the WFM observability Helm releases and removes the `observability` namespace.
+- **start_wfm_client_observability**: Installs Promtail and OTEL Collector on `compose_client` (Docker Compose + `observability.service` systemd unit) or `helm_client` (Helm releases in `observability` namespace), forwarding logs, metrics, and traces to WFM.
+- **uninstall_wfm_client_observability**: Stops and removes the client Promtail and OTEL Collector deployment (Docker Compose + systemd unit on `compose_client`, or Helm releases and values files on `helm_client` without deleting the shared `observability` namespace).
+
+## WFM Client
+
+- **configure_wfm_client**: Copies identity and MIS trust files into the client runtime `config/` directory, updates `config.yaml` (`wfm.sbiUrl`, `miaf.mis`, `runtimes`, `workloadTargetProfile.readFromFile`), and updates `profiles.json` (`margo.org/deployment/<compose|helm>` and unique `workloadTargetId`).
+- **trust_harbor_docker**: Installs `harbor.crt` into the system CA store and `/etc/docker/certs.d/<harbor_domain>:<harbor_port>/ca.crt` on `compose_client`, restarting Docker when changed.
+- **configure_k3s_harbor_coredns**: Configures K3s containerd Harbor CA trust (`ca.crt` + `hosts.toml`) and system CA trust on `helm_client`, and applies the `coredns-custom` ConfigMap in `kube-system` for `harbor_domain`, `wfm_domain`, and MIS domain hosts.
+- **start_wfm_client_compose**: Pulls the WFM client container image (if needed), ensures the persistent `data/` directory exists, and starts `workload-fleet-management-client` via Docker Compose.
+- **start_wfm_client_helm**: Pulls/imports the WFM client image into K3s containerd, applies the `workload-fleet-management-client-certs` Secret, runs `helm upgrade --install` with persistent storage and `profile.hostPath`, and verifies RBAC and pod/PVC status.
 
 ## OCI artefacts
 
@@ -72,6 +83,8 @@ This document lists every role in `roles/` with a short summary of what it does.
 ## Uninstall roles
 
 - **uninstall_harbor**: Stops and removes the Harbor compose stack and leftover containers and networks. It can also remove images and purge data, depending on settings.
+- **uninstall_wfm_client_compose**: Stops and removes the `workload-fleet-management-client` Docker Compose stack and runtime config, optionally deleting `data/` when `purge_wfm_client_data` is true.
+- **uninstall_wfm_client_helm**: Uninstalls the `workload-fleet-management-client` Helm release, deletes its ServiceAccount/RBAC/ConfigMap/Secret, removes `coredns-custom` and K3s Harbor containerd certs, and preserves the PVC unless `purge_wfm_client_data` is true.
 - **uninstall_docker**: Stops and disables Docker services, removes Docker packages, and removes users from the `docker` group.
 - **uninstall_go**: Removes the Go installation and its symlinks from `/usr/local/bin`.
 - **uninstall_helm**: Removes the Helm binary.

@@ -1,0 +1,31 @@
+---
+# tasks file for roles/uninstall_wfm_client_compose
+- name: Check if docker-compose.yaml exists for WFM client
+  ansible.builtin.stat:
+    path: "{{ client_compose_dir }}/docker-compose.yaml"
+  register: _compose_file_stat
+
+- name: Stop and remove WFM client Docker Compose stack
+  ansible.builtin.command: docker compose down --remove-orphans
+  args:
+    chdir: "{{ client_compose_dir }}"
+  when: _compose_file_stat.stat.exists
+  failed_when: false
+  changed_when: true
+
+- name: Ensure WFM client container is stopped and removed
+  ansible.builtin.command: "docker rm -f {{ wfm_client_container_name }}"
+  register: _compose_rm
+  failed_when: false
+  changed_when: _compose_rm.rc == 0
+
+- name: Remove WFM client Compose runtime config directory
+  ansible.builtin.file:
+    path: "{{ client_config_dir }}"
+    state: absent
+
+- name: Remove WFM client persistent data directory when purge is enabled
+  ansible.builtin.file:
+    path: "{{ client_data_dir }}"
+    state: absent
+  when: purge_wfm_client_data | bool
